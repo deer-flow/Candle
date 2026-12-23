@@ -14,18 +14,11 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from deerflow_extension_api import Placement as _ExtensionPlacement
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from langchain_core.outputs import ChatGeneration, LLMResult
-from support import agent_tasks_observer as observer_fixture
-from support.symlinks import symlink_or_skip
 
-from deerflow.runtime.journal import RunJournal
-from deerflow.subagents.token_collector import SubagentTokenCollector
-from scripts.benchmark.agent_tasks import cli
-from scripts.benchmark.agent_tasks.core import evidence, grade_experiment, synthetic
-from scripts.benchmark.agent_tasks.core import grade as grade_module
-from scripts.benchmark.agent_tasks.core.bundle import (
+from candle import cli
+from candle.core import evidence, grade_experiment, synthetic
+from candle.core import grade as grade_module
+from candle.core.bundle import (
     ENVIRONMENT_FILE,
     EVENTS_FILE,
     EXPERIMENT_FILE,
@@ -51,14 +44,15 @@ from scripts.benchmark.agent_tasks.core.bundle import (
     write_json,
     write_jsonl,
 )
-from scripts.benchmark.agent_tasks.core.checks import _fixture_evidence, _FixtureReader, run_check, validate_check_spec, validate_task
-from scripts.benchmark.agent_tasks.core.evidence import manifest as evidence_manifest
-from scripts.benchmark.agent_tasks.core.evidence.contract import ObserverPlacement
-from scripts.benchmark.agent_tasks.core.grade import grade_output, grade_trial
-from scripts.benchmark.agent_tasks.core.metrics import extract_metrics, extract_metrics_from_data
-from scripts.benchmark.agent_tasks.core.report import build_report
-from scripts.benchmark.agent_tasks.core.spec import TASKS_DIR, Budget, CheckSpec, TaskSpec, load_task, load_tasks, task_grader_digest, task_input_digest
-from scripts.benchmark.agent_tasks.runtime import collector as collector_module
+from candle.core.checks import _fixture_evidence, _FixtureReader, run_check, validate_check_spec, validate_task
+from candle.core.evidence import manifest as evidence_manifest
+from candle.core.evidence.contract import ObserverPlacement
+from candle.core.grade import grade_output, grade_trial
+from candle.core.metrics import extract_metrics, extract_metrics_from_data
+from candle.core.report import build_report
+from candle.core.spec import TASKS_DIR, Budget, CheckSpec, TaskSpec, load_task, load_tasks, task_grader_digest, task_input_digest
+from candle.runtime import collector as collector_module
+from support.symlinks import symlink_or_skip
 
 pytestmark = pytest.mark.benchmark
 
@@ -213,17 +207,18 @@ def test_stability_task_trees_fail_exactly_without_the_fixture_reader(task_id: s
     _assert_evidence_negatives_fail_exactly(task)
 
 
+@pytest.mark.deerflow
 def test_offline_observer_markers_match_the_harness_text_they_count():
     """Each fixed marker occurs in the harness text it stands for, and only there.
 
     A marker that drifts from its text counts zero everywhere; the stability
     checks then read a missing contract, not a stable prompt.
     """
-    from support.agent_tasks_offline import MARKERS
-
     from deerflow.agents.middlewares import durable_context_middleware as durable
     from deerflow.agents.middlewares import tool_error_handling_middleware as tool_errors
     from deerflow.tools.artifact_registry import render_artifact_registry
+
+    from candle.adapters.deerflow.offline import MARKERS
 
     authority = durable._AUTHORITY_CONTRACT
     assert authority.count(MARKERS["durable_authority_contract"]) == 1
@@ -236,8 +231,9 @@ def test_offline_observer_markers_match_the_harness_text_they_count():
     assert MARKERS["artifact_handles"] not in authority + tool_errors._TOOL_RESULT_CONTRACT
 
 
+@pytest.mark.deerflow
 def test_system_prompt_stability_reverse_patch_touches_only_the_two_pr_9171_files():
-    from scripts.benchmark.agent_tasks.core.spec import load_experiment, resolve_experiment
+    from candle.core.spec import load_experiment, resolve_experiment
 
     path = resolve_experiment("system-prompt-stability")
     spec = load_experiment(path)
@@ -765,8 +761,14 @@ def test_timeout_outside_run_phase_or_without_runs_is_blocked_as_harness_timeout
     assert "harness_timeout" not in g_run.flags
 
 
+@pytest.mark.deerflow
 def test_metrics_extracts_tokens_cache_tool_errors_callers_and_handles_missing_keys(tmp_path: Path):
     # 1. Event fallback when run records omit token totals, including a malformed event with missing keys.
+    from deerflow.runtime.journal import RunJournal
+    from deerflow.subagents.token_collector import SubagentTokenCollector
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, LLMResult
+
     log = synthetic.EventLog()
     log.start("do work")
     (c1, c2) = log.ai(
@@ -1030,10 +1032,10 @@ def test_grade_summary_counts_verdicts_and_preserves_the_grade_file(tmp_path: Pa
 def test_grade_summary_distinguishes_execution_from_a_shared_failed_check_and_pair_coverage(tmp_path: Path):
     import shlex
 
-    from scripts.benchmark.agent_tasks.cli.presentation import report, run_summary
-    from scripts.benchmark.agent_tasks.cli.presentation.grade import render_grade
-    from scripts.benchmark.agent_tasks.cli.presentation.locations import Locations
-    from scripts.benchmark.agent_tasks.core.summary import summarize_run
+    from candle.cli.presentation import report, run_summary
+    from candle.cli.presentation.grade import render_grade
+    from candle.cli.presentation.locations import Locations
+    from candle.core.summary import summarize_run
 
     where = Locations(root=tmp_path / "author's archive", design_id="a" * 32, grade_id="b" * 32, report_id="c" * 32)
     checks = [{"id": event.replace(".", "-"), "kind": "event", "type": event} for event in ("run.start", "llm.ai.response", "run.terminal")]
@@ -1063,7 +1065,7 @@ def test_grade_summary_distinguishes_execution_from_a_shared_failed_check_and_pa
 
 
 def test_grade_summary_does_not_combine_check_names_across_tasks_or_unscored_trials(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.cli.presentation.grade import render_grade
+    from candle.cli.presentation.grade import render_grade
 
     tasks = [_make_task_dir(tmp_path / "tasks", name, checks=[{"id": "delivery", "kind": "delivered", "path": "outputs/a.txt"}]) for name in ("one", "two")]
     out = tmp_path / "run"
@@ -1099,7 +1101,7 @@ def test_grade_extra_directory_cannot_hide_a_missing_trial(tmp_path: Path, capsy
 
 
 def test_grade_progress_observes_one_listing_and_precedes_verification(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    from scripts.benchmark.agent_tasks.core import bundle
+    from candle.core import bundle
 
     out = _make_valid_planned_output(tmp_path / "plan")
     events = []
@@ -1242,7 +1244,7 @@ def test_grade_interrupt_printing_summary_reports_the_written_grades(tmp_path: P
 
 
 def test_grade_summary_tracks_strays_and_grader_edits_during_grading(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
-    from scripts.benchmark.agent_tasks import core
+    from candle import core
 
     out = _make_valid_planned_output(tmp_path / "plan")
     stray = trial_dir(out, SALES, "control", 1).with_name("backup")
@@ -1323,7 +1325,7 @@ def test_grade_distinguishes_failed_verification_from_errors_after_identity(tmp_
     assert (data["missing"], data["unplanned"]) == (0, 1)
     assert cli.main(["grade", str(tmp_path)]) == 0
     output = capsys.readouterr().out
-    assert "No trials scored" in output and "agent_tasks report" not in output
+    assert "No trials scored" in output and "candle report" not in output
     assert "Planned  4  |  Found  5  |  Not in plan  1" in output and "Missing" not in output
 
 
@@ -2901,9 +2903,15 @@ def test_g4_required_evidence_manifest_and_thread_bound_state(tmp_path: Path):
     assert g_state[3].triage == "blocked" and {"incomplete_evidence", "state_thread_mismatch"} <= set(g_state[3].flags)
 
 
+@pytest.mark.deerflow
 def test_g5_incomplete_usage_run_by_run_budget_and_report_cost_filtering(tmp_path: Path):
     # G5.1: Token tracking off (real shape from repro-r4/f09.py & journal.py:674-710):
     # events hold 28,923 lead tokens across 4 calls, while runs.json has all zeros.
+    from deerflow.runtime.journal import RunJournal
+    from deerflow.subagents.token_collector import SubagentTokenCollector
+    from langchain_core.messages import AIMessage
+    from langchain_core.outputs import ChatGeneration, LLMResult
+
     ev = synthetic.delivery_events("summarize", ["outputs/summary.json"])
     zero_run = synthetic.run_record(ev, status="success") | {
         "total_input_tokens": 0,
@@ -3303,8 +3311,8 @@ def test_g7_strict_json_csv_and_absurd_values_are_wrong_answers_not_eval_errors(
 
 def _sealed_docker_pair(out: Path, *, historical: dict | None = None) -> tuple[Path, Path]:
     """Synthetic resources for real task outputs. Grade must not need a live daemon."""
-    from scripts.benchmark.agent_tasks.core.environment import FrozenEnvironment, load_profile
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec
+    from candle.core.environment import FrozenEnvironment, load_profile
+    from candle.core.spec import EnvironmentSpec
 
     # The v1 fixture freezes the original grader and seed, independently of the public catalog.
     if historical is not None:
@@ -3347,7 +3355,7 @@ def _sealed_docker_pair(out: Path, *, historical: dict | None = None) -> tuple[P
 
 
 def test_base_environment_plans_and_grades_retain_their_bytes(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core import environment
+    from candle.core import environment
 
     # The environment and plan digests come from bbed6641c6. Grade digests
     # include the seals of the current Gateway event order and explicit cache zero.
@@ -3392,7 +3400,7 @@ def test_base_environment_plans_and_grades_retain_their_bytes(tmp_path, monkeypa
 
 
 def test_report_shows_frozen_docker_limits_capabilities_and_pins(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core import environment
+    from candle.core import environment
 
     _sealed_docker_pair(tmp_path)
     monkeypatch.setattr(environment, "PROFILES_DIR", tmp_path / "absent")
@@ -3638,6 +3646,7 @@ def test_bad_evidence_isolated_to_one_trial(tmp_path: Path, damage: str):
 
 
 @pytest.mark.skipif(os.name == "nt", reason="colon is not a valid filename character on Windows")
+@pytest.mark.deerflow
 def test_validate_task_reports_refused_seed_name(tmp_path: Path):
     task = load_tasks([SALES])[0]
     copy = shutil.copytree(task.root, tmp_path / SALES)
@@ -3942,7 +3951,7 @@ REPORT_MD_SHA256 = "c40d673bebef23c78c5f9ad7f7e499c07517a9c04b07112813944c13773f
 
 
 def _graded(task: str, arm: str, rep: int, passed: bool | None, *, triage: str = "behavior", tokens: int = 1000, wall: float = 10.0, complete: bool = True, flags: tuple[str, ...] = (), digest: str = "g1", cache: int = 0) -> GradeRecord:
-    from scripts.benchmark.agent_tasks.core.bundle import TrialMetrics
+    from candle.core.bundle import TrialMetrics
 
     metrics = TrialMetrics(input_tokens=tokens - 100, output_tokens=100, total_tokens=tokens, lead_input_tokens=tokens - 100, cache_read_tokens=cache, lead_turns=2, wall_seconds=wall, usage_complete=complete)
     return GradeRecord(experiment="golden", task_id=task, arm=arm, rep=rep, triage=triage, passed=passed, metrics=metrics, flags=list(flags), grader_digest=digest)
@@ -3999,7 +4008,7 @@ def test_report_files_stay_byte_identical_and_the_old_call_still_works(tmp_path:
 
 
 def test_report_events_follow_the_real_steps_and_carry_only_counters(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core import report as report_module
+    from candle.core import report as report_module
 
     out = tmp_path / "out"
     synthetic.write_plan(out, load_tasks([SALES]), trials=2)
@@ -4086,8 +4095,8 @@ def test_report_summary_compares_included_pairs_and_cost_pairs_only(tmp_path: Pa
 
 
 def test_report_summary_uses_the_frozen_environment_and_distinguishes_absent_and_unavailable_observers(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.cli.presentation.report import render_summary
-    from scripts.benchmark.agent_tasks.core import environment
+    from candle.cli.presentation.report import render_summary
+    from candle.core import environment
 
     out = tmp_path / "docker"
     _sealed_docker_pair(out)
@@ -4119,9 +4128,13 @@ def test_report_summary_uses_the_frozen_environment_and_distinguishes_absent_and
             assert "Observers" in summary and "none selected" in summary
 
 
+@pytest.mark.deerflow
 def test_report_summary_counts_observation_states_and_locates_gaps_without_request_content(tmp_path):
-    from scripts.benchmark.agent_tasks.cli.presentation.grade import render_grade
-    from scripts.benchmark.agent_tasks.cli.presentation.report import render_summary
+    from langchain_core.messages import HumanMessage
+
+    from candle.adapters.deerflow import observer as observer_fixture
+    from candle.cli.presentation.grade import render_grade
+    from candle.cli.presentation.report import render_summary
 
     out = tmp_path / "run"
     plan = synthetic.write_plan(out, load_tasks([SALES]), trials=3)
@@ -4168,7 +4181,7 @@ def test_report_summary_counts_observation_states_and_locates_gaps_without_reque
 
 @pytest.mark.parametrize("archived", [False, True])
 def test_grade_verbose_keeps_probe_credentials_and_exceptions_off_both_streams(tmp_path: Path, capsys, archived):
-    from scripts.benchmark.agent_tasks.core.archive import Archive, _fingerprint
+    from candle.core.archive import Archive, _fingerprint
 
     marker = "Bearer made-up-check-1234567890"
     checks = [
@@ -4212,6 +4225,7 @@ def broken(ctx):
     assert summary.count(str(grade_dir / GRADES_FILE)) == 1
 
 
+@pytest.mark.deerflow
 @pytest.mark.parametrize("linked", [False, True])
 def test_grade_and_report_point_to_the_trial_when_the_observer_manifest_is_missing(tmp_path, capsys, linked):
     plan = synthetic.write_plan(tmp_path, load_tasks([SALES]))
@@ -4265,7 +4279,7 @@ def test_report_summary_lists_the_discordant_pairs_with_their_trial_directories(
     # A trial directory that is gone after the report was built is not offered to open.
     report = build_report(out)
     shutil.rmtree(trial_dir(out, SALES, "treatment", 2))
-    from scripts.benchmark.agent_tasks.cli.presentation.report import render_summary
+    from candle.cli.presentation.report import render_summary
 
     lines = render_summary(report, out, None, None).splitlines()
     start = lines.index("Only treatment passed")
@@ -4297,7 +4311,7 @@ def test_report_without_a_plan_names_no_experiment_and_no_path_outside_the_direc
 
 
 def _plan_with_spec(out: Path, spec_overrides: dict[str, Any] | None = None) -> None:
-    from scripts.benchmark.agent_tasks.core import load_experiment, resolve_experiment
+    from candle.core import load_experiment, resolve_experiment
 
     spec = load_experiment(resolve_experiment("smoke")).model_copy(update=spec_overrides or {})
     record = synthetic.write_plan(out, load_tasks([SALES]), experiment=spec.name, trials=spec.trials)
@@ -4315,9 +4329,9 @@ def _plan_with_spec(out: Path, spec_overrides: dict[str, Any] | None = None) -> 
     ],
 )
 def test_report_names_the_planned_setting_and_says_scripted_only_when_the_plan_shows_it(tmp_path: Path, capsys: pytest.CaptureFixture[str], model: dict[str, Any] | None, scripted: bool):
-    from scripts.benchmark.agent_tasks.cli.presentation.experiment import setting
-    from scripts.benchmark.agent_tasks.core.config import model_info
-    from scripts.benchmark.agent_tasks.core.report import planned_setting
+    from candle.cli.presentation.experiment import setting
+    from candle.core.config import model_info
+    from candle.core.report import planned_setting
 
     out = tmp_path / "out"
     _plan_with_spec(out, {"model": model} if model else None)
@@ -4340,9 +4354,9 @@ def test_report_names_the_planned_setting_and_says_scripted_only_when_the_plan_s
 
 
 def test_report_notes_the_scripted_model_of_a_mixed_plan_and_nothing_for_a_plan_without_tasks(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch):
-    from scripts.benchmark.agent_tasks.core import report as report_module
-    from scripts.benchmark.agent_tasks.core.report import planned_setting
-    from scripts.benchmark.agent_tasks.core.spec import ExperimentSpec
+    from candle.core import report as report_module
+    from candle.core.report import planned_setting
+    from candle.core.spec import ExperimentSpec
 
     out = tmp_path / "out"
     _plan_with_spec(out)
@@ -4412,7 +4426,7 @@ def test_report_machine_modes_print_one_document_and_keep_the_old_output(tmp_pat
 
 
 def test_report_shows_its_first_stage_at_once_and_bounds_a_pipe_log(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch):
-    from scripts.benchmark.agent_tasks.core import report as report_module
+    from candle.core import report as report_module
 
     out = tmp_path / "out"
     write_jsonl(out / GRADES_FILE, [_graded(f"t{index}", arm, 1, True) for index in range(100) for arm in ("control", "treatment")])
@@ -4439,7 +4453,7 @@ def test_report_on_a_terminal_draws_one_transient_line_and_clears_it(tmp_path: P
     import io
     import sys
 
-    from scripts.benchmark.agent_tasks.core import report as report_module
+    from candle.core import report as report_module
 
     class Terminal(io.StringIO):
         def isatty(self):
@@ -4485,7 +4499,7 @@ def test_report_refuses_a_missing_directory_or_missing_grades_and_writes_nothing
 @pytest.mark.parametrize(("step", "state"), [("_build_paired", "were not changed"), ("write_text_atomic", "may be out of step")])
 @pytest.mark.parametrize("mode", [[], ["--json"]])
 def test_report_interrupt_says_what_state_the_files_are_in(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, step: str, state: str, mode: list[str]):
-    from scripts.benchmark.agent_tasks.core import report as report_module
+    from candle.core import report as report_module
 
     out = tmp_path / "out"
     write_jsonl(out / GRADES_FILE, _golden_grades())
@@ -4570,7 +4584,7 @@ def test_report_prints_a_figure_that_is_not_a_finite_number_as_not_available(tmp
     assert re.search(rf"^\| treatment \|.* \| {text} \|$", (out / REPORT_MD_FILE).read_text(encoding="utf-8"), re.MULTILINE)
 
     # No figure the summary formats can make it raise.
-    from scripts.benchmark.agent_tasks.cli.presentation.report import render_summary
+    from candle.cli.presentation.report import render_summary
 
     report = build_report(out)
     for value in (float("nan"), float("inf"), float("-inf"), 10**400, "text", None):
@@ -4596,7 +4610,7 @@ def test_report_too_large_to_compute_fails_with_an_error_line_and_writes_nothing
 
 @pytest.mark.parametrize("mode", [[], ["--json"]])
 def test_report_interrupt_while_printing_says_that_both_files_were_written(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, mode: list[str]):
-    from scripts.benchmark.agent_tasks.cli import commands
+    from candle.cli import commands
 
     out = tmp_path / "out"
     write_jsonl(out / GRADES_FILE, _golden_grades())
@@ -4668,7 +4682,7 @@ def _need(item: str, by: str = "check-a", **kwargs: Any) -> evidence.EvidenceReq
     return evidence.EvidenceRequirement(evidence=item, requested_by=by, **kwargs)
 
 
-def _observer(name: str = observer_fixture.OBSERVER_NAME, **kwargs: Any) -> evidence.ProviderDescriptor:
+def _observer(name: str = "fixture:model-requests", **kwargs: Any) -> evidence.ProviderDescriptor:
     fields = {"version": "1", "kind": "observer", "provides": ("model_requests.v1",), "digest": "0" * 64, "placement": "model_physical", "approved": True}
     return evidence.ProviderDescriptor(name=name, **{**fields, **kwargs})
 
@@ -4678,10 +4692,15 @@ def _catalog(*observers: evidence.ProviderDescriptor) -> list[evidence.ProviderD
 
 
 def _model_requests_plan(**kwargs: Any) -> evidence.EvidencePlan:
+    from candle.adapters.deerflow import observer as observer_fixture
+
     return evidence.resolve_evidence([_need("model_requests.v1"), _need("run_events.v1")], _catalog(observer_fixture.descriptor(**kwargs)))
 
 
+@pytest.mark.deerflow
 def test_evidence_resolution_uses_native_evidence_and_loads_a_shared_observer_once():
+    from candle.adapters.deerflow import observer as observer_fixture
+
     native_only = evidence.resolve_evidence([_need("run_events.v1"), _need("artifacts.v1", by="check-b")], _catalog(_observer()))
     assert native_only.observers == () and native_only.observed() == []
     assert [(item.evidence, item.provider_kind) for item in native_only.entries] == [("artifacts.v1", "native"), ("run_events.v1", "native")]
@@ -4699,8 +4718,11 @@ def test_evidence_resolution_uses_native_evidence_and_loads_a_shared_observer_on
     assert evidence.evidence_plan_from(None) == evidence.EvidencePlan() and evidence.evidence_plan_from(plan.model_dump(mode="json")) == plan
 
 
+@pytest.mark.deerflow
 def test_request_evidence_dumps_stay_byte_identical(tmp_path: Path):
     """Pins what plans, seals and manifests of request evidence hash, so a new evidence kind cannot shift them."""
+    from candle.adapters.deerflow import observer as observer_fixture
+
     provider = _observer(params={"markers": {"m": "M"}})
     identity = provider.identity()
     assert list(identity) == ["name", "version", "kind", "provides", "scope", "digest", "placement", "order", "params"]
@@ -4723,6 +4745,7 @@ def test_request_evidence_dumps_stay_byte_identical(tmp_path: Path):
     assert hashlib.sha256(written).hexdigest() == "624f373f72d149d2fb625a9af120343c194be34a623026a47b759f47103a39fe"
 
 
+@pytest.mark.deerflow
 @pytest.mark.parametrize(
     ("requirements", "observers", "code"),
     [
@@ -4745,6 +4768,7 @@ def test_evidence_resolution_refuses_required_gaps_before_assembly(requirements,
     assert {entry.reason for entry in plan.entries} == {code} and plan.observers == ()
 
 
+@pytest.mark.deerflow
 def test_evidence_resolution_reports_every_required_gap_at_once_and_disambiguates_by_name():
     with pytest.raises(evidence.EvidenceResolutionError) as caught:
         evidence.resolve_evidence([_need("context_budget.v1"), _need("model_requests.v1")], _catalog(_observer(approved=False)))
@@ -4755,11 +4779,17 @@ def test_evidence_resolution_reports_every_required_gap_at_once_and_disambiguate
         _need("model_requests")
 
 
+@pytest.mark.deerflow
 def test_evidence_contract_placements_are_the_extension_api_placements():
+    from deerflow_extension_api import Placement as _ExtensionPlacement
+
     assert set(ObserverPlacement.__args__) == {item.value for item in _ExtensionPlacement} - {"standard"}
 
 
+@pytest.mark.deerflow
 def test_loaded_observers_must_match_the_plan_exactly():
+    from candle.adapters.deerflow import observer as observer_fixture
+
     plan = _model_requests_plan()
     identity = plan.observers[0]
     assert evidence.check_loaded_observers(plan, [evidence.LoadedObserver(identity=identity, assemblies=2)]) == []
@@ -4770,7 +4800,10 @@ def test_loaded_observers_must_match_the_plan_exactly():
     assert "is not in the evidence plan" in evidence.check_loaded_observers(plan, [evidence.LoadedObserver(identity=identity, assemblies=1), stranger])[0]
 
 
+@pytest.mark.deerflow
 def test_model_request_facts_hold_digests_and_ignore_generated_ids():
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
     secret = "the uploaded quarterly numbers"
     first = evidence.model_request_facts([HumanMessage(content=secret)], system=["Agent run 1b4e28ba-2fa1-11d2-883f-0016d3cca427 started.", "Rules."], tools=[{"name": "read_file"}], markers={"durable": "<durable_context>"})
     second = evidence.model_request_facts([HumanMessage(content=secret)], system=["Agent run 6fa459ea-ee8a-3ca4-894e-db77e160355e started.", "Rules."], tools=[{"name": "read_file"}], markers={"durable": "<durable_context>"})
@@ -4787,6 +4820,10 @@ def test_model_request_facts_hold_digests_and_ignore_generated_ids():
 
 def _collect(tmp_path: Path, plan: evidence.EvidencePlan, calls: list[tuple[str, int]], *, register: bool = True, mounts: int = 1) -> Path:
     """Record one request per ``(caller, logical_call_opened)`` item through a real collector."""
+    from langchain_core.messages import HumanMessage
+
+    from candle.adapters.deerflow import observer as observer_fixture
+
     directory = tmp_path / "trial"
     collector = collector_module.ObservationCollector(directory, _TRIAL, plan)
     if register:
@@ -4802,7 +4839,10 @@ def _collect(tmp_path: Path, plan: evidence.EvidencePlan, calls: list[tuple[str,
     return directory
 
 
+@pytest.mark.deerflow
 def test_collector_numbers_logical_calls_and_attempts_and_reads_back_offline(tmp_path: Path):
+    from candle.adapters.deerflow import observer as observer_fixture
+
     callers = ("lead", "subagent")
     plan = evidence.resolve_evidence([_need("model_requests.v1", scope=callers), _need("run_events.v1")], _catalog(observer_fixture.descriptor(scope=callers)))
     directory = _collect(tmp_path, plan, [("lead", 1), ("lead", 0), ("lead", 1), ("subagent:general", 1)])
@@ -4821,6 +4861,7 @@ def test_collector_numbers_logical_calls_and_attempts_and_reads_back_offline(tmp
         evidence.open_evidence(directory, _TRIAL, plan, ["run_events.v1"]).get("run_events.v1")
 
 
+@pytest.mark.deerflow
 def test_collector_without_a_logical_boundary_marks_the_attempt_numbers_unseparated(tmp_path: Path):
     plan = _model_requests_plan()
     directory = tmp_path / "trial"
@@ -4834,6 +4875,7 @@ def test_collector_without_a_logical_boundary_marks_the_attempt_numbers_unsepara
     assert (view.status, view.complete, view.reason) == ("available", False, collector_module.NO_LOGICAL_BOUNDARY)
 
 
+@pytest.mark.deerflow
 def test_unobserved_and_unrequested_evidence_never_read_as_empty(tmp_path: Path):
     # Observer mounted, no call reached it: available with zero records.
     plan = _model_requests_plan()
@@ -4853,7 +4895,10 @@ def test_unobserved_and_unrequested_evidence_never_read_as_empty(tmp_path: Path)
     assert asked.status == "not_requested"
 
 
+@pytest.mark.deerflow
 def test_collector_refuses_records_outside_the_plan(tmp_path: Path):
+    from candle.adapters.deerflow import observer as observer_fixture
+
     plan = _model_requests_plan()
     collector = collector_module.ObservationCollector(tmp_path / "trial", _TRIAL, plan)
     call = evidence.CallIdentity(caller="lead", logical_call=1, attempt=1, placement="model_physical")
@@ -4887,6 +4932,7 @@ def _rewrite_line(path: Path, update: dict[str, Any]) -> None:
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8", newline="\n")
 
 
+@pytest.mark.deerflow
 @pytest.mark.parametrize(
     ("tamper", "reason"),
     [
@@ -4908,6 +4954,7 @@ def test_manifest_verification_refuses_lost_replaced_and_added_members(tmp_path:
         evidence.open_evidence(directory, _TRIAL, plan, ["model_requests.v1"])
 
 
+@pytest.mark.deerflow
 def test_manifest_verification_ties_records_to_the_trial_the_plan_and_the_observer(tmp_path: Path):
     plan = _model_requests_plan()
     directory = _collect(tmp_path, plan, [("lead", 1), ("lead", 1)])
@@ -4940,6 +4987,8 @@ def _compaction_observer(**kwargs: Any) -> evidence.ProviderDescriptor:
 
 
 def _compaction_plan(*, with_requests: bool = False) -> evidence.EvidencePlan:
+    from candle.adapters.deerflow import observer as observer_fixture
+
     needs = [_need(_COMPACTION), _need("run_events.v1"), _need("conversation_state.v1")]
     observers = [_compaction_observer()]
     if with_requests:
@@ -5011,6 +5060,7 @@ def _event_trial(
     return directory, plan
 
 
+@pytest.mark.deerflow
 def test_event_records_verify_by_the_host_ids_and_a_complete_count_by_the_sealed_files(tmp_path: Path):
     assert (evidence_manifest.EVENTS_FILE, evidence_manifest.STATE_FILE) == (EVENTS_FILE, STATE_FILE)
     # One compaction in turn 3, and a confirmed zero: both verify, with and without the caller's run order.
@@ -5040,6 +5090,7 @@ def test_event_records_verify_by_the_host_ids_and_a_complete_count_by_the_sealed
     assert "out of run order" in evidence.verify_manifest(out_of_order, _TRIAL, plan, run_ids=_RUNS, thread_id=_THREAD)
 
 
+@pytest.mark.deerflow
 def test_a_complete_event_entry_cannot_claim_more_than_the_sealed_files_support(tmp_path: Path):
     plan = _compaction_plan()
     claims = {
@@ -5101,6 +5152,7 @@ def _write_observations(directory: Path, trial: evidence.TrialIdentity, plan: ev
     evidence_manifest.write_manifest(directory, manifest)
 
 
+@pytest.mark.deerflow
 @pytest.mark.parametrize(
     "task_id,damage,failed",
     [
@@ -5251,8 +5303,8 @@ def observe(ctx):
 
 
 def test_grade_and_report_tell_the_five_states_of_event_evidence_apart(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.cli.presentation.grade import render_grade
-    from scripts.benchmark.agent_tasks.cli.presentation.report import render_summary
+    from candle.cli.presentation.grade import render_grade
+    from candle.cli.presentation.report import render_summary
 
     task = _make_task_dir(tmp_path / "tasks", "compaction-task", checks=[{"id": "compactions", "kind": "python", "fn": "probe:compactions", "requires": [_COMPACTION]}], probe_code=_COMPACTION_PROBE)
     out = tmp_path / "run"
@@ -5327,8 +5379,11 @@ def test_grade_and_report_tell_the_five_states_of_event_evidence_apart(tmp_path:
         assert "calls" not in text and lost not in text
 
 
+@pytest.mark.deerflow
 def test_a_report_of_request_evidence_without_gaps_keeps_its_old_rows_and_table(tmp_path: Path):
     """A coverage row gets a reason and the table a reason column only when a row has one, so old reports stay byte-identical."""
+    from candle.adapters.deerflow import observer as observer_fixture
+
     out = tmp_path / "run"
     plan = synthetic.write_plan(out, load_tasks([SALES]))
     plan.evidence_plan = _model_requests_plan()
@@ -5359,7 +5414,10 @@ def test_a_report_of_request_evidence_without_gaps_keeps_its_old_rows_and_table(
     assert markdown[start : start + len(table)] == table and "Reason" not in "\n".join(markdown)
 
 
+@pytest.mark.deerflow
 def test_request_and_event_evidence_share_a_trial_and_read_apart(tmp_path: Path):
+    from candle.adapters.deerflow import observer as observer_fixture
+
     plan = _compaction_plan(with_requests=True)
     assert [item["name"] for item in plan.observers] == [_COMPACTION_PROVIDER, observer_fixture.OBSERVER_NAME]
     call = evidence.CallIdentity(run_id="run-03", turn=3, caller="lead", logical_call=1, attempt=1, placement="model_physical")
@@ -5395,7 +5453,10 @@ def test_request_and_event_evidence_share_a_trial_and_read_apart(tmp_path: Path)
         view.require()
 
 
+@pytest.mark.deerflow
 def test_restamp_after_redaction_keeps_counts_and_a_salvaged_trial_reads_as_partial(tmp_path: Path):
+    from candle.adapters.deerflow import observer as observer_fixture
+
     plan = _model_requests_plan()
     directory = _collect(tmp_path, plan, [("lead", 1)])
     records = evidence_manifest.observations_dir(directory) / "model_requests.v1.jsonl"
@@ -5439,6 +5500,8 @@ def _lead_stack_with_observer(provider: evidence.ProviderDescriptor):
     from deerflow.config.sandbox_config import SandboxConfig
     from deerflow.extensions.registry import ExtensionRegistry
 
+    from candle.adapters.deerflow import observer as observer_fixture
+
     contributor = observer_fixture.ObserverContributor(provider)
     registry = ExtensionRegistry()
     with registry.attributed_to("fixture:install"):
@@ -5452,13 +5515,16 @@ def _lead_stack_with_observer(provider: evidence.ProviderDescriptor):
     return stack, contributor
 
 
+@pytest.mark.deerflow
 def test_fixture_observer_mounts_through_the_extension_api_and_records_each_retry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    from langchain.agents.middleware.types import ModelRequest, ModelResponse
-
     from deerflow.agents.middlewares.llm_error_handling_middleware import LLMErrorHandlingMiddleware
     from deerflow.extensions.isolation import IsolatedMiddleware
     from deerflow.extensions.stack import middleware_implements
-    from scripts.benchmark.agent_tasks.runtime.scripted_model import ScriptedChatModel, ScriptedProviderError
+    from langchain.agents.middleware.types import ModelRequest, ModelResponse
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+
+    from candle.adapters.deerflow import observer as observer_fixture
+    from candle.runtime.scripted_model import ScriptedChatModel, ScriptedProviderError
 
     plan = _model_requests_plan(markers={"durable": "<durable_context>"})
     collector = collector_module.ObservationCollector(tmp_path / "trial", _TRIAL, plan)
@@ -5514,11 +5580,14 @@ def test_fixture_observer_mounts_through_the_extension_api_and_records_each_retr
     assert evidence.model_request_facts(messages).tokens is None
 
 
+@pytest.mark.deerflow
 def test_fixture_observer_installs_as_a_plugin_and_the_preflight_stops_a_wrong_mount(tmp_path: Path):
     from deerflow.extensions.loader import ExtensionSpec, load_extensions
 
+    from candle.adapters.deerflow import observer as observer_fixture
+
     plan = _model_requests_plan(markers={"durable": "<durable_context>"})
-    spec = ExtensionSpec(name="fixture-model-requests", use="support.agent_tasks_observer:install", required=True, config={"identity": plan.observers[0]})
+    spec = ExtensionSpec(name="fixture-model-requests", use="candle.adapters.deerflow.observer:install", required=True, config={"identity": plan.observers[0]})
     loaded, diagnostics = load_extensions([spec])
     assert not [item for item in diagnostics if item.level == "error"]
     collector = collector_module.ObservationCollector(tmp_path / "trial", _TRIAL, plan)
@@ -5549,8 +5618,8 @@ def test_fixture_observer_installs_as_a_plugin_and_the_preflight_stops_a_wrong_m
 def test_ordinary_grade_and_report_of_an_archived_run_name_the_archive_form_and_its_versions(tmp_path: Path, capsys):
     import shlex
 
-    from scripts.benchmark.agent_tasks.cli import build_parser
-    from scripts.benchmark.agent_tasks.core.archive import VERSION
+    from candle.cli import build_parser
+    from candle.core.archive import VERSION
 
     design, run_event, first, second, report = (uuid4().hex for _ in range(5))
     # A path with a space and a quote must survive the copy into a shell.
@@ -5572,7 +5641,7 @@ def test_ordinary_grade_and_report_of_an_archived_run_name_the_archive_form_and_
     before = files()
 
     def commands(text: str) -> list[list[str]]:
-        found = [shlex.split(line.split("scripts.benchmark.agent_tasks ", 1)[1]) for line in text.splitlines() if "uv run python -m scripts.benchmark.agent_tasks " in line]
+        found = [shlex.split(line.split("candle ", 1)[1]) for line in text.splitlines() if "candle " in line]
         for argv in found:
             build_parser().parse_args(argv)
         return found

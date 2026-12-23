@@ -25,14 +25,13 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from support.symlinks import symlink_or_skip
 
-from scripts.benchmark.agent_tasks import core
-from scripts.benchmark.agent_tasks.cli import main as cli_main
-from scripts.benchmark.agent_tasks.core import plan as plan_module
-from scripts.benchmark.agent_tasks.core import run as run_module
-from scripts.benchmark.agent_tasks.core import synthetic
-from scripts.benchmark.agent_tasks.core.bundle import (
+from candle import core
+from candle.cli import main as cli_main
+from candle.core import plan as plan_module
+from candle.core import run as run_module
+from candle.core import synthetic
+from candle.core.bundle import (
     ARM_FILE,
     EVENTS_FILE,
     EXPERIMENT_FILE,
@@ -54,24 +53,26 @@ from scripts.benchmark.agent_tasks.core.bundle import (
     user_data_path,
     verify_seal,
 )
-from scripts.benchmark.agent_tasks.core.config import BACKEND_DIR, INHERITED_ENV, PINS, SCRIPTED_MODEL_USE, deep_merge, env_references, isolated_env, prepare_home, trial_budget, trial_config, trial_context, trial_model_name
-from scripts.benchmark.agent_tasks.core.grade import grade_output
-from scripts.benchmark.agent_tasks.core.interventions.base import resolve_intervention
-from scripts.benchmark.agent_tasks.core.plan import PlanRefused, check_lever, check_supported, descriptor_diff, git_provenance, literal_secrets, plan_experiment
-from scripts.benchmark.agent_tasks.core.report import build_report
-from scripts.benchmark.agent_tasks.core.run import run_experiment, schedule
-from scripts.benchmark.agent_tasks.core.spec import SCRIPTS_DIR, Budget, ExperimentSpec, load_experiment, load_task, load_tasks, resolve_experiment, script_path
-from scripts.benchmark.agent_tasks.runtime import assembly as assembly_module
-from scripts.benchmark.agent_tasks.runtime import gateway as gateway_module
-from scripts.benchmark.agent_tasks.runtime import process as process_module
-from scripts.benchmark.agent_tasks.runtime import scripted_model, worker
-from scripts.benchmark.agent_tasks.runtime import trial as trial_module
-from scripts.benchmark.agent_tasks.runtime.assembly import ASSEMBLY_FILE
-from scripts.benchmark.agent_tasks.runtime.process import run_trial
-from scripts.benchmark.agent_tasks.runtime.scripted_model import ID_PREFIX, SCRIPT_ENV, ScriptedChatModel, ScriptedProviderError, ScriptError, load_script
-from scripts.benchmark.agent_tasks.runtime.worker import BUDGET_FROM_RUN_ENV, FAULT_ENV
+from candle.core.config import INHERITED_ENV, PINS, SCRIPTED_MODEL_USE, deep_merge, env_references, isolated_env, prepare_home, trial_budget, trial_config, trial_context, trial_model_name
+from candle.core.grade import grade_output
+from candle.core.interventions.base import resolve_intervention
+from candle.core.plan import PlanRefused, check_lever, check_supported, descriptor_diff, git_provenance, literal_secrets, plan_experiment
+from candle.core.report import build_report
+from candle.core.repository import HOST_ENV, ROOT, backend_dir, host_imports
+from candle.core.run import run_experiment, schedule
+from candle.core.spec import SCRIPTS_DIR, Budget, ExperimentSpec, load_experiment, load_task, load_tasks, resolve_experiment, script_path
+from candle.runtime import assembly as assembly_module
+from candle.runtime import gateway as gateway_module
+from candle.runtime import process as process_module
+from candle.runtime import scripted_model, worker
+from candle.runtime import trial as trial_module
+from candle.runtime.assembly import ASSEMBLY_FILE
+from candle.runtime.process import run_trial
+from candle.runtime.scripted_model import ID_PREFIX, SCRIPT_ENV, ScriptedChatModel, ScriptedProviderError, ScriptError, load_script
+from candle.runtime.worker import BUDGET_FROM_RUN_ENV, FAULT_ENV
+from support.symlinks import symlink_or_skip
 
-pytestmark = pytest.mark.benchmark
+pytestmark = [pytest.mark.benchmark, pytest.mark.deerflow]
 
 SCRIPTED = {"name": "scripted", "use": SCRIPTED_MODEL_USE, "model": "scripted"}
 TOOL_SEARCH_ARMS = {"control": {"config": {"tool_search": {"enabled": False}}}, "treatment": {"config": {"tool_search": {"enabled": True}}}}
@@ -218,9 +219,9 @@ def test_arms_alternate_which_goes_first_between_repetitions(tmp_path: Path):
 
 
 def test_local_environment_never_invokes_docker_and_accepts_legacy_settings(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.environment import checked_resources, load_profile
-    from scripts.benchmark.agent_tasks.runtime.environments import preflight
-    from scripts.benchmark.agent_tasks.runtime.environments.attempt import Attempt
+    from candle.core.environment import checked_resources, load_profile
+    from candle.runtime.environments import preflight
+    from candle.runtime.environments.attempt import Attempt
 
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: pytest.fail("unexpected subprocess"))
     profile = preflight(load_profile(None))
@@ -234,9 +235,9 @@ def test_local_environment_never_invokes_docker_and_accepts_legacy_settings(tmp_
 def test_docker_probe_runs_only_selected_capabilities_and_passes_pins_as_data(tmp_path, monkeypatch):
     import sqlite3
 
-    from scripts.benchmark.agent_tasks.core import environment
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec
-    from scripts.benchmark.agent_tasks.runtime.environments import aio_docker
+    from candle.core import environment
+    from candle.core.spec import EnvironmentSpec
+    from candle.runtime.environments import aio_docker
 
     profile = environment.load_profile(EnvironmentSpec(profile="data-analysis-v1"))
     assert profile.versions == {"python.duckdb": "1.5.2", "python.openpyxl": "3.1.5"}
@@ -263,9 +264,9 @@ def test_docker_probe_runs_only_selected_capabilities_and_passes_pins_as_data(tm
 def test_new_python_dependency_only_needs_a_profile(tmp_path, monkeypatch):
     from importlib.metadata import version
 
-    from scripts.benchmark.agent_tasks.core import environment
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec
-    from scripts.benchmark.agent_tasks.runtime.environments import aio_docker
+    from candle.core import environment
+    from candle.core.spec import EnvironmentSpec
+    from candle.runtime.environments import aio_docker
 
     # The PyYAML distribution has a different name from the import. The package
     # is present in the test interpreter, which stands in for the image here.
@@ -307,9 +308,9 @@ def test_new_python_dependency_only_needs_a_profile(tmp_path, monkeypatch):
 
 
 def test_docker_preflight_uses_one_offline_probe_and_names_the_failure(monkeypatch):
-    from scripts.benchmark.agent_tasks.core.environment import load_profile
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec
-    from scripts.benchmark.agent_tasks.runtime.environments import aio_docker
+    from candle.core.environment import load_profile
+    from candle.core.spec import EnvironmentSpec
+    from candle.runtime.environments import aio_docker
 
     profile = load_profile(EnvironmentSpec(profile="data-analysis-small-v1"))
     runs = []
@@ -363,9 +364,9 @@ def test_docker_preflight_uses_one_offline_probe_and_names_the_failure(monkeypat
 
 @pytest.mark.parametrize("changed", ["image", "proxy_image"])
 def test_replay_rejects_changed_image_before_running_probe(monkeypatch, changed):
-    from scripts.benchmark.agent_tasks.core.environment import load_profile
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec
-    from scripts.benchmark.agent_tasks.runtime.environments import aio_docker
+    from candle.core.environment import load_profile
+    from candle.core.spec import EnvironmentSpec
+    from candle.runtime.environments import aio_docker
 
     record = load_profile(EnvironmentSpec(profile="data-analysis-small-v1")).model_copy(update={"image_id": "sha256:" + "a" * 64, "proxy_image_id": "sha256:" + "b" * 64})
 
@@ -385,10 +386,10 @@ def test_replay_rejects_changed_image_before_running_probe(monkeypatch, changed)
 
 
 def test_docker_attempt_fails_closed_on_foreign_daemon_or_generation(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.environment import load_profile
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec
-    from scripts.benchmark.agent_tasks.runtime.environments import aio_docker
-    from scripts.benchmark.agent_tasks.runtime.environments.attempt import Attempt
+    from candle.core.environment import load_profile
+    from candle.core.spec import EnvironmentSpec
+    from candle.runtime.environments import aio_docker
+    from candle.runtime.environments.attempt import Attempt
 
     profile = load_profile(EnvironmentSpec(profile="data-analysis-v1")).model_copy(update={"image_id": "sha256:" + "a" * 64, "proxy_image_id": "sha256:" + "b" * 64})
     commands = []
@@ -440,7 +441,7 @@ def test_docker_attempt_fails_closed_on_foreign_daemon_or_generation(tmp_path, m
 
 
 def test_environment_cleanup_stops_scheduling_after_sealing_even_if_error_is_replaced(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.runtime.environments.local import LocalFiles
+    from candle.runtime.environments.local import LocalFiles
 
     def unavailable(self):
         raise OSError("cannot verify cleanup")
@@ -459,7 +460,7 @@ def test_environment_cleanup_stops_scheduling_after_sealing_even_if_error_is_rep
 
 
 def test_docker_admission_persists_failures_even_if_a_tool_catches_them(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.runtime.environments import aio_provider
+    from candle.runtime.environments import aio_provider
 
     backend = object.__new__(aio_provider._TrialBackend)
     backend.directory = tmp_path
@@ -744,9 +745,10 @@ def test_trial_environment_is_an_allowlist_plus_the_config_references(tmp_path: 
     assert env["OPENAI_API_KEY"] == "sk-from-env" and "OPENAI_BASE_URL" not in env, "an unset reference stays unset"
     assert env["HTTPS_PROXY"] == "http://proxy:1" and env["PATH"] == "/usr/bin"
     assert env["DEER_FLOW_CONFIG_PATH"] == str(paths["config"]) and env["DEERMEM_DATA_DIR"] == str(paths["deermem"])
-    assert env["PYTHONPATH"] == str(BACKEND_DIR)
+    assert env["PYTHONPATH"] == host_imports(backend_dir())
+    assert env[HOST_ENV] == str(backend_dir().parent)
     assert env["TMPDIR"] == env["TMP"] == env["TEMP"] == str(paths["tmp"]), "a library cache in the temporary directory is the trial's own"
-    own = {"HOME", "DEER_FLOW_HOME", "DEER_FLOW_PROJECT_ROOT", "DEER_FLOW_CONFIG_PATH", "DEER_FLOW_EXTENSIONS_CONFIG_PATH", "DEER_FLOW_ENV_FILE", "DEERMEM_DATA_DIR", "PYTHONPATH", "PYTHONUNBUFFERED", "TMPDIR", "TMP", "TEMP"}
+    own = {HOST_ENV, "HOME", "DEER_FLOW_HOME", "DEER_FLOW_PROJECT_ROOT", "DEER_FLOW_CONFIG_PATH", "DEER_FLOW_EXTENSIONS_CONFIG_PATH", "DEER_FLOW_ENV_FILE", "DEERMEM_DATA_DIR", "PYTHONPATH", "PYTHONUNBUFFERED", "TMPDIR", "TMP", "TEMP"}
     assert set(env) <= INHERITED_ENV | own | {"OPENAI_API_KEY"}
 
 
@@ -953,7 +955,7 @@ def test_a_credential_key_refuses_numbers_and_booleans_and_a_count_passes(tmp_pa
 
 
 def test_redaction_keeps_the_proxy_password_and_the_password_of_a_referenced_url():
-    from scripts.benchmark.agent_tasks.core.config import check_redactable, redact_text, redaction_values
+    from candle.core.config import check_redactable, redact_text, redaction_values
 
     # R9b: a referenced variable named like the proxy password's derived name took the name, and the password stayed.
     env = {"HTTPS_PROXY": "http://fake:proxyfake123@localhost", "HTTPS_PROXY_PASSWORD": "differentfakepass"}
@@ -1006,7 +1008,7 @@ def test_literal_secrets_follow_ancestry_headers_userinfo_and_reference_syntax()
 
 
 def test_redaction_replaces_values_in_text_and_json_and_removes_binary_files(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core.config import check_redactable, redact, redact_text, redact_tree
+    from candle.core.config import check_redactable, redact, redact_text, redact_tree
 
     values = {"CANARY_URL": 'https://u:CANARY"url@host', "CANARY_KEY": "CANARYKEY-123"}
     assert redact_text('GET https://u:CANARY"url@host/v1 with CANARYKEY-123', values) == "GET $CANARY_URL/v1 with $CANARY_KEY"
@@ -1258,9 +1260,9 @@ def test_frozen_policy_is_required_and_cannot_relax_the_registered_rules(tmp_pat
 
 
 def test_new_default_keeps_prior_policy_and_legacy_pairing(tmp_path: Path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.comparison import pair_reason
-    from scripts.benchmark.agent_tasks.core.interventions import Rules, registry
-    from scripts.benchmark.agent_tasks.core.spec import ComparisonPolicy
+    from candle.core.comparison import pair_reason
+    from candle.core.interventions import Rules, registry
+    from candle.core.spec import ComparisonPolicy
 
     _fake_assembly(monkeypatch)
     spec = _spec()
@@ -1320,11 +1322,11 @@ def test_plan_cli_previews_the_run_and_reports_each_assembly_before_it_starts(tm
 def test_plan_and_frozen_run_describe_the_same_materials_without_another_assembly(tmp_path: Path, monkeypatch, capsys, kind: str):
     import shlex
 
-    from scripts.benchmark.agent_tasks.cli.presentation.locations import Locations
-    from scripts.benchmark.agent_tasks.cli.presentation.plan import plan_summary
-    from scripts.benchmark.agent_tasks.cli.presentation.progress import Progress
-    from scripts.benchmark.agent_tasks.cli.presentation.run import RunView
-    from scripts.benchmark.agent_tasks.core.progress import ProgressEvent
+    from candle.cli.presentation.locations import Locations
+    from candle.cli.presentation.plan import plan_summary
+    from candle.cli.presentation.progress import Progress
+    from candle.cli.presentation.run import RunView
+    from candle.core.progress import ProgressEvent
 
     spec = _source_spec(tmp_path) if kind == "source_patch" else _skill_spec(tmp_path, monkeypatch)
     tasks = load_tasks(spec.tasks)
@@ -1354,11 +1356,11 @@ def test_plan_and_frozen_run_describe_the_same_materials_without_another_assembl
 
 @pytest.mark.parametrize(("cpus", "memory"), [(2, "4g"), (1, "2g")])
 def test_run_cli_shows_resources_only_after_planned_and_uses_the_frozen_values(tmp_path, monkeypatch, capsys, cpus, memory):
-    from scripts.benchmark.agent_tasks.cli.presentation.plan import plan_summary
-    from scripts.benchmark.agent_tasks.cli.presentation.progress import Progress
-    from scripts.benchmark.agent_tasks.cli.presentation.run import RunView
-    from scripts.benchmark.agent_tasks.core import environment
-    from scripts.benchmark.agent_tasks.core.progress import ProgressEvent
+    from candle.cli.presentation.plan import plan_summary
+    from candle.cli.presentation.progress import Progress
+    from candle.cli.presentation.run import RunView
+    from candle.core import environment
+    from candle.core.progress import ProgressEvent
 
     spec = _spec()
     tasks = load_tasks(["deliver-csv-summary"])
@@ -1704,7 +1706,8 @@ def test_events_are_read_page_by_page(monkeypatch: pytest.MonkeyPatch):
 
 def test_collect_keeps_the_files_when_the_thread_state_cannot_be_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     import deerflow.config.paths as paths_module
-    from scripts.benchmark.agent_tasks.core.bundle import EVENTS_FILE, RUNS_FILE, STATE_FILE
+
+    from candle.core.bundle import EVENTS_FILE, RUNS_FILE, STATE_FILE
 
     source = tmp_path / "sandbox"
     (source / "outputs").mkdir(parents=True)
@@ -1745,7 +1748,7 @@ def test_subagent_assemblies_are_kept_apart_from_the_lead_agent(monkeypatch: pyt
 
 
 def test_the_wrong_agent_is_a_harness_error_even_when_the_trial_timed_out():
-    from scripts.benchmark.agent_tasks.core.bundle import TrialError
+    from candle.core.bundle import TrialError
 
     timeout = TrialError(phase="run", type="WallBudgetExceeded", message="m")
 
@@ -1959,7 +1962,7 @@ def test_interrupt_during_finalization_seals_before_stopping(tmp_path: Path, mon
     from concurrent.futures import ThreadPoolExecutor
 
     _fake_assembly(monkeypatch)
-    monkeypatch.setattr(plan_module, "git_provenance", lambda: (None, None))
+    monkeypatch.setattr(plan_module, "git_provenance", lambda root=None: (None, None))
     task = load_tasks(["deliver-csv-summary"])[0]
     spec = _spec(model={**SCRIPTED, "base_url": "$TRIAL_CANARY"})
     out = tmp_path / "out"
@@ -2146,7 +2149,7 @@ def test_run_cli_interrupt_clears_the_panel_and_counts_the_sealed_record(tmp_pat
     import threading
 
     _fake_assembly(monkeypatch)
-    monkeypatch.setattr(plan_module, "git_provenance", lambda: (None, None))
+    monkeypatch.setattr(plan_module, "git_provenance", lambda root=None: (None, None))
     _child(monkeypatch, 'import time\nprint("ready", flush=True)\ntime.sleep(600)')
     out = tmp_path / "out"
     log = trial_dir(out, "deliver-csv-summary", "control", 1) / "gateway.log"
@@ -2168,9 +2171,9 @@ def test_run_cli_interrupt_clears_the_panel_and_counts_the_sealed_record(tmp_pat
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows uses plain stage messages")
 def test_run_panel_uses_recorded_usage_and_observed_trial_time(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, clock: _Clock, capsys: pytest.CaptureFixture[str]):
-    from scripts.benchmark.agent_tasks.cli.presentation import progress, run
-    from scripts.benchmark.agent_tasks.cli.presentation.run_summary import render_summary
-    from scripts.benchmark.agent_tasks.core.progress import ProgressEvent
+    from candle.cli.presentation import progress, run
+    from candle.cli.presentation.run_summary import render_summary
+    from candle.core.progress import ProgressEvent
 
     monkeypatch.setattr(run, "time", clock)
     monkeypatch.setattr(progress, "time", clock)
@@ -2365,7 +2368,7 @@ def test_an_interrupt_while_the_progress_file_is_torn_still_leaves_a_record(tmp_
 
 
 def test_a_record_is_accepted_only_for_the_trial_the_parent_started(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    from scripts.benchmark.agent_tasks.core.bundle import TrialRecord
+    from candle.core.bundle import TrialRecord
 
     task = load_tasks(["deliver-csv-summary"])[0]
     clock = "2026-01-01T00:00:00+00:00"
@@ -2401,7 +2404,7 @@ def test_a_record_is_accepted_only_for_the_trial_the_parent_started(tmp_path: Pa
 
 
 def test_a_referenced_value_the_trial_process_prints_is_redacted_from_every_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
-    from scripts.benchmark.agent_tasks.core.bundle import TrialRecord
+    from candle.core.bundle import TrialRecord
 
     task = load_tasks(["deliver-csv-summary"])[0]
     canary = "https://user:CANARY-LOG-5b1e@provider.invalid/v1"
@@ -3082,7 +3085,7 @@ def test_an_agent_that_differs_from_the_plan_makes_the_trial_a_harness_error(tmp
 
 
 def test_a_pair_whose_arms_ran_the_same_agent_fails_the_run():
-    from scripts.benchmark.agent_tasks.core.bundle import TrialRecord
+    from candle.core.bundle import TrialRecord
 
     def record(arm: str, rep: int, fingerprint: str) -> TrialRecord:
         clock = "2026-01-01T00:00:00+00:00"
@@ -3250,7 +3253,7 @@ def _skill_definition():
 
 def _skill_spec(root: Path, monkeypatch, mutation=None):
     """Local objects keep the contract tests independent of upstream refs and clone depth."""
-    from scripts.benchmark.agent_tasks.core.materials import git as git_material
+    from candle.core.materials import git as git_material
 
     repo = root / "repo"
     directory = repo / "skills/public/data-analysis"
@@ -3260,7 +3263,7 @@ def _skill_spec(root: Path, monkeypatch, mutation=None):
         return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "core.autocrlf=false", *args], cwd=repo, text=True).strip()
 
     git("init", "-q", "--object-format=sha1")
-    monkeypatch.setattr(git_material, "BACKEND", repo / "backend")
+    monkeypatch.setattr(git_material, "backend_dir", lambda: repo / "backend")
     spec = _skill_definition()
     header = "---\nname: data-analysis\ndescription: Synthetic analyst\n---\n"
     for arm in ("control", "treatment"):
@@ -3367,7 +3370,7 @@ def test_controls_skills_are_canonical_and_do_not_mix_with_skill_content(tmp_pat
 
 
 def test_skill_content_frozen_activation_and_offline_grading(tmp_path: Path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.materials import skill
+    from candle.core.materials import skill
 
     spec = _skill_spec(tmp_path, monkeypatch)
     tasks = spec.load_tasks()
@@ -3487,7 +3490,7 @@ def test_prepared_arms_never_replace_checked_settings(tmp_path: Path, monkeypatc
 
 
 def _source_spec(root: Path, *, trials=1, patch=None):
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=BACKEND_DIR, text=True).strip()
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=backend_dir(), text=True).strip()
     if patch is None:
         patch = """diff --git a/backend/packages/harness/deerflow/__init__.py b/backend/packages/harness/deerflow/__init__.py
 --- a/backend/packages/harness/deerflow/__init__.py
@@ -3526,7 +3529,7 @@ def test_source_pair_pins_actual_imports_in_both_orders(tmp_path: Path):
         assert verify_seal(out, bundle.directory, plan) is None
     assert [g.passed for g in grade_output(out)] == [True] * 4
     assert build_report(out)["paired"]["pairs"] == 2
-    from scripts.benchmark.agent_tasks.core.materials.harness import validate_receipt
+    from candle.core.materials.harness import validate_receipt
 
     preview = plan.previews["control"][spec.tasks[0]]
     drifted = preview.model_copy(update={"settings_sha256": "0" * 64})
@@ -3544,7 +3547,7 @@ def test_source_pair_pins_actual_imports_in_both_orders(tmp_path: Path):
 
 
 def test_frozen_source_checks_original_patch_without_reapplying_it(tmp_path: Path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.materials import harness
+    from candle.core.materials import harness
 
     _source_spec(tmp_path)
     path = tmp_path / "source.yaml"
@@ -3582,7 +3585,7 @@ def test_frozen_source_checks_original_patch_without_reapplying_it(tmp_path: Pat
 
 
 def test_source_patch_rejects_linked_parent_even_within_materials(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core.materials import harness
+    from candle.core.materials import harness
 
     spec = _source_spec(tmp_path)
     materials = tmp_path / "materials"
@@ -3594,7 +3597,7 @@ def test_source_patch_rejects_linked_parent_even_within_materials(tmp_path: Path
 
 
 def test_source_snapshot_drift_and_wrong_editable_import(tmp_path: Path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.materials import harness
+    from candle.core.materials import harness
 
     spec = _source_spec(tmp_path)
     prepared = resolve_intervention(spec).apply(tmp_path)
@@ -3615,7 +3618,7 @@ def test_source_snapshot_drift_and_wrong_editable_import(tmp_path: Path, monkeyp
 @pytest.fixture
 def benchmark_copy(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
     """Point the host identity at a copy of the benchmark and at a small Gateway, so a test can change them."""
-    from scripts.benchmark.agent_tasks.core.materials import harness
+    from candle.core.materials import harness
 
     benchmark = tmp_path / "benchmark"
     shutil.copytree(harness.ROOT, benchmark, ignore=shutil.ignore_patterns("__pycache__"))
@@ -3623,7 +3626,7 @@ def benchmark_copy(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
     gateway.mkdir()
     (gateway / "app.py").write_bytes(b"app = None\n")
     monkeypatch.setattr(harness, "ROOT", benchmark)
-    monkeypatch.setattr(harness, "GATEWAY", gateway)
+    monkeypatch.setattr(harness, "gateway_dir", lambda: gateway)
     return benchmark, gateway
 
 
@@ -3632,7 +3635,7 @@ def benchmark_copy(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
     [("docs/en/arch.md", False), ("environments/unused-v1/profile.yaml", False), ("tasks/unused-task/task.yaml", False), ("core/grade.py", True), ("checks.py", True)],
 )
 def test_source_host_identity_covers_runner_code_and_not_benchmark_data(tmp_path: Path, benchmark_copy, mutation: str, refused: bool):
-    from scripts.benchmark.agent_tasks.core.materials import harness
+    from candle.core.materials import harness
 
     benchmark, _ = benchmark_copy
     spec = _source_spec(tmp_path)
@@ -3677,7 +3680,7 @@ def test_source_rejects_identical_materials_and_mixed_arms(tmp_path: Path):
 
 
 def test_source_working_tree_drift_and_link_escape(tmp_path: Path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.materials import harness
+    from candle.core.materials import harness
 
     spec = _source_spec(tmp_path)
     identity = resolve_intervention(spec).apply(tmp_path)["control"].source
@@ -3687,7 +3690,7 @@ def test_source_working_tree_drift_and_link_escape(tmp_path: Path, monkeypatch):
         package = checkout / "packages/harness/deerflow"
         package.mkdir(parents=True)
         (package / "__init__.py").write_bytes(b"# changed\n")
-        scoped.setattr(harness, "BACKEND", checkout)
+        scoped.setattr(harness, "backend_dir", lambda: checkout)
         with pytest.raises(ValueError, match="working Harness drift"):
             harness.verify_materials(root, identity)
     symlink_or_skip(root / "deerflow" / "escape.py", tmp_path / "change.patch")
@@ -3734,36 +3737,41 @@ def test_source_settings_pin_includes_fields_absent_from_assembly(tmp_path: Path
 
 
 def _approve_fixture(monkeypatch):
-    from support import agent_tasks_offline
+    from candle.adapters.deerflow import offline
+    from candle.core import config
 
-    from scripts.benchmark.agent_tasks.core import config
-
-    binding = agent_tasks_offline.binding()
+    binding = offline.binding()
     monkeypatch.setattr(config, "APPROVED_OBSERVERS", (binding,))
     return binding.descriptor
 
 
 def test_offline_observer_adapter_refuses_live_and_restores_approval(tmp_path, monkeypatch):
-    from support import agent_tasks_offline
-
-    from scripts.benchmark.agent_tasks.core import config
+    from candle.adapters.deerflow import offline
+    from candle.cli.presentation.formatting import next_command
+    from candle.core import config
 
     original = config.APPROVED_OBSERVERS
+    with offline.approved():
+        with pytest.raises(ValueError, match="scripted experiments only"):
+            plan_module.check_experiment(_spec(model={"name": "live", "use": "pkg:Provider", "model": "live"}), load_tasks(["deliver-csv-summary"]))
+        assert next_command("plan demo") == "Next  candle plan demo --offline-observers"
+        assert next_command("grade out") == "Next  candle grade out"
+    assert not config.offline_observers_enabled()
     argv = ["run", "smoke", "--out", str(tmp_path / "out")]
     for flag in ("--live", "--li"):
         with pytest.raises(SystemExit) as refusal:
-            agent_tasks_offline.main([*argv, flag])
+            cli_main([*argv, "--offline-observers", flag])
         assert refusal.value.code == 2
     assert not (tmp_path / "out").exists()
 
     def inspect_binding(args):
-        assert config.APPROVED_OBSERVERS == (agent_tasks_offline.binding(), agent_tasks_offline.compaction_binding())
-        assert args == argv
+        assert config.approved_observers() == (offline.binding(), offline.compaction_binding())
+        assert args.command == "run" and args.offline_observers
         return 0
 
-    monkeypatch.setattr(agent_tasks_offline.cli, "main", inspect_binding)
-    assert agent_tasks_offline.main(argv) == 0
-    assert config.APPROVED_OBSERVERS is original
+    monkeypatch.setattr("candle.cli.commands.run", inspect_binding)
+    assert cli_main([*argv, "--offline-observers"]) == 0
+    assert config.approved_observers() is original
 
 
 @pytest.mark.parametrize("evidence", ["model_requests.v1", "context_compaction.v1"])
@@ -3783,17 +3791,17 @@ def test_missing_required_evidence_precedes_assembly_and_optional_is_explicit(tm
 
 @pytest.fixture
 def compaction_trial(tmp_path: Path, monkeypatch):
-    from deerflow_extension_api import CompactionEvent, ExtensionData, TaskInfo, canonical_hash
-    from support import agent_tasks_compaction, agent_tasks_offline
-
     from deerflow.extensions import ExtensionRegistry
-    from scripts.benchmark.agent_tasks.core import config
-    from scripts.benchmark.agent_tasks.core.evidence import TrialIdentity, compaction_sources
-    from scripts.benchmark.agent_tasks.runtime import collector
+    from deerflow_extension_api import CompactionEvent, ExtensionData, TaskInfo, canonical_hash
 
-    binding = agent_tasks_offline.compaction_binding()
+    from candle.adapters.deerflow import compaction, offline
+    from candle.core import config
+    from candle.core.evidence import TrialIdentity, compaction_sources
+    from candle.runtime import collector
+
+    binding = offline.compaction_binding()
     monkeypatch.setattr(config, "APPROVED_OBSERVERS", (binding,))
-    plan = plan_module.plan_evidence(_spec(evidence={"required": [agent_tasks_compaction.EVIDENCE]}), [])
+    plan = plan_module.plan_evidence(_spec(evidence={"required": [compaction.EVIDENCE]}), [])
     env = {"PYTHONPATH": ""}
     config.observer_environment(env, plan)
     monkeypatch.setenv("AGENT_TASKS_OBSERVER_BINDINGS", env["AGENT_TASKS_OBSERVER_BINDINGS"])
@@ -3801,7 +3809,7 @@ def compaction_trial(tmp_path: Path, monkeypatch):
     collecting = assembly_module.MountedObservers(trial_dir(tmp_path, trial.task_id, trial.arm, trial.rep), trial, plan)
     registry = ExtensionRegistry()
     with collector.activate(collecting), registry.attributed_to(binding.use):
-        agent_tasks_compaction.install(registry, config.observer_config({}, plan)["plugins"][0]["config"])
+        compaction.install(registry, config.observer_config({}, plan)["plugins"][0]["config"])
     extensions = registry.build()
     store = ExtensionData("run")
     store.set(TaskInfo(task_id="run", run_id="run", thread_id="thread", kind="lead"))
@@ -3818,8 +3826,8 @@ def compaction_trial(tmp_path: Path, monkeypatch):
 def test_compaction_preflight_checks_served_registration_implementation_and_stack(compaction_trial, monkeypatch):
     from dataclasses import replace
 
-    from scripts.benchmark.agent_tasks.core import config
-    from scripts.benchmark.agent_tasks.runtime.collector import ObserverPreflightError
+    from candle.core import config
+    from candle.runtime.collector import ObserverPreflightError
 
     test = compaction_trial
     plan = test.collector.plan
@@ -3937,7 +3945,7 @@ async def test_compaction_callback_refuses_forged_or_missing_host_identity_and_b
 
 @pytest.mark.parametrize("missing", ["registration", "drain", "journal", "state"])
 def test_compaction_zero_requires_registration_drain_and_both_sources(compaction_trial, missing):
-    from scripts.benchmark.agent_tasks.core.evidence import compaction_sources
+    from candle.core.evidence import compaction_sources
 
     test = compaction_trial
     if missing != "registration":
@@ -3951,8 +3959,8 @@ def test_compaction_zero_requires_registration_drain_and_both_sources(compaction
 
 @pytest.mark.asyncio
 async def test_compaction_late_callback_is_diagnosed_without_reopening_the_seal(tmp_path, compaction_trial, capsys):
-    from scripts.benchmark.agent_tasks.core.bundle import write_json
-    from scripts.benchmark.agent_tasks.core.evidence import compaction_sources
+    from candle.core.bundle import write_json
+    from candle.core.evidence import compaction_sources
 
     test = compaction_trial
     active = test.collector
@@ -4002,9 +4010,9 @@ def test_compaction_checks_summary_receipts_without_counting_chunks_as_passes(tm
 
 
 def test_compaction_interrupted_process_never_salvages_complete_evidence(tmp_path, compaction_trial):
-    from scripts.benchmark.agent_tasks.core.bundle import write_json
-    from scripts.benchmark.agent_tasks.core.evidence import read_manifest
-    from scripts.benchmark.agent_tasks.runtime.collector import NOT_CLOSED
+    from candle.core.bundle import write_json
+    from candle.core.evidence import read_manifest
+    from candle.runtime.collector import NOT_CLOSED
 
     settings = {"enabled": True, "trigger": {"type": "messages", "value": 3}, "keep": {"type": "messages", "value": 1}}
     task = load_task(_write_task(tmp_path / "tasks", "interrupted", turns=["One", "Two"], config={"summarization": settings}))
@@ -4028,13 +4036,13 @@ def test_compaction_interrupted_process_never_salvages_complete_evidence(tmp_pat
 @pytest.mark.parametrize(("with_requests", "trigger"), [(False, 100), (True, 3)])
 def test_compaction_observer_mounts_once_per_served_app_and_confirms_the_journal(tmp_path: Path, monkeypatch, with_requests, trigger):
     from deerflow_extension_api import canonical_hash
-    from support import agent_tasks_offline
 
-    from scripts.benchmark.agent_tasks.core import config
-    from scripts.benchmark.agent_tasks.core.evidence import SUMMARY_RESULT, SUMMARY_TEXT, read_manifest
+    from candle.adapters.deerflow import offline
+    from candle.core import config
+    from candle.core.evidence import SUMMARY_RESULT, SUMMARY_TEXT, read_manifest
 
-    binding = agent_tasks_offline.compaction_binding()
-    monkeypatch.setattr(config, "APPROVED_OBSERVERS", (agent_tasks_offline.binding(), binding))
+    binding = offline.compaction_binding()
+    monkeypatch.setattr(config, "APPROVED_OBSERVERS", (offline.binding(), binding))
     event, request = "context_compaction.v1", "model_requests.v1"
     spec = _spec(
         evidence={"required": [event, request] if with_requests else [event]},
@@ -4091,7 +4099,7 @@ def test_compaction_observer_mounts_once_per_served_app_and_confirms_the_journal
 
 
 def test_observer_two_turns_retries_and_grade_use_the_sealed_manifest(tmp_path: Path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.evidence import read_manifest, restamp_manifest
+    from candle.core.evidence import read_manifest, restamp_manifest
 
     provider = _approve_fixture(monkeypatch)
     request = "model_requests.v1"
@@ -4150,8 +4158,8 @@ def test_observer_two_turns_retries_and_grade_use_the_sealed_manifest(tmp_path: 
 
 
 def test_validate_request_budget_examples_use_declared_views(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core.checks import validate_task
-    from scripts.benchmark.agent_tasks.core.evidence import model_request_facts
+    from candle.core.checks import validate_task
+    from candle.core.evidence import model_request_facts
 
     key = "model_requests.v1"
     root = _write_task(tmp_path, "boundary", type="request_budget", checks=[{"id": "boundary", "kind": "python", "fn": "probe:boundary", "requires": [key, "conversation_state.v1"]}])
@@ -4216,11 +4224,11 @@ def test_physical_observation_preserves_model_inputs_tool_arguments_and_delivery
 
 
 def test_public_source_comparisons_resolve_the_checkout_and_apply_the_control_patch(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core.materials import harness
+    from candle.core.materials import harness
 
     path = resolve_experiment("system-prompt-stability")
     spec = load_experiment(path)
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=BACKEND_DIR, text=True).strip()
+    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=backend_dir(), text=True).strip()
     assert spec.subject.harness.revision == head
     patch = harness.read_patch(path.parent, spec.intervention.control.patch)
     treatment = spec.intervention.treatment.patch
@@ -4232,7 +4240,7 @@ def test_public_source_comparisons_resolve_the_checkout_and_apply_the_control_pa
 
 
 def test_archive_consumes_one_plan_and_appends_two_grades_and_reports(tmp_path: Path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.archive import _fingerprint
+    from candle.core.archive import _fingerprint
 
     root = tmp_path / "batches"
 
@@ -4346,14 +4354,14 @@ def test_a_frozen_plan_survives_unused_data_and_names_drifted_code(tmp_path: Pat
 
 
 def test_a_plan_event_written_before_the_host_had_parts_is_code_drift(tmp_path: Path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core.materials import harness
-    from scripts.benchmark.agent_tasks.core.materials.git import tree
+    from candle.core.materials import harness
+    from candle.core.materials.git import tree
 
     _fake_assembly(monkeypatch)
     root = tmp_path / "archive"
     current = plan_module.execution_code()
     # The base commit hashed the whole benchmark into one host string.
-    old_host = harness._hash([tree(harness.GATEWAY), tree(harness.EXTENSION_API), tree(harness.ROOT)])
+    old_host = harness._hash([tree(harness.gateway_dir()), tree(harness.extension_dir()), tree(harness.ROOT)])
     with monkeypatch.context() as scoped:
         scoped.setattr(plan_module, "execution_code", lambda: current | {"host": old_host})
         assert cli_main(["plan", "smoke", "--archive", str(root), "--batch", "smoke"]) == 0
@@ -4409,8 +4417,8 @@ def task_copy(tmp_path: Path, monkeypatch) -> Path:
     """Let the archive load the selected tasks from a copy of ``tasks/``, so a test can edit them."""
     from functools import partial
 
-    from scripts.benchmark.agent_tasks.core import spec as spec_module
-    from scripts.benchmark.agent_tasks.core.spec import TASKS_DIR
+    from candle.core import spec as spec_module
+    from candle.core.spec import TASKS_DIR
 
     tasks = tmp_path / "tasks"
     shutil.copytree(TASKS_DIR, tasks, ignore=shutil.ignore_patterns("__pycache__"))
@@ -4429,7 +4437,7 @@ def task_copy(tmp_path: Path, monkeypatch) -> Path:
     ],
 )
 def test_an_edited_task_is_task_drift_before_any_check_that_reads_it(tmp_path: Path, monkeypatch, task_copy: Path, change: dict, drift: str):
-    from scripts.benchmark.agent_tasks.runtime import environments
+    from candle.runtime import environments
 
     _fake_assembly(monkeypatch)
     root = tmp_path / "archive"
@@ -4509,7 +4517,7 @@ def test_archive_validation_plan_failures_are_private_and_skip_all_dependants(tm
     _fake_assembly(monkeypatch)
     args = ["pipeline", "smoke", "--archive", str(root), "--batch", "smoke", "--json"]
     with monkeypatch.context() as patch:
-        patch.setattr("scripts.benchmark.agent_tasks.core.archive.validate_task", lambda task: ["secret-validation-text"])
+        patch.setattr("candle.core.archive.validate_task", lambda task: ["secret-validation-text"])
         assert cli_main(args) == 2
 
     def refused(*args, **kwargs):
@@ -4571,20 +4579,20 @@ def test_frozen_archive_never_infers_live_permission_from_formal_batch(tmp_path:
     assert _next_commands(refused) == [["run", str(path), "--from-plan", str(design), "--live"]]
 
 
-_NEXT = "Next  uv run python -m scripts.benchmark.agent_tasks "
+_NEXT = "Next  candle "
 
 
 def _next_commands(text: str) -> list[list[str]]:
     """Every command a summary or a flow block tells the reader to copy, split as a shell would."""
     import shlex
 
-    from scripts.benchmark.agent_tasks.cli import build_parser
+    from candle.cli import build_parser
 
     commands = []
     for line in text.splitlines():
         line = line.strip()
-        if line.startswith(_NEXT.strip()) or line.startswith("uv run python -m scripts.benchmark.agent_tasks "):
-            commands.append(shlex.split(line.split("scripts.benchmark.agent_tasks ", 1)[1]))
+        if line.startswith(_NEXT.strip()) or line.startswith("candle "):
+            commands.append(shlex.split(line.split("candle ", 1)[1]))
     for argv in commands:
         build_parser().parse_args(argv)
     return commands
@@ -4592,7 +4600,7 @@ def _next_commands(text: str) -> list[list[str]]:
 
 def _scored_trial(spec, task, arm, rep, *, order, out, planned_fingerprint, **kwargs):
     """A clean delivery of the task's reference outputs, with the receipt of the local environment, so that grade scores it."""
-    from scripts.benchmark.agent_tasks.runtime.environments.attempt import Attempt
+    from candle.runtime.environments.attempt import Attempt
 
     plan = read_experiment(out)
     # The staged copy holds the task's inputs; its reference outputs stay in the library.
@@ -4619,7 +4627,7 @@ def _scripted_archive(monkeypatch, run_trial=None) -> list[int]:
 
 
 def test_archive_stages_show_the_ordinary_progress_summaries_and_next_commands(tmp_path: Path, monkeypatch, capsys):
-    from scripts.benchmark.agent_tasks.cli import build_parser as parser
+    from candle.cli import build_parser as parser
 
     assemblies = _scripted_archive(monkeypatch)
     # A path with a space and a quote must survive the copy into a shell.
@@ -4671,18 +4679,19 @@ def test_archive_stages_show_the_ordinary_progress_summaries_and_next_commands(t
 
 
 def test_ci_accepts_only_its_complete_clean_pipeline_and_bound_report(tmp_path: Path, monkeypatch, capsys):
-    from support.agent_tasks_ci import verify_pipeline
-
-    from scripts.benchmark.agent_tasks.core.archive import _fingerprint
+    from candle.adapters.deerflow.ci import verify_pipeline
+    from candle.core.archive import _fingerprint
 
     _scripted_archive(monkeypatch)
     head = "c" * 40
-    monkeypatch.setattr(plan_module, "git_provenance", lambda: (head, hashlib.sha256(b"").hexdigest()))
+    monkeypatch.setattr(plan_module, "git_provenance", lambda root=None: (head, hashlib.sha256(b"").hexdigest()))
     root = tmp_path / "archive"
     assert cli_main(["pipeline", "smoke", "--archive", str(root), "--batch", "smoke", "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
     report = result["events"][-1]
-    summary = verify_pipeline(root, result, "smoke", head)
+    with pytest.raises(ValueError, match="Candle version or digest mismatch"):
+        verify_pipeline(root, result, "smoke", head, expected_runner="0" * 64)
+    summary = verify_pipeline(root, result, "smoke", head, expected_runner=plan_module.runner_identity().sha256)
     assert summary["report"] == report["id"] and summary["pairs"] == 1
     assert "spec" not in json.dumps(summary) and str(tmp_path) not in json.dumps(summary)
     with pytest.raises(ValueError, match="revision"):
@@ -4712,7 +4721,7 @@ def test_ci_accepts_only_its_complete_clean_pipeline_and_bound_report(tmp_path: 
 
 @pytest.mark.parametrize("damage", ["missing", "reversed", "bool", "negative-control"])
 def test_ci_requires_the_observed_template_contrast_and_confirmed_zero(damage: str):
-    from support.agent_tasks_ci import _compaction
+    from candle.adapters.deerflow.ci import _compaction
 
     rows = []
     observations = []
@@ -4734,7 +4743,7 @@ def test_ci_requires_the_observed_template_contrast_and_confirmed_zero(damage: s
 
 
 def test_ci_rejects_a_completed_grade_without_a_valid_pair(tmp_path: Path, monkeypatch, capsys):
-    from support.agent_tasks_ci import verify_pipeline
+    from candle.adapters.deerflow.ci import verify_pipeline
 
     def damaged(spec, task, arm, rep, **kwargs):
         result = _scored_trial(spec, task, arm, rep, **kwargs)
@@ -4744,7 +4753,7 @@ def test_ci_rejects_a_completed_grade_without_a_valid_pair(tmp_path: Path, monke
 
     _scripted_archive(monkeypatch, damaged)
     head = "c" * 40
-    monkeypatch.setattr(plan_module, "git_provenance", lambda: (head, hashlib.sha256(b"").hexdigest()))
+    monkeypatch.setattr(plan_module, "git_provenance", lambda root=None: (head, hashlib.sha256(b"").hexdigest()))
     root = tmp_path / "archive"
     assert cli_main(["pipeline", "smoke", "--archive", str(root), "--batch", "smoke", "--json"]) == 0
     result = json.loads(capsys.readouterr().out)
@@ -4795,8 +4804,8 @@ def test_a_narrow_terminal_gets_frames_on_stderr_and_plain_results_on_stdout(tmp
 
 
 def test_a_display_failure_changes_no_stage_of_the_archive(tmp_path: Path, monkeypatch, capsys):
-    from scripts.benchmark.agent_tasks.cli.presentation import grade as grade_view
-    from scripts.benchmark.agent_tasks.cli.presentation import run as run_view
+    from candle.cli.presentation import grade as grade_view
+    from candle.cli.presentation import run as run_view
 
     _scripted_archive(monkeypatch)
 
@@ -5000,9 +5009,9 @@ def _commands_in(text: str) -> list[list[str]]:
     """Every copyable command in ``text``, the indented version lines included, each accepted by the parser."""
     import shlex
 
-    from scripts.benchmark.agent_tasks.cli import build_parser
+    from candle.cli import build_parser
 
-    found = [shlex.split(line.split("scripts.benchmark.agent_tasks ", 1)[1]) for line in text.splitlines() if "uv run python -m scripts.benchmark.agent_tasks " in line]
+    found = [shlex.split(line.split("candle ", 1)[1]) for line in text.splitlines() if "candle " in line]
     for argv in found:
         build_parser().parse_args(argv)
     return found
@@ -5041,7 +5050,7 @@ def test_a_next_grade_command_keeps_the_grader_override_or_names_it_as_the_fault
 @pytest.mark.skipif(os.name == "nt", reason="Windows uses plain stage messages")
 @pytest.mark.parametrize("method", ["show", "_start_timer", "__exit__"])
 def test_a_display_that_cannot_start_or_stop_leaves_every_stage_running(tmp_path: Path, monkeypatch, capsys, method: str):
-    from scripts.benchmark.agent_tasks.cli.presentation import progress
+    from candle.cli.presentation import progress
 
     _scripted_archive(monkeypatch)
     monkeypatch.setattr(progress, "interactive", lambda stream: True)
@@ -5060,7 +5069,7 @@ def test_a_display_that_cannot_start_or_stop_leaves_every_stage_running(tmp_path
     assert "Report ready" in terminal.out and "Archive flow" in terminal.out and "archive error" not in terminal.err
 
     # The stage's own failure still ends the command as before, whatever the display does.
-    from scripts.benchmark.agent_tasks.core import archive as archive_module
+    from candle.core import archive as archive_module
 
     monkeypatch.setattr(archive_module.Archive, "record", lambda *a, **k: (_ for _ in ()).throw(OSError("stage failed")))
     assert cli_main(["pipeline", "smoke", "--archive", str(tmp_path / "second"), "--batch", "smoke"]) == 1
@@ -5166,27 +5175,26 @@ def test_a_refusal_never_passes_on_control_characters_or_a_grade_that_core_refus
 
 
 def test_a_closed_stdout_leaves_the_exit_status_to_the_stage_in_json_and_markdown(tmp_path: Path, monkeypatch, capsys):
-    from scripts.benchmark.agent_tasks.core.config import BACKEND_DIR
 
     _scripted_archive(monkeypatch)
     root = tmp_path / "archive"
     assert cli_main(["pipeline", "smoke", "--archive", str(root), "--batch", "smoke", "--json"]) == 0
     events = json.loads(capsys.readouterr().out)["events"]
     report = ["report", str(root / "runs" / events[2]["run"]), "--archive", str(root), "--grade-id", events[3]["id"]]
-    command = [sys.executable, "-m", "scripts.benchmark.agent_tasks", *report]
-    env = {key: value for key, value in os.environ.items() if not key.upper().endswith("_PROXY")} | {"PYTHONPATH": str(BACKEND_DIR)}
+    command = [sys.executable, "-m", "candle", *report]
+    env = {key: value for key, value in os.environ.items() if not key.upper().endswith("_PROXY")} | {"PYTHONPATH": str(ROOT.parent)}
     for flag in ("--json", "--markdown", "--verbose"):
         read, write = os.pipe()
         os.close(read)
         try:
-            result = subprocess.run([*command, flag], cwd=BACKEND_DIR, env=env, stdout=write, stderr=subprocess.PIPE, timeout=120)
+            result = subprocess.run([*command, flag], cwd=backend_dir(), env=env, stdout=write, stderr=subprocess.PIPE, timeout=120)
         finally:
             os.close(write)
         event = read_json(root / "index.json")["entries"][-1]
         assert (result.returncode, event["status"], event["exit"]) == (0, "complete", 0), (flag, result.stderr.decode())
         assert b"BrokenPipe" not in result.stderr
     # With a reader, --markdown prints the published file byte for byte.
-    result = subprocess.run([*command, "--markdown"], cwd=BACKEND_DIR, env=env, capture_output=True, timeout=120)
+    result = subprocess.run([*command, "--markdown"], cwd=backend_dir(), env=env, capture_output=True, timeout=120)
     event = read_json(root / "index.json")["entries"][-1]
     assert result.returncode == 0 and result.stdout == (root / "reports" / event["id"] / "report.md").read_bytes()
 
@@ -5307,8 +5315,8 @@ def test_turn_schedule_rejects_paths_outside_each_area(tmp_path, field, name):
 
 
 def test_turn_schedule_freezes_material_bytes_and_rejects_aliases(tmp_path):
-    from scripts.benchmark.agent_tasks.core.spec import task_input_digest
-    from scripts.benchmark.agent_tasks.core.turns import schedule
+    from candle.core.spec import task_input_digest
+    from candle.core.turns import schedule
 
     task = _editing_scenario(tmp_path, 2)
     staged, plan = _planned(tmp_path / "out", task)
@@ -5336,7 +5344,8 @@ def test_turn_schedule_stops_before_next_material(tmp_path, clock, monkeypatch, 
 
     from deerflow.config import paths
     from deerflow.uploads import manager
-    from scripts.benchmark.agent_tasks.core.turns import schedule
+
+    from candle.core.turns import schedule
 
     root = _write_task(tmp_path, "early", turns=[{"text": "first", "uploads": ["one"], "snapshots": ["workspace/draft"]}, "second", {"text": "end", "uploads": ["future"]}])
     (root / "materials").mkdir()
@@ -5386,3 +5395,32 @@ def test_turn_schedule_stops_before_next_material(tmp_path, clock, monkeypatch, 
         assert len(read_json(tmp_path / "turns.json")) == 1
     assert submitted == ["one"] and len(gateway.started) <= 1
     assert not (uploads / "future").exists()
+
+
+def test_a_frozen_design_cannot_run_against_a_different_checkout(tmp_path, monkeypatch):
+    _fake_assembly(monkeypatch)
+    root = tmp_path / "archive"
+    assert cli_main(["plan", "smoke", "--archive", str(root), "--batch", "smoke"]) == 0
+    design = next((root / "designs").iterdir())
+    record = read_experiment(design)
+    assert record.runner and record.runner.sha256 == plan_module.runner_identity().sha256
+    assert record.git_head == subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=backend_dir(), text=True).strip()
+    monkeypatch.setattr(plan_module, "git_provenance", lambda root=None: ("f" * 40, record.git_diff_sha256))
+    monkeypatch.setattr(process_module, "run_trial", lambda *a, **k: pytest.fail("wrong checkout reached a worker"))
+    assert cli_main(["run", "smoke", "--from-plan", str(design)]) == 2
+    assert read_json(root / "index.json")["entries"][-1]["drift"] == ["source"]
+    assert not list((root / "runs").iterdir())
+
+
+def test_wrong_gateway_installation_is_refused_before_execution(tmp_path, monkeypatch):
+    backend = backend_dir()
+    for name, location in {
+        "deerflow": backend / "packages/harness/deerflow/__init__.py",
+        "app.gateway.app": backend / "app/gateway/app.py",
+        "deerflow_extension_api": backend / "packages/extension-api/deerflow_extension_api/__init__.py",
+    }.items():
+        monkeypatch.setitem(sys.modules, name, SimpleNamespace(__file__=str(location)))
+    worker.verify_imports()
+    monkeypatch.setitem(sys.modules, "app.gateway.app", SimpleNamespace(__file__=str(tmp_path / "app.py")))
+    with pytest.raises(ValueError, match="app.gateway.app"):
+        worker.verify_imports()

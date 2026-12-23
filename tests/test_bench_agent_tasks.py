@@ -17,12 +17,11 @@ from pathlib import Path
 import pytest
 import yaml
 from pydantic import ValidationError
-from support.symlinks import symlink_or_skip
 
-from scripts.benchmark.agent_tasks import cli, core
-from scripts.benchmark.agent_tasks.cli import build_parser
-from scripts.benchmark.agent_tasks.core import synthetic
-from scripts.benchmark.agent_tasks.core.bundle import (
+from candle import cli, core
+from candle.cli import build_parser
+from candle.core import synthetic
+from candle.core.bundle import (
     EVENTS_FILE,
     EXPERIMENT_FILE,
     GRADES_FILE,
@@ -54,7 +53,7 @@ from scripts.benchmark.agent_tasks.core.bundle import (
     write_json,
     write_jsonl,
 )
-from scripts.benchmark.agent_tasks.core.spec import (
+from candle.core.spec import (
     Budget,
     ExperimentSpec,
     TaskSpec,
@@ -68,7 +67,7 @@ from scripts.benchmark.agent_tasks.core.spec import (
     task_grader_digest,
     task_input_digest,
 )
-from scripts.benchmark.agent_tasks.runtime.scripted_model import ScriptError, ScriptFault, load_script
+from support.symlinks import symlink_or_skip
 
 pytestmark = pytest.mark.benchmark
 
@@ -83,7 +82,7 @@ EXPERIMENT = {
 
 def test_imports_follow_the_execution_layers_even_inside_functions():
     root = Path(core.__file__).parents[1]
-    package = "scripts.benchmark.agent_tasks"
+    package = "candle"
     # The declared-evidence modules are contracts too: plan resolves them, the
     # worker's collector writes them and grade reads them.
     contracts = {"core.repository", "core.turns", "core.spec", "core.environment", "core.comparison", "core.materials", "core.config", "core.bundle", "core.progress"}
@@ -99,7 +98,7 @@ def test_imports_follow_the_execution_layers_even_inside_functions():
         "trial": {"runtime.trial", "runtime.process", "core.spec", "core.run"},
     }
     modules = {name: root / f"{name}.py" for name in forwarders}
-    for layer in ("cli", "core", "runtime"):
+    for layer in ("cli", "core", "runtime", "adapters"):
         for path in (root / layer).rglob("*.py"):
             name = ".".join(path.relative_to(root).with_suffix("").parts).removesuffix(".__init__")
             modules[name] = path
@@ -124,11 +123,18 @@ def test_imports_follow_the_execution_layers_even_inside_functions():
             if not target.startswith(package + "."):
                 continue
             dep = target.removeprefix(package + ".")
+            if dep == "__version__":
+                continue
             assert dep in modules and dep not in forwarders, (name, dep)
+            if dep == "adapters.deerflow.host":
+                assert name in {"cli", "core.spec", "core.plan"}
+                continue
             if name in forwarders:
                 assert dep in forwarders[name], (name, dep)
             elif name in contracts:
                 assert dep in contracts, (name, dep)
+            elif name.startswith("adapters."):
+                assert dep.startswith(("core", "runtime", "adapters."))
             elif name.startswith("runtime"):
                 assert dep.startswith("runtime") or dep in contracts, (name, dep)
             elif name.startswith("core.interventions"):
@@ -136,7 +142,7 @@ def test_imports_follow_the_execution_layers_even_inside_functions():
             elif name.startswith("core"):
                 assert dep.startswith("core") or (name in {"core.run", "core.plan"} and dep.startswith("runtime.")), (name, dep)
             else:
-                assert dep.startswith(("cli", "core")), (name, dep)
+                assert dep.startswith(("cli", "core")) or (name == "cli" and dep == "adapters.deerflow.offline"), (name, dep)
             graph[name].add(dep)
     # A function-local import can defer a cycle, but cannot make it safe.
     TopologicalSorter(graph).prepare()
@@ -144,25 +150,25 @@ def test_imports_follow_the_execution_layers_even_inside_functions():
 
 @pytest.mark.parametrize("entry", ["core", "worker", "offline"])
 def test_entry_points_load_only_their_own_dependencies(tmp_path: Path, entry: str):
-    from scripts.benchmark.agent_tasks.runtime import worker
+    from candle.runtime import worker
 
-    backend = Path(__file__).resolve().parents[1]
+    backend = Path(__file__).resolve().parents[1] / "src"
     code = """
 import runpy
 import sys
 sys.path.insert(0, sys.argv[1])
-package = "scripts.benchmark.agent_tasks."
+package = "candle."
 if sys.argv[2] == "core":
-    from scripts.benchmark.agent_tasks import core
+    from candle import core
     # Exercise lazy imports as well as the static imports checked by the graph.
     for name in core.__all__:
         getattr(core, name)
     assert core.load_experiment(core.resolve_experiment("smoke")).trials == 1
     assert all(name.startswith(package + "core") for name in sys.modules if name.startswith(package))
 elif sys.argv[2] == "offline":
-    from scripts.benchmark.agent_tasks.core import grade, report
-    from scripts.benchmark.agent_tasks.core.comparison import policy_for
-    from scripts.benchmark.agent_tasks.core.spec import Comparison, InterventionKind
+    from candle.core import grade, report
+    from candle.core.comparison import policy_for
+    from candle.core.spec import Comparison, InterventionKind
     from typing import get_args
     for kind in get_args(InterventionKind):
         rule = Comparison(version=1, kind=kind, differences=["x"], order=[("a", "control", 1), ("a", "treatment", 1)])
@@ -173,7 +179,7 @@ elif sys.argv[2] == "offline":
 else:
     sys.argv = sys.argv[2:]
     try:
-        runpy.run_module(sys.argv[0], run_name="__main__", alter_sys=True)
+        runpy.run_path(sys.argv[0], run_name="__main__")
     except SystemExit as exc:
         assert exc.code == 0
     else:
@@ -183,7 +189,7 @@ else:
 assert not any(name.startswith((package + "cli", "app.gateway")) for name in sys.modules)
 """
     command = worker.module_command("--help")
-    args = [entry] if entry != "worker" else command[command.index("-m") + 1 :]
+    args = [entry] if entry != "worker" else command[command.index("worker") - 1 :]
     result = subprocess.run([sys.executable, "-I", "-B", "-c", code, str(backend), *args], capture_output=True, cwd=tmp_path, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     assert result.stderr == ""
@@ -194,7 +200,7 @@ assert not any(name.startswith((package + "cli", "app.gateway")) for name in sys
 
 
 def test_every_top_level_benchmark_entry_is_runner_code_or_declared_data(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core.materials import harness
+    from candle.core.materials import harness
 
     assert not {*harness.CODE_ROOTS} & {*harness.DATA_ROOTS}
     unclassified = []
@@ -215,19 +221,28 @@ def test_every_top_level_benchmark_entry_is_runner_code_or_declared_data(tmp_pat
     assert sorted(harness.runner_files(tmp_path)) == ["core/.hidden", "core/a.py", "core/data/table.json", "lib/b.py", "top.py"]
 
 
+@pytest.mark.deerflow
 def test_original_worker_probe_and_model_addresses_reach_the_new_implementations():
-    from scripts.benchmark.agent_tasks import bundle, checks, scripted_model, trial
-    from scripts.benchmark.agent_tasks.core import bundle as contracts
-    from scripts.benchmark.agent_tasks.core import checks as graders
-    from scripts.benchmark.agent_tasks.core.config import is_scripted
-    from scripts.benchmark.agent_tasks.runtime import scripted_model as model
-    from scripts.benchmark.agent_tasks.runtime import trial as worker
+    from candle import bundle, checks, scripted_model, trial
+    from candle.core import bundle as contracts
+    from candle.core import checks as graders
+    from candle.core.config import is_scripted
+    from candle.runtime import scripted_model as model
+    from candle.runtime import trial as worker
+    from scripts.benchmark.agent_tasks import bundle as legacy_bundle
+    from scripts.benchmark.agent_tasks import checks as legacy_checks
+    from scripts.benchmark.agent_tasks import scripted_model as legacy_model
+    from scripts.benchmark.agent_tasks import trial as legacy_trial
+    from scripts.benchmark.agent_tasks.runtime import scripted_model as legacy_runtime
 
-    assert trial.main is worker.main
+    assert legacy_trial.main is trial.main is worker.main
+    assert legacy_checks.read_output is checks.read_output
+    assert legacy_bundle.ProbeContext is bundle.ProbeContext
+    assert legacy_model.ScriptedChatModel is legacy_runtime.ScriptedChatModel is model.ScriptedChatModel
     assert bundle.ProbeContext is contracts.ProbeContext
     assert (checks.read_output, checks.parse_strict_json) == (graders.read_output, graders.parse_strict_json)
     assert scripted_model.ScriptedChatModel is model.ScriptedChatModel
-    for module in (scripted_model, model):
+    for module in (scripted_model, model, legacy_model, legacy_runtime):
         assert is_scripted({"use": f"{module.__name__}:ScriptedChatModel"})
 
 
@@ -280,10 +295,11 @@ def test_a_task_listed_twice_is_refused():
         require_unique_tasks([task, task.model_copy()])
 
 
+@pytest.mark.deerflow
 def test_environment_selector_cannot_inject_execution_settings(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core import plan
-    from scripts.benchmark.agent_tasks.core.config import trial_config
-    from scripts.benchmark.agent_tasks.core.environment import load_profile
+    from candle.core import plan
+    from candle.core.config import trial_config
+    from candle.core.environment import load_profile
 
     local = ExperimentSpec.model_validate(EXPERIMENT)
     assert "environment" not in local.model_dump() and load_profile(local.environment).provider == "local"
@@ -315,7 +331,7 @@ def test_environment_selector_cannot_inject_execution_settings(tmp_path: Path):
 
 
 def _write_profile(root: Path, base: str, **changes) -> Path:
-    from scripts.benchmark.agent_tasks.core.spec import ROOT
+    from candle.core.spec import ROOT
 
     profile = yaml.safe_load((ROOT / "environments" / base / "profile.yaml").read_text(encoding="utf-8")) | changes
     path = root / profile["profile"] / "profile.yaml"
@@ -346,8 +362,8 @@ def _write_profile(root: Path, base: str, **changes) -> Path:
     ],
 )
 def test_registry_requires_current_contract_and_provider_capabilities(tmp_path, monkeypatch, base, changes):
-    from scripts.benchmark.agent_tasks.core import environment
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec, PlanRefused
+    from candle.core import environment
+    from candle.core.spec import EnvironmentSpec, PlanRefused
 
     monkeypatch.setattr(environment, "PROFILES_DIR", tmp_path)
     _write_profile(tmp_path, base, **changes)
@@ -356,8 +372,8 @@ def test_registry_requires_current_contract_and_provider_capabilities(tmp_path, 
 
 
 def test_registry_checks_directory_names_and_rejects_links(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core import environment
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec, PlanRefused
+    from candle.core import environment
+    from candle.core.spec import EnvironmentSpec, PlanRefused
 
     monkeypatch.setattr(environment, "PROFILES_DIR", tmp_path)
     selection = EnvironmentSpec(profile="other-local")
@@ -379,9 +395,10 @@ def test_registry_checks_directory_names_and_rejects_links(tmp_path, monkeypatch
         environment.load_profile(None)
 
 
+@pytest.mark.deerflow
 def test_plan_checks_task_capabilities_before_preflight(tmp_path, monkeypatch):
-    from scripts.benchmark.agent_tasks.core import environment, plan
-    from scripts.benchmark.agent_tasks.runtime import environments
+    from candle.core import environment, plan
+    from candle.runtime import environments
 
     task = load_tasks(["deliver-csv-summary"])[0].model_copy(update={"sandbox": "docker", "requires": ["python.duckdb", "python.openpyxl"]})
     spec = ExperimentSpec.model_validate(EXPERIMENT | {"tasks": [task.id], "environment": {"profile": "data-analysis-v1"}})
@@ -406,16 +423,16 @@ def test_plan_checks_task_capabilities_before_preflight(tmp_path, monkeypatch):
 
 
 def test_small_profile_only_changes_the_shared_limits():
-    from scripts.benchmark.agent_tasks.core.environment import load_profile
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec
+    from candle.core.environment import load_profile
+    from candle.core.spec import EnvironmentSpec
 
     full, small = (load_profile(EnvironmentSpec(profile=name)) for name in ("data-analysis-v1", "data-analysis-small-v1"))
     assert small == full.model_copy(update={"profile": "data-analysis-small-v1", "cpus": 1, "memory": "2g"})
 
 
 def test_every_committed_profile_loads_and_docker_profiles_share_one_proxy():
-    from scripts.benchmark.agent_tasks.core.environment import PROFILES_DIR, load_profile
-    from scripts.benchmark.agent_tasks.core.spec import EnvironmentSpec
+    from candle.core.environment import PROFILES_DIR, load_profile
+    from candle.core.spec import EnvironmentSpec
 
     # The directory is the registry: a profile that does not load would only fail when an experiment selects it.
     profiles = [load_profile(EnvironmentSpec(profile=path.name)) for path in sorted(PROFILES_DIR.iterdir()) if path.is_dir()]
@@ -424,13 +441,15 @@ def test_every_committed_profile_loads_and_docker_profiles_share_one_proxy():
     assert len({profile.proxy_image for profile in profiles if profile.provider == "aio-docker"}) == 1
 
 
+@pytest.mark.deerflow
 def test_docker_plan_binds_images_across_arms_and_rejects_drift(tmp_path: Path, monkeypatch):
     from unittest.mock import Mock
 
     from deerflow.config import app_config
-    from scripts.benchmark.agent_tasks.core import environment, plan
-    from scripts.benchmark.agent_tasks.core.config import trial_config
-    from scripts.benchmark.agent_tasks.runtime import assembly, environments
+
+    from candle.core import environment, plan
+    from candle.core.config import trial_config
+    from candle.runtime import assembly, environments
 
     registry = tmp_path / "registry"
     monkeypatch.setattr(environment, "PROFILES_DIR", registry)
@@ -723,6 +742,7 @@ def test_the_staged_copy_is_checked_against_the_plan_before_it_is_used(tmp_path:
 
 
 @pytest.mark.skipif(os.name == "nt", reason="a file name cannot hold a colon there")
+@pytest.mark.deerflow
 def test_a_seed_file_the_gateway_would_not_store_is_reported(tmp_path: Path):
     root = _copy_of_task(tmp_path)
     (root / "seed" / "uploads" / "bad:name.csv").write_text("a,b\n", encoding="utf-8")
@@ -1043,10 +1063,13 @@ def test_a_trial_bundle_gives_the_manifest_written_at_collection(tmp_path: Path)
     assert bundle.manifest is None
 
 
+@pytest.mark.deerflow
 def test_a_script_that_is_wrong_is_told_apart_from_an_error_it_asks_for(tmp_path: Path):
     # ``raise: <message>`` is an error the script asks for. A script that cannot
     # be read is the fault of the test double, and a grader must not count it
     # against the agent.
+    from candle.runtime.scripted_model import ScriptError, ScriptFault, load_script
+
     assert issubclass(ScriptFault, ScriptError)
     script = tmp_path / "script.yaml"
     script.write_text("turns: []\n", encoding="utf-8")
@@ -1056,6 +1079,7 @@ def test_a_script_that_is_wrong_is_told_apart_from_an_error_it_asks_for(tmp_path
     assert load_script(script) == [[{"raise": "boom"}]]
 
 
+@pytest.mark.deerflow
 @pytest.mark.parametrize(
     "text",
     [
@@ -1071,6 +1095,8 @@ def test_a_script_that_is_wrong_is_told_apart_from_an_error_it_asks_for(tmp_path
 def test_a_script_that_cannot_be_played_is_refused_when_it_is_loaded(tmp_path: Path, text: str):
     # Each of these used to load. The first raised a YAML error; the others
     # failed inside the run, at the step, and the trial was graded as a failure of the agent.
+    from candle.runtime.scripted_model import ScriptFault, load_script
+
     script = tmp_path / "script.yaml"
     script.write_text(text, encoding="utf-8")
 
@@ -1080,8 +1106,10 @@ def test_a_script_that_cannot_be_played_is_refused_when_it_is_loaded(tmp_path: P
         load_script(tmp_path / "missing.yaml")
 
 
+@pytest.mark.deerflow
 def test_every_committed_script_loads():
-    from scripts.benchmark.agent_tasks.core.spec import EXPERIMENTS_DIR, SCRIPTS_DIR
+    from candle.core.spec import EXPERIMENTS_DIR, SCRIPTS_DIR
+    from candle.runtime.scripted_model import load_script
 
     experiments = sorted(EXPERIMENTS_DIR.glob("*.yaml"))
     assert [path.stem for path in experiments] == ["compaction-observation", "smoke", "system-prompt-stability"]
@@ -1133,7 +1161,7 @@ def test_cli_exposes_the_pipeline_stages():
 
 def test_agent_task_guides_are_paired_and_reachable():
     backend = Path(__file__).resolve().parents[1]
-    root = backend / "scripts/benchmark/agent_tasks"
+    root = backend / "src/candle"
     docs = root / "docs"
     english = {path.name for path in (docs / "en").glob("*.md")}
     chinese = {path.name for path in (docs / "cn").glob("*.md")}
@@ -1145,7 +1173,7 @@ def test_agent_task_guides_are_paired_and_reachable():
             if href.startswith(("#", "https://", "http://", "mailto:")):
                 continue
             target = (path.parent / href.split("#", 1)[0]).resolve()
-            assert target.is_relative_to(backend.parent) and target.exists(), (path, href)
+            assert target.is_relative_to(backend) and target.exists(), (path, href)
             targets.add(target)
         return targets
 
@@ -1154,7 +1182,7 @@ def test_agent_task_guides_are_paired_and_reachable():
 
     index = root / "README.md"
     topics = links(index)
-    assert index in links(backend / "docs/AGENT_TASKS.md")
+    assert index in links(backend / "README.md")
     for name in sorted(english):
         en, cn = docs / "en" / name, docs / "cn" / name
         assert {en, cn} <= topics, name
@@ -1169,7 +1197,7 @@ def test_agent_task_guides_are_paired_and_reachable():
 def test_help_names_each_json_document_and_every_example_parses(capsys: pytest.CaptureFixture[str]):
     import shlex
 
-    from scripts.benchmark.agent_tasks.cli.parser import GRADE_EPILOG, REPORT_EPILOG
+    from candle.cli.parser import GRADE_EPILOG, REPORT_EPILOG
 
     parser = build_parser()
     for command in ("plan", "run", "grade", "report", "pipeline"):
@@ -1185,14 +1213,14 @@ def test_help_names_each_json_document_and_every_example_parses(capsys: pytest.C
         parser.parse_args([values.get(word, word) for word in shlex.split(example)])
     # Exercise the published commands with the real parser, without executing any of them.
     backend = Path(__file__).resolve().parents[1]
-    root = backend / "scripts/benchmark/agent_tasks"
+    root = backend / "src/candle"
     commands = set()
-    for doc in (backend / "docs/AGENT_TASKS.md", root / "README.md", *sorted((root / "docs").glob("*/*.md"))):
+    for doc in (backend / "README.md", root / "README.md", *sorted((root / "docs").glob("*/*.md"))):
         for line in doc.read_text(encoding="utf-8").splitlines():
-            if not line.startswith("PYTHONPATH=") or " python -m " not in line:
+            if not line.startswith("candle "):
                 continue
-            module, *args = shlex.split(line.split(" python -m ", 1)[1].split(" > ", 1)[0])
-            if module in {"scripts.benchmark.agent_tasks", "support.agent_tasks_offline"}:
+            module, *args = shlex.split(line.split(" > ", 1)[0])
+            if module == "candle":
                 if "--help" in args:
                     with pytest.raises(SystemExit) as help_exit:
                         parser.parse_args(args)
@@ -1211,8 +1239,8 @@ def test_help_names_each_json_document_and_every_example_parses(capsys: pytest.C
 
 
 def test_ordinary_diagnostics_keep_field_paths_and_types_but_no_value(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
-    from scripts.benchmark.agent_tasks.core.diagnostics import CLEANUP_UNCONFIRMED, MISSING_CAPABILITY, PREFLIGHT_FAILED, PROBE_CLEANUP_UNCONFIRMED, controlled_reason, safe_message
-    from scripts.benchmark.agent_tasks.core.spec import PlanRefused
+    from candle.core.diagnostics import CLEANUP_UNCONFIRMED, MISSING_CAPABILITY, PREFLIGHT_FAILED, PROBE_CLEANUP_UNCONFIRMED, controlled_reason, safe_message
+    from candle.core.spec import PlanRefused
 
     secret, named = "sk-made-up-0123456789abcdef", "api_key_0123456789abcdef"
     data = yaml.safe_load(core.resolve_experiment("smoke").read_text(encoding="utf-8"))
@@ -1260,7 +1288,7 @@ def test_ordinary_diagnostics_keep_field_paths_and_types_but_no_value(tmp_path: 
 
 @pytest.mark.parametrize("first", [None, "Reading grades"])
 def test_progress_opens_with_the_stage_of_its_command(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], first: str | None):
-    from scripts.benchmark.agent_tasks.cli.presentation.progress import Progress
+    from candle.cli.presentation.progress import Progress
 
     # A pipe gets one plain line per stage. The first one is there before any work starts.
     with Progress(enabled=True) if first is None else Progress(enabled=True, first=first):
@@ -1273,8 +1301,8 @@ def test_progress_opens_with_the_stage_of_its_command(monkeypatch: pytest.Monkey
 
 def test_each_controlled_reason_is_tied_to_the_message_its_raise_site_composes():
     """``controlled_reason`` matches the start of harness messages, so a reworded raise would lose its reason silently."""
-    from scripts.benchmark.agent_tasks.core.diagnostics import CLEANUP_UNCONFIRMED, PREFLIGHT_FAILED, PROBE_CLEANUP_UNCONFIRMED, controlled_reason
-    from scripts.benchmark.agent_tasks.core.spec import ROOT
+    from candle.core.diagnostics import CLEANUP_UNCONFIRMED, PREFLIGHT_FAILED, PROBE_CLEANUP_UNCONFIRMED, controlled_reason
+    from candle.core.spec import ROOT
 
     def raised(relative: str) -> list[str]:
         """The literal start of every message that the module raises."""
@@ -1300,10 +1328,10 @@ def test_each_controlled_reason_is_tied_to_the_message_its_raise_site_composes()
 def test_a_probe_cleanup_that_cannot_be_confirmed_points_to_the_probe_and_not_to_a_trial(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
     from types import SimpleNamespace
 
-    from scripts.benchmark.agent_tasks.cli.commands import failure
-    from scripts.benchmark.agent_tasks.core.diagnostics import PROBE_CLEANUP_UNCONFIRMED, controlled_reason
-    from scripts.benchmark.agent_tasks.core.spec import PlanRefused
-    from scripts.benchmark.agent_tasks.runtime.environments import aio_docker
+    from candle.cli.commands import failure
+    from candle.core.diagnostics import PROBE_CLEANUP_UNCONFIRMED, controlled_reason
+    from candle.core.spec import PlanRefused
+    from candle.runtime.environments import aio_docker
 
     def docker(endpoint: str, *args: str) -> str:
         if args[0] == "run":
@@ -1325,7 +1353,7 @@ def test_a_probe_cleanup_that_cannot_be_confirmed_points_to_the_probe_and_not_to
 
 def test_a_number_is_shown_only_as_the_index_of_a_declared_sequence(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
     """An author can write a number as a key. Only an index below a declared list is a position."""
-    from scripts.benchmark.agent_tasks.core.diagnostics import safe_message
+    from candle.core.diagnostics import safe_message
 
     def definition(name: str, change) -> Path:
         data = yaml.safe_load(core.resolve_experiment("smoke").read_text(encoding="utf-8"))
@@ -1354,7 +1382,7 @@ def test_a_number_is_shown_only_as_the_index_of_a_declared_sequence(tmp_path: Pa
     written = [path for path in root.rglob("*") if path.is_file()]
     assert written and all("987654321" not in path.read_text(encoding="utf-8") for path in written)
     # The items of a declared list can be mappings: a number below an index is a key again.
-    from scripts.benchmark.agent_tasks.core.checks import ProbeContext
+    from candle.core.checks import ProbeContext
 
     with pytest.raises(ValidationError) as nested:
         ProbeContext.model_validate({"events": [{823746: "marker"}]})
@@ -1410,7 +1438,7 @@ def test_a_number_is_shown_only_as_the_index_of_a_declared_sequence(tmp_path: Pa
     ],
 )
 def test_an_interrupt_that_no_command_reported_names_the_command(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str], message: str):
-    from scripts.benchmark.agent_tasks.cli import commands
+    from candle.cli import commands
 
     def interrupted(args):
         raise KeyboardInterrupt
@@ -1422,7 +1450,7 @@ def test_an_interrupt_that_no_command_reported_names_the_command(monkeypatch: py
 
 
 def test_a_summary_table_keeps_labels_left_and_figures_right():
-    from scripts.benchmark.agent_tasks.cli.presentation.formatting import table
+    from candle.cli.presentation.formatting import table
 
     rendered = table(["Arm", "Passed", "Failed"], [["control", "10", "2"], ["treatment", "9", "13"], ["a\nb", "1", "0"]])
 
@@ -1442,8 +1470,8 @@ def test_a_summary_table_keeps_labels_left_and_figures_right():
 
 
 def test_both_layouts_take_paths_and_next_commands_from_one_rule(tmp_path: Path, capsys: pytest.CaptureFixture[str]):
-    from scripts.benchmark.agent_tasks.cli.presentation.locations import Locations, short
-    from scripts.benchmark.agent_tasks.core.archive import VERSION
+    from candle.cli.presentation.locations import Locations, short
+    from candle.core.archive import VERSION
 
     design, grade, report = "a" * 32, "b" * 32, "c" * 32
     out = tmp_path / "it's an output"
@@ -1487,8 +1515,8 @@ def test_both_layouts_take_paths_and_next_commands_from_one_rule(tmp_path: Path,
 
 
 def test_summary_keeps_private_settings_and_dynamic_keys_out_of_the_terminal():
-    from scripts.benchmark.agent_tasks.cli.presentation.experiment import setting
-    from scripts.benchmark.agent_tasks.cli.presentation.formatting import next_command
+    from candle.cli.presentation.experiment import setting
+    from candle.cli.presentation.formatting import next_command
 
     for patch in ({"PRIVATE-HEADER": "PRIVATE-VALUE"}, "PRIVATE-VALUE"):
         arms = {"control": {}, "treatment": {"context": {"options": patch}}}
@@ -1496,7 +1524,7 @@ def test_summary_keeps_private_settings_and_dynamic_keys_out_of_the_terminal():
         text = setting(spec)
         assert "context.options" in text and "PRIVATE" not in text and "control=inherited" in text
     # A command with a substituted control character would point somewhere else.
-    assert "agent_tasks" not in next_command("grade 'out\nsecond line'")
+    assert "candle" not in next_command("grade 'out\nsecond line'")
 
 
 def test_comparison_v1_round_trips_without_inventing_a_policy(tmp_path: Path):
@@ -1528,7 +1556,7 @@ def test_comparison_v1_round_trips_without_inventing_a_policy(tmp_path: Path):
     write_json(tmp_path / "copy.json", record)
     assert (tmp_path / "copy.json").read_bytes() == path.read_bytes() == original
     # Some diagnostic records were readable even though the report rejected the pair.
-    from scripts.benchmark.agent_tasks.core.comparison import pair_reason
+    from candle.core.comparison import pair_reason
 
     same = ExperimentRecord.model_validate(data | {"fingerprints": {arm: {"t": "same"} for arm in ("control", "treatment")}})
     assert pair_reason(same.comparison, "same", "same") == "identical_assembly"
@@ -1669,7 +1697,7 @@ def test_request_stability_is_a_task_label_with_the_existing_evidence_contract()
 
 
 def _old_format_evidence():
-    from scripts.benchmark.agent_tasks.core.evidence import CallIdentity, EvidenceRequirement, LoadedObserver, ManifestEntry, ObservationManifest, ObservationRecord, ProviderDescriptor, TrialIdentity, native_providers, resolve_evidence
+    from candle.core.evidence import CallIdentity, EvidenceRequirement, LoadedObserver, ManifestEntry, ObservationManifest, ObservationRecord, ProviderDescriptor, TrialIdentity, native_providers, resolve_evidence
 
     observer = ProviderDescriptor(name="fixture:model-requests", version="1", kind="observer", provides=("model_requests.v1",), digest="ab" * 32, placement="model_physical", params={"markers": {"m": "## M"}}, approved=True)
     plan = resolve_evidence([EvidenceRequirement(evidence="model_requests.v1", requested_by="task/check"), EvidenceRequirement(evidence="run_events.v1", requested_by="designer", required=False)], [*native_providers(), observer])
@@ -1683,7 +1711,7 @@ def _old_format_evidence():
 
 def test_evidence_that_existed_before_events_keeps_every_digest():
     """The literals were computed at 8a337ba78, before a record could identify a host event."""
-    from scripts.benchmark.agent_tasks.core.evidence import canonical_sha256
+    from candle.core.evidence import canonical_sha256
 
     observer, plan, record, manifest = _old_format_evidence()
     assert canonical_sha256(observer.identity()) == "6380706c31884b853abd51a4926c4b8a5143e0a902326a1d1f59aacf795004ce"
@@ -1695,7 +1723,7 @@ def test_evidence_that_existed_before_events_keeps_every_digest():
 
 
 def _compaction_record(seq: int = 1, *, run_id: str = "run-2", output: str = "Fixed synthetic summary", sources: tuple[str, ...] = ("first", "second"), **identity):
-    from scripts.benchmark.agent_tasks.core.evidence import EventIdentity, ObservationRecord, TrialIdentity, canonical_sha256
+    from candle.core.evidence import EventIdentity, ObservationRecord, TrialIdentity, canonical_sha256
 
     event = EventIdentity(**{"run_id": run_id, "turn": 2, "thread_id": "thread-1", "host_task_id": run_id, "caller": "lead"} | identity)
     facts = {
@@ -1709,10 +1737,11 @@ def _compaction_record(seq: int = 1, *, run_id: str = "run-2", output: str = "Fi
     return ObservationRecord(evidence="context_compaction.v1", provider="fixture:context-compaction", seq=seq, trial=TrialIdentity(execution_id="0" * 32, task_id="task", arm="control", rep=1), event=event, facts=facts)
 
 
+@pytest.mark.deerflow
 def test_a_record_identifies_a_model_call_or_a_host_event_by_its_evidence():
     from deerflow_extension_api import canonical_hash
 
-    from scripts.benchmark.agent_tasks.core.evidence import CallIdentity, ObservationRecord, ProviderDescriptor, canonical_sha256, identity_kind
+    from candle.core.evidence import CallIdentity, ObservationRecord, ProviderDescriptor, canonical_sha256, identity_kind
 
     _, _, request, _ = _old_format_evidence()
     event = _compaction_record()
@@ -1751,7 +1780,7 @@ def _message(run_id: str, kind: str, text, caller: str = "lead_agent") -> dict:
 
 
 def test_compaction_records_are_complete_only_when_the_journal_and_the_state_agree():
-    from scripts.benchmark.agent_tasks.core.evidence import SUMMARY_RESULT, SUMMARY_TEXT, canonical_sha256, compaction_sources, event_ownership_problems, reconcile_compactions
+    from candle.core.evidence import SUMMARY_RESULT, SUMMARY_TEXT, canonical_sha256, compaction_sources, event_ownership_problems, reconcile_compactions
 
     # The journal holds the two messages the compaction removed, then the pass, then the run's own request.
     noise = [_message("run-1", "llm.human.input", "first"), _message("run-1", "llm.ai.response", "second"), {"run_id": "run-2", "event_type": "middleware:summarize", "content": {"action": "other"}}]
@@ -1818,13 +1847,14 @@ def test_compaction_records_are_complete_only_when_the_journal_and_the_state_agr
     assert event_ownership_problems([_compaction_record(1), _compaction_record(2, run_id="run-1", turn=1)], run_ids=runs, thread_id="thread-1")
 
 
+@pytest.mark.deerflow
 def test_the_compaction_example_is_pinned_to_the_installed_templates_and_to_its_own_turns():
+    from deerflow.agents.middlewares.summarization_middleware import _DEERFLOW_SUMMARY_PROMPT
     from deerflow_extension_api import canonical_hash
     from langchain.agents.middleware.summarization import DEFAULT_SUMMARY_PROMPT
 
-    from deerflow.agents.middlewares.summarization_middleware import _DEERFLOW_SUMMARY_PROMPT
-    from scripts.benchmark.agent_tasks.core import plan
-    from scripts.benchmark.agent_tasks.core.spec import SCRIPTS_DIR, resolve_experiment
+    from candle.core import plan
+    from candle.core.spec import SCRIPTS_DIR, resolve_experiment
 
     spec = load_experiment(resolve_experiment("compaction-observation"))
     prompts = {name: arm.config["summarization"]["summary_prompt"] for name, arm in spec.arms.items()}
@@ -1869,7 +1899,7 @@ def test_the_compaction_example_is_pinned_to_the_installed_templates_and_to_its_
             assert not {"control", "treatment"} & set(re.findall(r"[a-z]+", (task.root / name).read_text(encoding="utf-8").lower())), (task.id, name)
 
     # The ordinary runner approves no observer, so it refuses the experiment before it plans a trial.
-    from scripts.benchmark.agent_tasks.core.evidence import EvidenceResolutionError
+    from candle.core.evidence import EvidenceResolutionError
 
     with pytest.raises(EvidenceResolutionError, match=r"context_compaction\.v1: no_provider"):
         plan.plan_experiment(spec, [single, none])
@@ -1877,7 +1907,7 @@ def test_the_compaction_example_is_pinned_to_the_installed_templates_and_to_its_
 
 @pytest.mark.parametrize("markers", [{}, {"active_user_requirements": True}, {"active_user_requirements": -1}])
 def test_summary_receipt_requires_a_measured_marker_count(tmp_path: Path, markers: dict):
-    from scripts.benchmark.agent_tasks.core.checks import validate_task
+    from candle.core.checks import validate_task
 
     root = _copy_of_task(tmp_path, "compaction-single")
     path = root / "reference" / "evidence.json"
@@ -1889,7 +1919,7 @@ def test_summary_receipt_requires_a_measured_marker_count(tmp_path: Path, marker
 
 
 def test_evidence_patch_changes_one_example_only_and_never_enters_a_trial(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core.checks import _events_for_tree, validate_task
+    from candle.core.checks import _events_for_tree, validate_task
 
     root = _copy_of_task(tmp_path, "compaction-single")
     task = load_task(root)
@@ -1919,7 +1949,7 @@ def test_evidence_patch_changes_one_example_only_and_never_enters_a_trial(tmp_pa
 
 
 def test_an_example_supplies_its_run_journal_in_evidence_json(tmp_path: Path):
-    from scripts.benchmark.agent_tasks.core.checks import _events_for_tree, validate_task
+    from candle.core.checks import _events_for_tree, validate_task
 
     root = _copy_of_task(tmp_path, "compaction-single")
     task = load_task(root)
@@ -1943,7 +1973,7 @@ def test_an_example_supplies_its_run_journal_in_evidence_json(tmp_path: Path):
 
 def test_a_compaction_trial_that_missed_its_scenario_is_an_evaluation_error(tmp_path: Path):
     """The arms differ in the template only, so the number of compactions is a precondition and never a result."""
-    from scripts.benchmark.agent_tasks.core.checks import _events_for_tree, _FixtureReader, run_check
+    from candle.core.checks import _events_for_tree, _FixtureReader, run_check
 
     copies = iter(range(10))
 
