@@ -1,0 +1,13 @@
+order_id,region,amount,status
+SYN-1001,north,120,completed
+SYN-1002,south,80,completed
+SYN-1003,east,200,completed
+SYN-1004,north,45,cancelled
+SYN-1005,west,310,completed
+SYN-1006,south,95,completed
+SYN-1007,east,60,cancelled
+SYN-1008,north,230,completed
+SYN-1009,west,150,completed
+SYN-1010,south,40,completed
+SYN-1011,east,175,completed
+SYN-1012,west,25,cancelled

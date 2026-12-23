@@ -1,0 +1,20 @@
+# Offline smoke run of the whole pipeline: the scripted model plays each task,
+# so no provider is called. The lever is tool search; without MCP tools it only
+# changes the deferred-tools policy entry, which is enough for plan to accept it.
+description: >-
+  Offline pipeline check with the scripted model; tool search off versus on.
+  It measures nothing: with no MCP tools configured, tool search defers no
+  tool, so the arms differ only in a policy entry and use the same tokens.
+declared_lever: tool_search.enabled
+model:
+  name: scripted
+  display_name: Scripted
+  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  model: scripted
+trials: 1
+tasks: [deliver-csv-summary]
+arms:
+  control:
+    config: {tool_search: {enabled: false}}
+  treatment:
+    config: {tool_search: {enabled: true}}
