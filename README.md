@@ -1,3 +1,5 @@
+> **Candle is still experimental. Stability is not guaranteed.**
+
 # Candle
 
 Candle runs the same agent tasks on two versions of a change and records enough evidence to grade them again offline. It works with a separate [DeerFlow](https://github.com/bytedance/deer-flow) checkout.
