@@ -1,4 +1,4 @@
-# Agent Tasks core
+# Candle core
 
 Core owns experiment and bundle contracts, stage orchestration, archives and
 offline evaluation. Only planning and execution initiate runtime work.

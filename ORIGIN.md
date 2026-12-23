@@ -1,6 +1,6 @@
 # Source and attribution
 
-Candle began with Nan Gao's Agent Tasks implementation in
+Candle is based on the evaluation framework Nan Gao developed in
 [bytedance/deer-flow#9548](https://github.com/bytedance/deer-flow/pull/9548).
 The import uses [ggnnggez/deer-flow at ed79f7f2111d52536a2258cd236a60516ddf66a8](https://github.com/ggnnggez/deer-flow/tree/ed79f7f2111d52536a2258cd236a60516ddf66a8/backend/scripts/benchmark/agent_tasks).
 The original commits and review history remain available there.

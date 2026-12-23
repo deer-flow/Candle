@@ -1,4 +1,4 @@
-"""The run side of the agent task evals: config merge, plan, and trials through the real Gateway.
+"""Tests for Candle configuration, planning and trials through the real Gateway.
 
 Every trial starts its own process with a real Gateway app, so the suite keeps
 the number of real trials small: one paired experiment, one timeout, and the
@@ -1339,7 +1339,7 @@ def test_plan_and_frozen_run_describe_the_same_materials_without_another_assembl
         view = RunView(display, spec, tasks, where.run, where=where)
         view(ProgressEvent("planned", plan=record))
     log = capsys.readouterr().err
-    assert log.count("Agent tasks / Run /") == 1 and "Frozen plan" in log
+    assert log.count("Candle / Run /") == 1 and "Frozen plan" in log
     assert "assemblies in" not in log and "Assembling" not in log and view.summary.plan_seconds is None
     assert str(where.run) in log and view.summary.mode == "scripted"
     for text in (preview, log):
@@ -1385,10 +1385,10 @@ def test_run_cli_shows_resources_only_after_planned_and_uses_the_frozen_values(t
         view = RunView(display, spec, tasks, tmp_path)
         view(ProgressEvent("planning"))
         before = capsys.readouterr().err
-        assert "Agent tasks / Run /" in before and "Environment" not in before
+        assert "Candle / Run /" in before and "Environment" not in before
         view(ProgressEvent("planned", plan=record))
     after = capsys.readouterr().err
-    assert "Agent tasks / Run /" not in after and "assemblies in" in after
+    assert "Candle / Run /" not in after and "assemblies in" in after
     for text in (after, plan_summary(record, spec, tasks, spec.name, None)):
         assert "synthetic-profile" in text and "aio-docker" in text and f"{cpus} CPU" in text and memory in text
         assert "python.example==3.1.2" in text
@@ -2101,7 +2101,7 @@ def test_run_cli_reports_only_execution_outcomes_and_next_steps(tmp_path: Path, 
     assert "control  rep 1/1" in result.err and "Sealing evidence" in result.err
     assert "100%" in result.err and "every trial failed in the harness" in result.err
     assert "control=false" in result.err and "treatment=true" in result.err and "local-files-v1" in result.err
-    assert result.err.count("Agent tasks / Run /") == 1 and "own plan" in result.out and "2 unavailable" in result.out
+    assert result.err.count("Candle / Run /") == 1 and "own plan" in result.out and "2 unavailable" in result.out
     assert "\r" not in result.err and "\x1b" not in result.err + result.out
     assert "2/2 trials recorded" in result.out and "harness_error" in result.out and "exit 3" in result.out
     assert "gateway.log" in result.out and "N/A" in result.out and "private log message" not in result.out + result.err
@@ -2806,7 +2806,7 @@ def test_scripted_experiment_runs_both_arms_through_the_gateway_and_writes_the_c
     assert (paired["pairs"], paired["control_passes"], paired["treatment_passes"], paired["pass_rate_delta_pp"]) == (2, 2, 2, 0)
     assert paired["excluded_pairs"] == [] and paired["identical_assembly_pairs"] == []
     assert {arm: summary["included_pairs"] for arm, summary in report["arms"].items()} == {"control": 2, "treatment": 2}
-    assert (out / "report.md").read_text(encoding="utf-8").startswith("# Agent Task Eval Report: smoke")
+    assert (out / "report.md").read_text(encoding="utf-8").startswith("# Candle evaluation report for smoke")
 
     # The plan's record is what the grader and the report compare against: the
     # checks are the planned ones, and every planned pair has its trials.

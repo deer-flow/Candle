@@ -1,4 +1,4 @@
-# Agent Tasks environment profiles
+# Candle environment profiles
 
 Profiles describe the execution conditions shared by both arms. Define
 capabilities and resource limits in a reviewed profile. Lifecycle changes

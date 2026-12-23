@@ -1,4 +1,4 @@
-# Agent Tasks model scripts
+# Candle model scripts
 
 A script supplies deterministic model responses for a single task in both
 arms. The [runtime](../runtime/AGENTS.md) executes real tools and persists

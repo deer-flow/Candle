@@ -1,6 +1,6 @@
-# Agent Tasks
+# Candle
 
-用同一组任务验证 DeerFlow 的上下文、配置、Harness 中间件或公共 Skill
+Candle 用同一组任务验证 DeerFlow 的上下文、配置、Harness 中间件或公共 Skill
 的一项改动。任务分别通过本地 Gateway 运行在对照组 A 和候选组 B。Markdown
 报告展示结果并链接到证据，CI 使用同一结果的 JSON。重新评分时可以更换判据，
 无需再次调用模型。

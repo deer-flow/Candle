@@ -3947,7 +3947,7 @@ def test_check_diagnostics_never_copy_unbounded_headers_or_delivery_paths(tmp_pa
 # --- report command: summary, machine modes, progress, refusals and interrupts ---
 
 REPORT_JSON_SHA256 = "0841401eb7cc5a8297be59d38fff5fe2f778f9a1668b09b77f3d18fe05e9a084"
-REPORT_MD_SHA256 = "c40d673bebef23c78c5f9ad7f7e499c07517a9c04b07112813944c13773fc85b"
+REPORT_MD_SHA256 = "d556ce8663f39859fff82e6e556d5c37cd13e5b11357a3bbbab0cbee817ffe2a"
 
 
 def _graded(task: str, arm: str, rep: int, passed: bool | None, *, triage: str = "behavior", tokens: int = 1000, wall: float = 10.0, complete: bool = True, flags: tuple[str, ...] = (), digest: str = "g1", cache: int = 0) -> GradeRecord:
@@ -4415,7 +4415,7 @@ def test_report_machine_modes_print_one_document_and_keep_the_old_output(tmp_pat
     code, stdout, stderr = _report_cli(capsys, str(out))
     # Without a plan the name in the grade rows is not shown; report.md keeps it as before.
     assert code == 0 and stdout.startswith("Report ready  No plan  |") and "golden" not in stdout.splitlines()[0]
-    assert "# Agent Task Eval Report" not in stdout
+    assert "# Candle evaluation report" not in stdout
     assert stderr.splitlines()[0] == "Reading the plan and grades" and "Report ready" not in stderr
 
     for flags in (["--verbose", "--json"], ["--verbose", "--markdown"], ["--json", "--markdown"]):

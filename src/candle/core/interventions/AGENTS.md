@@ -1,4 +1,4 @@
-# Agent Tasks interventions
+# Candle interventions
 
 Each kind owns one way to apply a change and one set of rules for reading a
 frozen design. The [registry](registry.py) maps trusted kinds to their

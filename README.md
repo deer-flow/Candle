@@ -2,7 +2,7 @@
 
 # Candle
 
-Candle runs the same agent tasks on two versions of a change and records enough evidence to grade them again offline. It works with a separate [DeerFlow](https://github.com/bytedance/deer-flow) checkout.
+Candle runs the same tasks on two versions of an agent and saves the evidence for offline regrading. It works with a separate [DeerFlow](https://github.com/bytedance/deer-flow) checkout.
 
 [简体中文](src/candle/docs/cn/quick-start.md) · [Guide index](src/candle/README.md) · [Experiment catalog](src/candle/docs/en/experiments.md) · [Source and attribution](ORIGIN.md)
 

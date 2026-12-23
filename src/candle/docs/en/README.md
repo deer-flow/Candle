@@ -1,10 +1,8 @@
-# Agent Tasks guide index
+# Candle guide index
 
 [Project README](../../README.md) / [Chinese README](../cn/README.md)
 
-The project README is the English homepage. This page is the English index for
-the topic guides. Use it to navigate the detailed documentation, or switch to
-the [Chinese guide index](../cn/README.md).
+Use these guides to set up Candle, design an experiment and interpret the results.
 
 ## Guides
 

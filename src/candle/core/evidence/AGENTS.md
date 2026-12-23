@@ -1,4 +1,4 @@
-# Agent Tasks evidence
+# Candle evidence
 
 Define versioned evidence requirements, provider selection, record shapes,
 manifest verification and read-only access for probes. Collection belongs

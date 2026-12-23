@@ -1,4 +1,4 @@
-# Agent Tasks presentation
+# Candle presentation
 
 Render structured results from core. Keep formatting, location hints,
 progress sampling and terminal refresh here. The calling command owns exit

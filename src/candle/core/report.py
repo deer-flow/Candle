@@ -780,7 +780,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines: list[str] = []
     name = exp.get("name") or "(unnamed)"
     lever = exp.get("declared_lever") or "(not specified)"
-    lines.append(f"# Agent Task Eval Report: {name}")
+    lines.append(f"# Candle evaluation report for {name}")
     lines.append("")
     lines.append(f"- **Declared lever**: `{safe_label(lever) if exp.get('declared_lever') else lever}`")
     if runner := exp.get("runner"):

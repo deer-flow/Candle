@@ -1,4 +1,4 @@
-"""Public Python API for agent task experiments. No terminal or Gateway is required to import it."""
+"""Public Python API for Candle experiments. No terminal or Gateway is required to import it."""
 
 from importlib import import_module
 from typing import TYPE_CHECKING, Any

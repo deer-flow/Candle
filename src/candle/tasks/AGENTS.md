@@ -1,4 +1,4 @@
-# Agent Tasks scenarios and checks
+# Candle scenarios and checks
 
 Tasks own the scenario and arm-independent rubric. Keep the change in the
 [experiment](../experiments/AGENTS.md) and model behavior in the

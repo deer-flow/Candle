@@ -1,4 +1,4 @@
-"""A test-only model-request observer for the agent-tasks evidence contract.
+"""A test-only model-request observer for Candle's evidence contract.
 
 It is a fixture, not the production observer: a production observer ships as
 its own extension package. It contributes through the public extension API

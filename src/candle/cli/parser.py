@@ -1,4 +1,4 @@
-"""Arguments and command routing for the agent task evals."""
+"""Arguments and command routing for Candle."""
 
 import argparse
 from pathlib import Path
@@ -61,7 +61,7 @@ EXPERIMENT_HELP = "A built-in name, a YAML file using built-in tasks, or a direc
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="candle", description="End-to-end lead-agent task evals with paired arms.")
+    parser = argparse.ArgumentParser(prog="candle", description="Run paired agent experiments and review the results with Candle.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     plan = sub.add_parser("plan", help="Preview the experiment without calling a model", description="Compare the assembled agents and preview the trial count without calling a model. Progress goes to stderr.")

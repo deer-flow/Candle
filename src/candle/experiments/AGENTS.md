@@ -1,4 +1,4 @@
-# Agent Tasks experiment definitions
+# Candle experiment definitions
 
 Define the intervention, common conditions and reusable tasks here. Start
 from a nearby example and preview the effective difference for every task.

@@ -1,1 +1,1 @@
-"""Terminal rendering for agent task commands."""
+"""Terminal rendering for Candle commands."""

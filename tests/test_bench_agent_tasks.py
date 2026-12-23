@@ -1,4 +1,4 @@
-"""Offline contracts of the agent task evals: definitions and the evidence bundle."""
+"""Offline tests for Candle's experiment definitions and evidence bundles."""
 
 from __future__ import annotations
 

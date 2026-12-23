@@ -1,6 +1,6 @@
-# Agent Tasks
+# Candle
 
-Agent Tasks compares one change on two arms through the local Gateway. Start
+Candle tests one change at a time through the local Gateway. Start
 with the [guide index](README.md) and [architecture](docs/en/arch.md) for the
 boundary between the experiment, recorded evidence and CI policy.
 

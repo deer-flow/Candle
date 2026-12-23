@@ -1,4 +1,4 @@
-# Agent Tasks materials
+# Candle materials
 
 Prepare and verify Git-backed Harness trees and Skill copies. Carry bindings
 from planning into both preview and worker startup. Intervention rules decide

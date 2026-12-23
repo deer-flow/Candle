@@ -78,7 +78,7 @@ class RunView:
             ("Planned run", planned_size(len(self.tasks), self.spec.trials)),
             ("Output", str(self.where.run or self.summary.out)),
         ]
-        self.display.log(f"Agent tasks / Run / {plain(self.spec.name)}\n{fields(rows)}\n")
+        self.display.log(f"Candle / Run / {plain(self.spec.name)}\n{fields(rows)}\n")
 
     def _start(self, event: ProgressEvent) -> None:
         self.trial_started = time.monotonic()

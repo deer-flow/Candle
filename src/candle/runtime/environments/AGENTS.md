@@ -1,4 +1,4 @@
-# Agent Tasks environment adapters
+# Candle environment adapters
 
 Adapters bind a reviewed profile to a private trial, verify resource identity
 and reclaim it. Profile declarations live in the [environment catalog](../../environments/AGENTS.md).

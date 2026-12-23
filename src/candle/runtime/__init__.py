@@ -1,1 +1,1 @@
-"""One-shot Gateway execution for the agent task benchmark."""
+"""One-shot Gateway execution for Candle trials."""

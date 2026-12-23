@@ -1,4 +1,4 @@
-# Agent Tasks command line
+# Candle command line
 
 The parser defines accepted modes. Commands translate arguments into core
 operations and route versioned calls to the archive. [Presentation](presentation/AGENTS.md)

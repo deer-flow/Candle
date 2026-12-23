@@ -1,4 +1,4 @@
-# Agent Tasks guides
+# Candle guides
 
 Keep English and Simplified Chinese guides in matching files. The
 [overview](../README.md) routes readers by task and module. The

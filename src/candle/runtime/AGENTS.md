@@ -1,4 +1,4 @@
-# Agent Tasks runtime
+# Candle runtime
 
 The runtime assembles the agent, launches isolated trial processes, drives
 the Gateway and collects evidence. [Environment adapters](environments/AGENTS.md)
