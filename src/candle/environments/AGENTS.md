@@ -15,7 +15,7 @@ belong in [the runtime adapters](../runtime/environments/AGENTS.md).
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'local_environment or python_dependency or docker_probe or replay_rejects_changed_image'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'local_environment or python_dependency or docker_probe or replay_rejects_changed_image'
 ```
 
 [Environments](../docs/en/environments.md) · [Troubleshooting and privacy](../docs/en/operations.md)

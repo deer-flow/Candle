@@ -6,14 +6,14 @@ Keep the original archive private. Start with the failed stage, its event and th
 
 ## Before spending another run
 
-From `backend/`, check the checkout, tools and a native preview. For the failing design substitute its name or YAML path and use the [approved adapter](evidence.md) if it requires test observations. Ordinary Plan without `--out` gives diagnostics without creating an output directory.
+From the Candle root, check the checkout, tools and a native preview. For the failing design substitute its name or YAML path and use the [approved adapter](evidence.md) if it requires test observations. Ordinary Plan without `--out` gives diagnostics without creating an output directory.
 
 ```sh
-git rev-parse HEAD
-git status --short
+git -C "$CANDLE_DEERFLOW_ROOT" rev-parse HEAD
+git -C "$CANDLE_DEERFLOW_ROOT" status --short
 uv --version
-uv run --offline python --version
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan smoke
+python --version
+candle plan smoke
 ```
 
 | Symptom | What to do |
@@ -34,7 +34,7 @@ If the host-isolation test finds only `xcrun_db` in its otherwise empty temporar
 
 ```sh
 export PATH="$(dirname "$(xcrun --find git)"):$PATH"
-uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k scripted_experiment_runs
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k scripted_experiment_runs
 ```
 
 ## Why a frozen run is refused
@@ -70,7 +70,7 @@ A refusal may include a `drift` list in the Run event. [The archive reader](../.
 - Only opt into `--live` when the effective model on every task, provider budget and secrets are reviewed. A mixed plan can incur charges. Batch names, offline dependency resolution and the model-call switch do not disable network access by tools. The token threshold is checked after execution. There is no spending cap.
 - The default profile offers file tools. The runner controls extensions, MCP, storage and the tool set. It refuses `interaction: autonomous` and human tool approval. Subagent accounting does not establish successful delegation. A prompt can also change at midnight. [The budget patches](middleware.md) pin the date.
 - With Python's default interrupt handler, Ctrl-C ends the active process group on POSIX and only the trial process on Windows. An already finished worker keeps its result. An interrupted worker can leave an `Interrupted` Harness record. The parent finishes redaction and sealing before exit 130, including on repeated interrupts. Later trials may have no record. Follow [partial recovery](archive.md).
-- After changes to model errors or thread data, run `make test-benchmark`. An assembly descriptor change can break Plan. A changed thread identity can surface as `state_unverified`. A missing fallback marker can silently turn a provider failure into a failed attempt. Pending-retry detection also uses a Gateway warning whose text can change.
+- After changes to model errors or thread data, run `uv run --locked python scripts/test_deerflow.py -q`. An assembly descriptor change can break Plan. A changed thread identity can surface as `state_unverified`. A missing fallback marker can silently turn a provider failure into a failed attempt. Pending-retry detection also uses a Gateway warning whose text can change.
 
 ---
 

@@ -20,7 +20,7 @@
 
 ## 第一次改动
 
-完成[环境准备](quick-start.md)，留在 `backend/`。下例创建私有 YAML，保留原有实验定义。执行最后一行前先查看预览。
+完成[环境准备](quick-start.md)，留在 Candle 根目录。下例创建私有 YAML，保留原有实验定义。执行最后一行前先查看预览。
 
 ```sh
 CASE=$(mktemp -d)
@@ -30,7 +30,7 @@ declared_lever: context.subagent_enabled
 model:
   name: scripted
   display_name: Scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
   model: scripted
 trials: 1
 tasks: [deliver-csv-summary]
@@ -38,8 +38,8 @@ arms:
   control: {context: {subagent_enabled: false}}
   treatment: {context: {subagent_enabled: true}}
 YAML
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan "$CASE/context-toggle.yaml"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks pipeline "$CASE/context-toggle.yaml" --batch pilot --archive "$CASE/archive"
+candle plan "$CASE/context-toggle.yaml"
+candle pipeline "$CASE/context-toggle.yaml" --batch pilot --archive "$CASE/archive"
 ```
 
 预览应显示 `false` 和 `true`、不同的装配指纹，以及 `SubagentLimitMiddleware` 和任务工具等变化。打开 `$CASE/archive/index.md`。两组应交付同一份正确文件，形成一个有效配对。操作顺序由脚本指定。

@@ -16,7 +16,7 @@ in [runtime](../../runtime/AGENTS.md).
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_grade.py -k 'evidence_resolution or manifest_verification or unconfirmed_compaction'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_grade.py -k 'evidence_resolution or manifest_verification or unconfirmed_compaction'
 ```
 
 [Evidence and observers](../../docs/en/evidence.md) · [Compaction](../../docs/en/compaction.md)

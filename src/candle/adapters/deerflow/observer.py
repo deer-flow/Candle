@@ -24,8 +24,8 @@ from deerflow_extension_api import AgentScope, MiddlewarePlacement, Placement
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages.utils import count_tokens_approximately
 
-from scripts.benchmark.agent_tasks.core.evidence import CallIdentity, ProviderDescriptor, model_request_facts
-from scripts.benchmark.agent_tasks.runtime import collector as collector_module
+from candle.core.evidence import CallIdentity, ProviderDescriptor, model_request_facts
+from candle.runtime import collector as collector_module
 
 EVIDENCE = "model_requests.v1"
 OBSERVER_NAME = "fixture:model-requests"

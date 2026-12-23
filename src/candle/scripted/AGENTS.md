@@ -16,7 +16,7 @@ the result. Keep all judgments in the [task](../tasks/AGENTS.md).
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'scripted_model or scripted_ledger or scripted_summary'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'scripted_model or scripted_ledger or scripted_summary'
 ```
 
 [Scripted models](../docs/en/scripts.md) · [Compaction](../docs/en/compaction.md)

@@ -2,11 +2,11 @@
 
 [总览与目录](../../README.md) · [English](../en/cli.md)
 
-完成[准备](quick-start.md)后在 `backend/` 运行。`EXP` 可以是内置实验名、复用内置任务的 YAML 文件或[自带任务的目录](tasks.md)。原生证据使用普通模块。需要测试观察器的脚本样例在计划和执行时使用 `PYTHONPATH=.:tests` 和 `-m support.agent_tasks_offline`。
+完成[准备](quick-start.md)后，在 Candle 根目录调用 `candle`。`EXP` 可以是内置实验名、复用内置任务的 YAML 文件或[自带任务的目录](tasks.md)。执行时用 `--deerflow-root PATH` 或 `CANDLE_DEERFLOW_ROOT` 指定可信宿主。需要脚本观察器的实验在计划和执行时都加 `--offline-observers`。无宿主的 `validate-tasks` 执行静态检查，Grade 和 Report 始终独立运行。
 
 ```sh
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks --help
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report --help
+candle --help
+candle report --help
 ```
 
 ## 选择输出形式
@@ -27,11 +27,11 @@ PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report --h
 
 ```sh
 OUT=$(mktemp -d)
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks validate-tasks
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan smoke
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks run smoke --out "$OUT/smoke"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$OUT/smoke"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$OUT/smoke"
+candle validate-tasks
+candle plan smoke
+candle run smoke --out "$OUT/smoke"
+candle grade "$OUT/smoke"
+candle report "$OUT/smoke"
 ```
 
 `plan --out` 和 `run --out` 各自使用全新或空目录。普通预览保存的目录不能传给 `--from-plan`。要审阅并执行指定计划，请用[版本归档](archive.md)。只读已发布报告时直接打开文件，以免写出新版本。

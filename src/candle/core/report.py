@@ -41,7 +41,7 @@ from .bundle import (
     write_text_atomic,
 )
 from .comparison import pair_reason, safe_label, setting
-from .config import SCRIPTED_MODEL_USE, model_info
+from .config import is_scripted, model_info
 from .evidence import ManifestEntry, ResolvedEvidence, identity_kind, read_manifest
 from .metrics import valid_cache_read
 from .progress import ProgressCallback, emit
@@ -783,6 +783,8 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.append(f"# Agent Task Eval Report: {name}")
     lines.append("")
     lines.append(f"- **Declared lever**: `{safe_label(lever) if exp.get('declared_lever') else lever}`")
+    if runner := exp.get("runner"):
+        lines.append(f"- **Candle** `{safe_label(runner['version'])}` · **Runner SHA-256** `{safe_label(runner['sha256'])}`")
     if exp.get("git_head"):
         lines.append(f"- **Checkout** `{safe_label(exp['git_head'])}`")
     if exp.get("spec"):
@@ -806,7 +808,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         if environment.get("image_id"):
             lines.append(f"- **Agent image** `{environment['image_id']}`")
             lines.append(f"- **Network** `{environment['network']}` · **Proxy image** `{environment['proxy_image_id']}`")
-        if (exp.get("model") or {}).get("use") == SCRIPTED_MODEL_USE:
+        if is_scripted(exp.get("model") or {}):
             lines.append("- **Scripted run** Tool calls were prescribed. Scores only verify execution and artifacts.")
     comparison = exp.get("comparison") or {}
     if comparison and (exp.get("subjects") or exp.get("materials")):

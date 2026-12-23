@@ -35,10 +35,10 @@ For [compaction](compaction.md), both arms pass. Look up `facts["summary-request
 
 Task authors select paths under a check's `fields` with `report_fields`. Grade freezes that selection. Report prefixes each key with the check ID. Unavailable or non-numeric, non-boolean values appear as null. Older grades may have no selection. Review names and values for sensitivity before opting in.
 
-In `backend/` set `REPORT` to the chosen version's **absolute path to report.json**. This reader prints the denominators and compact checks locally.
+In the Candle root set `REPORT` to the chosen version's **absolute path to report.json**. This reader prints the denominators and compact checks locally.
 
 ```sh
-uv run --offline python - "$REPORT" <<'PY'
+python - "$REPORT" <<'PY'
 import json
 import sys
 from pathlib import Path

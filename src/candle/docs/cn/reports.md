@@ -35,10 +35,10 @@
 
 任务作者通过 `report_fields` 选择检查结果 `fields` 下的路径。Grade 冻结选择，Report 给每个键加上检查 ID 前缀。缺失值以及既非数字也非布尔的值显示为空。旧评分可能没有选择字段。选择前请检查键名和值是否包含敏感信息。
 
-在 `backend/` 将 `REPORT` 设为选定版本 **report.json 的绝对路径**，运行下面的脚本，在本地打印分母和逐项结果。
+在 Candle 根目录将 `REPORT` 设为选定版本 **report.json 的绝对路径**，运行下面的脚本，在本地打印分母和逐项结果。
 
 ```sh
-uv run --offline python - "$REPORT" <<'PY'
+python - "$REPORT" <<'PY'
 import json
 import sys
 from pathlib import Path

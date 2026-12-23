@@ -596,7 +596,7 @@ def seed_name_problems(task: TaskSpec) -> list[str]:
     would be hashed into the input digest and never reach the agent. The rule
     is the Gateway's own function, so the two cannot drift apart.
     """
-    from deerflow.uploads.manager import normalize_filename
+    from ..adapters.deerflow.host import normalize_upload
 
     problems = []
     try:
@@ -606,7 +606,7 @@ def seed_name_problems(task: TaskSpec) -> list[str]:
     for path in uploads:
         relative = path.relative_to(task.root)
         try:
-            stored = normalize_filename(path.name)
+            stored = normalize_upload(path.name)
         except ValueError as error:
             problems.append(f"{relative}: the Gateway refuses this file name ({error})")
             continue
@@ -708,6 +708,31 @@ def experiment_file(path: Path) -> Path:
     if path.is_symlink() or manifest.is_symlink() or not manifest.is_file():
         raise ValueError("an experiment directory needs a regular experiment.yaml")
     return manifest
+
+
+def static_experiment_tasks(path: Path) -> list[TaskSpec]:
+    """Check the input schema and task selection without resolving a local Git shorthand.
+
+    The unresolved form never leaves this function. Execution and frozen plans only accept
+    the full revision checked by ExperimentSpec.
+    """
+
+    class LocalHead(_Model):
+        revision: Literal["HEAD"]
+
+    class LocalSubject(_Model):
+        harness: GitRevision | LocalHead
+
+    class Definition(ExperimentSpec):
+        subject: LocalSubject | None = None
+
+    definition = experiment_file(path)
+    data = _read_yaml(definition)
+    data.setdefault("name", definition.stem)
+    spec = Definition.model_validate(data)
+    if path != definition:
+        spec._directory = definition.absolute().parent
+    return spec.load_tasks()
 
 
 def load_experiment(path: Path) -> ExperimentSpec:

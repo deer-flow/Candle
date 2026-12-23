@@ -11,8 +11,8 @@
 | `artifacts.v1` | 原生 `user-data/` 与 `user-data.manifest.json`，主 Agent 或子 Agent | 最终文件。是否交付要核对交付回执 |
 | `run_events.v1` | 原生 `events.jsonl`、`runs.json`，主 Agent | 已记录的日志、终态、交付和 Run 用量 |
 | `conversation_state.v1` | 采集到的原生 `state.json`，主 Agent | 持久化会话状态。有的试验可能缺少可用状态 |
-| `model_requests.v1` | 已批准的[请求观察器](../../../../../tests/support/agent_tasks_observer.py) | 经过变换、到达物理模型调用边界的请求事实 |
-| `context_compaction.v1` | 已批准的[事件观察器](../../../../../tests/support/agent_tasks_compaction.py) | 由宿主报告，并与日志和状态核对过的压缩事件 |
+| `model_requests.v1` | 已批准的[请求观察器](../../adapters/deerflow/observer.py) | 经过变换、到达物理模型调用边界的请求事实 |
+| `context_compaction.v1` | 已批准的[事件观察器](../../adapters/deerflow/compaction.py) | 由宿主报告，并与日志和状态核对过的压缩事件 |
 
 [契约](../../core/evidence/contract.py)还定义了 `context_budget.v1`、`tool_raw_results.v1` 和 `tool_visible_results.v1`。现有测试入口不提供这些观察器。工具场景按调用 ID 和回执关联会话状态。
 
@@ -40,15 +40,15 @@ evidence:
 
 ## 使用获准的测试观察器
 
-[准备环境](quick-start.md)后在 `backend/` 使用[测试入口](../../../../../tests/support/agent_tasks_offline.py)执行离线 Plan 和 Run。预览和执行的 ID 相互独立。普通 Grade 和 Report 无需安装观察器。
+[准备环境](quick-start.md)后在 Candle 根目录使用[测试入口](../../adapters/deerflow/offline.py)执行离线 Plan 和 Run。预览和执行的 ID 相互独立。普通 Grade 和 Report 无需安装观察器。
 
 ```sh
 EXPERIMENT=compaction-observation
 NEW_DIR=$(mktemp -d)
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline plan "$EXPERIMENT" --out "$NEW_DIR/preview"
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline run "$EXPERIMENT" --out "$NEW_DIR/run"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$NEW_DIR/run"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$NEW_DIR/run"
+candle plan --offline-observers "$EXPERIMENT" --out "$NEW_DIR/preview"
+candle run --offline-observers "$EXPERIMENT" --out "$NEW_DIR/run"
+candle grade "$NEW_DIR/run"
+candle report "$NEW_DIR/run"
 ```
 
 普通入口的批准列表为空。测试入口只对当前调用批准测试实现，为两组固定协议标记，并拒绝真实模型。测试观察器走真实宿主生命周期。生产观察器应作为独立扩展包审查和发布。
@@ -99,7 +99,7 @@ def lead_attempts(ctx):
 
 同目录的 [expect.json](../../tasks/compaction-single/negative/other-kept-count/expect.json) 指定只有 `sources` 应失败。自检在内存中应用补丁，从展开结果读取日志和观测，核对实际失败集合。缺少参考样本、补丁无效或失败项改变都会导致校验失败。差异太多时直接写完整样例。两种形式都只用于校验，均不进入试验快照，也不会修改实际采集的证据。
 
-观察器保持只读。优先复用已有[扩展挂载位置](../../../../../packages/extension-api/deerflow_extension_api/placement.py)和[契约](../../../../../packages/extension-api/deerflow_extension_api/contracts.py)。采集可由其他读取者复查的事实，判分交给离线判据。提供方由执行器控制，预览不产生试验记录或额外模型调用。
+观察器保持只读。优先复用已有[扩展挂载位置](https://github.com/bytedance/deer-flow/blob/51d2fd814627161c9a26dc97cc9ebc6af4f3fdc1/backend/packages/extension-api/deerflow_extension_api/placement.py)和[契约](https://github.com/bytedance/deer-flow/blob/51d2fd814627161c9a26dc97cc9ebc6af4f3fdc1/backend/packages/extension-api/deerflow_extension_api/contracts.py)。采集可由其他读取者复查的事实，判分交给离线判据。提供方由执行器控制，预览不产生试验记录或额外模型调用。
 
 ---
 

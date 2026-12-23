@@ -12,10 +12,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from ..repository import ROOT, run_git
+from ..repository import ROOT, backend_dir, run_git
 from .git import digest, export_tree, tree
 
-BACKEND = ROOT.parents[2]
 PACKAGE = "backend/packages/harness/deerflow"
 SUBJECT_FILE = "subject.json"
 ARMS = ("control", "treatment")
@@ -34,7 +33,7 @@ class Identity(BaseModel):
 
 class Receipt(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    version: Literal[1]
+    version: Literal[1, 2]
     arm: Literal["control", "treatment"]
     identity: Identity
     settings_sha256: str
@@ -55,12 +54,18 @@ def _hash(value: object) -> str:
 # a file there that no plan uses leaves a frozen plan executable. A top-level
 # file that is not Python is documentation. ``IGNORED`` is what the interpreter
 # writes. A test classifies every top-level entry.
-CODE_ROOTS = ("cli", "core", "runtime")
+CODE_ROOTS = ("cli", "core", "runtime", "adapters")
 DATA_ROOTS = ("tasks", "experiments", "environments", "scripted", "docs")
 IGNORED = ("__pycache__",)
 HOST_PARTS = ("gateway", "extension_api", "runner")
-GATEWAY = BACKEND / "app"
-EXTENSION_API = BACKEND / "packages/extension-api/deerflow_extension_api"
+
+
+def gateway_dir() -> Path:
+    return backend_dir() / "app"
+
+
+def extension_dir() -> Path:
+    return backend_dir() / "packages/extension-api/deerflow_extension_api"
 
 
 def runner_files(root: Path | None = None) -> dict[str, str]:
@@ -86,9 +91,17 @@ def runner_files(root: Path | None = None) -> dict[str, str]:
     return files
 
 
+def runner_digest() -> str:
+    files = runner_files()
+    compat = ROOT.parent / "scripts/benchmark/agent_tasks"
+    if compat.is_dir():
+        files.update({f"scripts/benchmark/agent_tasks/{name}": sha for name, sha in tree(compat).items()})
+    return _hash(files)
+
+
 def host_parts() -> dict[str, str]:
     """The fixed host by part: the Gateway, the extension API and the runner's code."""
-    return {"gateway": _hash(tree(GATEWAY)), "extension_api": _hash(tree(EXTENSION_API)), "runner": _hash(runner_files())}
+    return {"gateway": _hash(tree(gateway_dir())), "extension_api": _hash(tree(extension_dir())), "runner": runner_digest()}
 
 
 def host_identity() -> str:
@@ -98,7 +111,7 @@ def host_identity() -> str:
 
 def dependencies() -> str:
     installed = sorted((dist.name, dist.version) for dist in metadata.distributions() if dist.name)
-    locks = {name: digest((BACKEND / name).read_bytes()) for name in ("uv.lock", "pyproject.toml", "packages/harness/pyproject.toml", "packages/extension-api/pyproject.toml")}
+    locks = {name: digest((backend_dir() / name).read_bytes()) for name in ("uv.lock", "pyproject.toml", "packages/harness/pyproject.toml", "packages/extension-api/pyproject.toml")}
     return _hash([sys.version, installed, locks])
 
 
@@ -146,7 +159,7 @@ def prepare(out: Path, revision: str, patches: dict[str, bytes | None]) -> dict[
     base = export_tree(revision, left, PACKAGE)
     if "__init__.py" not in base:
         raise ValueError("missing Harness package")
-    if base != tree(BACKEND / "packages/harness/deerflow"):
+    if base != tree(backend_dir() / "packages/harness/deerflow"):
         raise ValueError("working Harness differs from pinned baseline")
     shutil.copytree(left, source_root(out, "treatment") / "deerflow")
     host, deps = host_identity(), dependencies()
@@ -188,7 +201,7 @@ def verify_materials(root: Path, identity: Identity) -> None:
     files = tree(root / "deerflow", snapshot=True)
     if _hash(files) != identity.tree or any(files.get(k) != v for k, v in identity.targets.items()):
         raise ValueError("source snapshot drift")
-    if _hash(tree(BACKEND / "packages/harness/deerflow")) != identity.baseline:
+    if _hash(tree(backend_dir() / "packages/harness/deerflow")) != identity.baseline:
         raise ValueError("working Harness drift")
     if host_identity() != identity.host:
         raise ValueError("fixed host drift")
@@ -197,6 +210,8 @@ def verify_materials(root: Path, identity: Identity) -> None:
 
 
 def validate_receipt(receipt: Receipt, arm: str, identity: Identity, preview: Receipt | None = None) -> None:
+    if preview and receipt.version != preview.version:
+        raise ValueError("source receipt version differs from preview")
     if preview and receipt.settings_sha256 != preview.settings_sha256:
         raise ValueError("source run configuration differs from preview")
     if receipt.arm != arm or receipt.identity != identity:
@@ -206,14 +221,14 @@ def validate_receipt(receipt: Receipt, arm: str, identity: Identity, preview: Re
     for name, sha in identity.targets.items():
         if name in receipt.loaded and receipt.loaded[name] != sha:
             raise ValueError("wrong loaded module digest")
-    if "__init__.py" not in receipt.loaded or receipt.origins != expected_origins(arm):
+    if "__init__.py" not in receipt.loaded or receipt.origins != expected_origins(arm, receipt.version):
         raise ValueError("wrong module origins")
 
 
-def expected_origins(arm: str) -> dict[str, str]:
+def expected_origins(arm: str, version: int = 2) -> dict[str, str]:
     return {
         "deerflow": f"staged/subjects/{arm}/deerflow",
         "app.gateway.app": "backend/app/gateway/app.py",
         "deerflow_extension_api": "backend/packages/extension-api/deerflow_extension_api",
-        "scripts.benchmark.agent_tasks": "backend/scripts/benchmark/agent_tasks",
+        **({"scripts.benchmark.agent_tasks": "backend/scripts/benchmark/agent_tasks"} if version == 1 else {"candle": "candle"}),
     }

@@ -6,23 +6,23 @@ Choose `source_patch` for a change to Python behavior in the Harness. A comparis
 
 ## Try a reviewed patch
 
-Start in `backend/` after [setup](quick-start.md). This example restores the old behavior in A. B runs the current code. Read the [reverse diff](../../experiments/patches/9171-revert.patch) first. The workers execute trusted Python with local privileges.
+Start in the Candle root after [setup](quick-start.md). This example restores the old behavior in A. B runs the current code. Read the [reverse diff](../../experiments/patches/9171-revert.patch) first. The workers execute trusted Python with local privileges.
 
 ```sh
 WORK=$(mktemp -d)
 CASE="$WORK/experiment"
 mkdir "$CASE"
 mkdir "$CASE/patches" "$CASE/tasks" "$CASE/scripted"
-cp -R scripts/benchmark/agent_tasks/tasks/system-stable-tool-result "$CASE/tasks/"
-cp scripts/benchmark/agent_tasks/scripted/system-stable-tool-result.yaml "$CASE/scripted/"
-cp scripts/benchmark/agent_tasks/experiments/patches/9171-revert.patch "$CASE/patches/reviewed.patch"
+cp -R src/candle/tasks/system-stable-tool-result "$CASE/tasks/"
+cp src/candle/scripted/system-stable-tool-result.yaml "$CASE/scripted/"
+cp src/candle/experiments/patches/9171-revert.patch "$CASE/patches/reviewed.patch"
 cat > "$CASE/experiment.yaml" <<'YAML'
 name: prompt-replay
 model:
   name: scripted
   display_name: Scripted
   model: scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
 tasks: [system-stable-tool-result]
 trials: 1
 subject:
@@ -32,8 +32,8 @@ intervention:
   control: {patch: patches/reviewed.patch}
   treatment: {patch: null}
 YAML
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline plan "$CASE"
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline "$CASE" --batch pilot --archive "$WORK/archive"
+candle plan --offline-observers "$CASE"
+candle pipeline --offline-observers "$CASE" --batch pilot --archive "$WORK/archive"
 ```
 
 Read `$WORK/archive/index.md`. Expect one valid pair. Only A should fail `system-stable`. The test adapter supplies the model request evidence required by this task.
@@ -41,7 +41,7 @@ Read `$WORK/archive/index.md`. Expect one valid pair. Only A should fail `system
 ### Substitute your own change
 
 1. Use a clean Harness at the chosen base. `HEAD` resolves to the full local commit ID at load time. An explicit full commit ID also works. The checked-out Harness must match that tree even in a shallow clone.
-2. Prepare a standard repository-relative Git diff against the base. For example, with `CANDIDATE` set to a local commit, run `git -C .. diff HEAD "$CANDIDATE" -- backend/packages/harness/deerflow/` from `backend/` and save the reviewed output under `$CASE/patches/`. Inspect every hunk. Only edits to existing Python modules in this subtree are supported. Exclude additions, deletions, moves, mode changes, binary files and links.
+2. Prepare a standard repository-relative Git diff against the base. For example, with `CANDIDATE` set to a local commit, run `git -C "$CANDLE_DEERFLOW_ROOT" diff HEAD "$CANDIDATE" -- backend/packages/harness/deerflow/` from the Candle root and save the reviewed output under `$CASE/patches/`. Inspect every hunk. Only edits to existing Python modules in this subtree are supported. Exclude additions, deletions, moves, mode changes, binary files and links.
 3. For a forward change set `control: {patch: null}` and point `treatment.patch` at the new relative file under the YAML directory. Both arms may carry a shared adjustment. Their resulting code must differ. Keep Gateway, extension API, dependencies, evaluator, settings and task materials fixed. Use [a task](tasks.md) that reaches the changed branch.
 4. Preview again and inspect the module diff. Run a fresh plan after any edit. Never treat successful import as a behavioral check.
 
@@ -55,7 +55,7 @@ Run both scenarios in [system-prompt-stability](../../experiments/system-prompt-
 
 ```sh
 PROMPT=$(mktemp -d)
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline system-prompt-stability --batch smoke --archive "$PROMPT"
+candle pipeline --offline-observers system-prompt-stability --batch smoke --archive "$PROMPT"
 ```
 
 - `system-stable-tool-result` reads a note, gets a successful tool result and retries a subsequent model call. `system-stable-first-durable` creates the first durable field for the thread.

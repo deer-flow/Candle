@@ -4,7 +4,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from ..repository import BACKEND, run_git
+from ..repository import backend_dir, run_git
 
 
 def digest(data: bytes) -> str:
@@ -33,7 +33,7 @@ def export_tree(revision: str, root: Path, package: str) -> dict[str, str]:
     # Read blobs directly. No checkout, filters, export substitutions or links.
     if not re.fullmatch(r"[0-9a-f]{40}", revision) or not re.fullmatch(r"(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+", package):
         raise ValueError("expected a pinned revision and package path")
-    repo = BACKEND.parent
+    repo = backend_dir().parent
     if run_git(repo, "cat-file", "-t", revision).strip() != b"commit":
         raise ValueError("expected a local commit")
     paths = {}

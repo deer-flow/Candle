@@ -2,6 +2,8 @@
 
 import unicodedata
 
+from ...core.config import offline_observers_enabled
+
 
 def _visible(char: str) -> bool:
     """A printable character, or a space separator such as the ideographic space of a CJK path.
@@ -39,7 +41,9 @@ def table(headers: list[str], rows: list[list[str]], *, text: tuple[int, ...] = 
 def next_command(command: str) -> str:
     if not all(_visible(char) for char in command):
         return "Next  Command omitted because a path or argument contains control characters."
-    return f"Next  uv run python -m scripts.benchmark.agent_tasks {command}"
+    if command.startswith(("plan ", "run ", "pipeline ")) and offline_observers_enabled():
+        command += " --offline-observers"
+    return f"Next  candle {command}"
 
 
 def duration(seconds: float) -> str:

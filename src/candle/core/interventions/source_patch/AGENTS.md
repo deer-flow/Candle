@@ -14,7 +14,7 @@ patch application and worker receipts.
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'public_source_comparisons or source_patch_scope or source_snapshot'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'public_source_comparisons or source_patch_scope or source_snapshot'
 ```
 
 [Middleware patches](../../../docs/en/middleware.md) · [Evidence and observers](../../../docs/en/evidence.md)

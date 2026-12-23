@@ -51,11 +51,11 @@ from itertools import product
 from pathlib import Path
 from typing import Any, Literal
 
+from .. import __version__
 from . import config
-from .bundle import ARM_FILE, EXPERIMENT_FILE, STAGED_DIR, ArmRecord, ExperimentRecord, TaskDigests, arm_dir, file_sha256, new_execution_id, staged_scripts_dir, staged_tasks_dir, write_json
+from .bundle import ARM_FILE, EXPERIMENT_FILE, STAGED_DIR, ArmRecord, ExperimentRecord, RunnerIdentity, TaskDigests, arm_dir, file_sha256, new_execution_id, staged_scripts_dir, staged_tasks_dir, write_json
 from .comparison import PlanRefused, pair_reason, policy_for
 from .config import (
-    BACKEND_DIR,
     check_redactable,
     env_references,
     environment_owned,
@@ -82,6 +82,7 @@ from .interventions.config.rules import patch_difference as patch_difference
 from .materials import FrozenMaterials, harness
 from .materials.git import tree
 from .progress import ProgressCallback, emit
+from .repository import ROOT, backend_dir, git_env
 from .spec import ExperimentSpec, TaskSpec, require_unique_tasks, script_path, seed_name_problems, stage_task, task_grader_digest, task_input_digest
 from .turns import schedule
 
@@ -207,9 +208,9 @@ def check_credentials(spec: ExperimentSpec, tasks: list[TaskSpec]) -> None:
 
 
 def _config_fields() -> frozenset[str]:
-    from deerflow.config.app_config import AppConfig
+    from ..adapters.deerflow.host import config_fields
 
-    return frozenset(AppConfig.model_fields)
+    return config_fields()
 
 
 def check_patches(spec: ExperimentSpec, tasks: list[TaskSpec], environment: FrozenEnvironment | None = None) -> None:
@@ -387,19 +388,20 @@ def _sha256_json(value: Any) -> str:
 
 def _git(root: Path, *args: str) -> bytes | None:
     try:
-        result = subprocess.run(["git", *args], cwd=root, capture_output=True, timeout=30)
+        result = subprocess.run(["git", *args], cwd=root, env=git_env(), capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return result.stdout if result.returncode == 0 else None
 
 
-def git_provenance(root: Path = BACKEND_DIR) -> tuple[str | None, str | None]:
+def git_provenance(root: Path | None = None) -> tuple[str | None, str | None]:
     """``HEAD`` and a hash of every local change below ``root``.
 
     The hash covers ``git diff HEAD`` and the path and content hash of each
     untracked, non-ignored file, so a tree with new uncommitted modules never
     hashes like a clean one.
     """
+    root = root or backend_dir().parent
     head = _git(root, "rev-parse", "HEAD")
     diff = _git(root, "diff", "HEAD")
     untracked = _git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", ".")
@@ -433,10 +435,12 @@ def check_experiment(spec: ExperimentSpec, tasks: list[TaskSpec], *, require_scr
     if selected is None:
         selected = load_profile(spec.environment)
     check_patches(spec, tasks, selected)
-    if require_scripted:
+    if require_scripted or config.offline_observers_enabled():
         # Check every model after applying the task and arm overrides.
         models = merged_models(spec, tasks)
         providers = sorted({f"{model.get('name')!r} ({model.get('use')}) in {task_id}/{arm}" for task_id, arm, _, model in models if not is_scripted(model)})
+        if providers and config.offline_observers_enabled():
+            raise ValueError("--offline-observers supports scripted experiments only")
         if providers:
             raise ValueError(f"these models call a provider; pass live=True (--live) to allow that: {', '.join(providers)}")
     check_credentials(spec, tasks)
@@ -527,7 +531,7 @@ def plan_evidence(spec: ExperimentSpec, tasks: list[TaskSpec]) -> EvidencePlan:
                 requirements.extend(EvidenceRequirement(evidence=item, required=required, requested_by="designer") for item in ids)
     if not requirements:
         return EvidencePlan()
-    plan = resolve_evidence(requirements, [*native_providers(), *(binding.descriptor for binding in config.APPROVED_OBSERVERS)])
+    plan = resolve_evidence(requirements, [*native_providers(), *(binding.descriptor for binding in config.approved_observers())])
     config.observer_bindings(plan)
     return plan
 
@@ -644,6 +648,7 @@ def plan_claimed(spec: ExperimentSpec, tasks: list[TaskSpec], *, selected: Froze
         fingerprints={arm: {task_id: item["fingerprint"] for task_id, item in by_task.items()} for arm, by_task in assemblies.items()},
         trials=spec.trials,
         model=model_identity(spec.model),
+        runner=runner_identity(),
         git_head=head,
         git_diff_sha256=diff_sha,
         descriptor_diff=diff,
@@ -666,6 +671,13 @@ def plan_claimed(spec: ExperimentSpec, tasks: list[TaskSpec], *, selected: Froze
     return record
 
 
+def runner_identity() -> RunnerIdentity:
+    """Identify installed wheels by code content, and source installations by their checkout too."""
+    source = ROOT.parent.parent
+    commit, diff = git_provenance(source) if ROOT.parent.name == "src" and (source / ".git").exists() else (None, None)
+    return RunnerIdentity(version=__version__, sha256=harness.runner_digest(), git_head=commit, git_diff_sha256=diff)
+
+
 def execution_code() -> dict[str, Any]:
     """Content and dependency pins for a separately confirmed execution.
 
@@ -674,7 +686,7 @@ def execution_code() -> dict[str, Any]:
     """
     return {
         "host": harness.host_parts(),
-        "harness": _sha256_json(tree(BACKEND_DIR / "packages/harness/deerflow")),
+        "harness": _sha256_json(tree(backend_dir() / "packages/harness/deerflow")),
         "dependencies": harness.dependencies(),
     }
 
@@ -744,4 +756,6 @@ def check_frozen_plan(out: Path, record: ExperimentRecord, spec: ExperimentSpec,
         if plan_evidence(spec, tasks) != (record.evidence_plan or EvidencePlan()):
             raise PlanRefused("observer drift")
     with _drift("source"):
+        if record.runner is not None and (record.git_head, record.git_diff_sha256) != git_provenance():
+            raise PlanRefused("DeerFlow checkout changed since planning")
         resolve_intervention(spec).verify(record, out)

@@ -6,11 +6,11 @@
 
 ## 复现内置对照
 
-[准备环境](quick-start.md)后在 `backend/` 运行。
+[准备环境](quick-start.md)后在 Candle 根目录运行。
 
 ```sh
 ARCHIVE=$(mktemp -d)
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline compaction-observation --batch smoke --archive "$ARCHIVE"
+candle pipeline --offline-observers compaction-observation --batch smoke --archive "$ARCHIVE"
 ```
 
 [内置实验](../../experiments/compaction-observation.yaml)对比 LangChain 1.3.14 的旧模板和 [#8114](https://github.com/bytedance/deer-flow/pull/8114) 引入的内置模板。A 组显式提供旧文本，B 组用 `null` 选择内置模板。核对两组装配的 `summary_prompt_hash`。回归测试会把两个模板的摘要与安装的包进行比较。
@@ -43,7 +43,7 @@ declared_lever: summarization.summary_prompt
 model:
   name: scripted
   display_name: Scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
   model: scripted
 trials: 2
 tasks: [compaction-single, compaction-none]
@@ -57,7 +57,7 @@ arms:
       summarization:
         summary_prompt: "Summarize the following conversation: {messages}"
 YAML
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline "$CASE/reverse.yaml" --batch pilot --archive "$CASE/archive"
+candle pipeline --offline-observers "$CASE/reverse.yaml" --batch pilot --archive "$CASE/archive"
 ```
 
 应有 **4 对有效结果**。每次 `compaction-single` 的标记计数都是 A 组 **1**、B 组 **0**。两对 `compaction-none` 都必须确认事件数为零。仓库里的冒烟检查固定了原实验的方向和样本量，需要为这个新 YAML 单独设置预期。

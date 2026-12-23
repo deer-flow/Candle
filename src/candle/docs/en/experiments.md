@@ -34,7 +34,7 @@ catalog only when it catches a distinct failure that other changes can reuse.
 
 ## Run your first change
 
-Complete [setup](quick-start.md) and stay in `backend/`. This creates a
+Complete [setup](quick-start.md) and stay in the Candle root. This creates a
 private YAML and leaves the shipped definitions unchanged. Inspect the
 preview before running the last line.
 
@@ -46,7 +46,7 @@ declared_lever: context.subagent_enabled
 model:
   name: scripted
   display_name: Scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
   model: scripted
 trials: 1
 tasks: [deliver-csv-summary]
@@ -54,8 +54,8 @@ arms:
   control: {context: {subagent_enabled: false}}
   treatment: {context: {subagent_enabled: true}}
 YAML
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan "$CASE/context-toggle.yaml"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks pipeline "$CASE/context-toggle.yaml" --batch pilot --archive "$CASE/archive"
+candle plan "$CASE/context-toggle.yaml"
+candle pipeline "$CASE/context-toggle.yaml" --batch pilot --archive "$CASE/archive"
 ```
 
 The preview should show `false` and `true`, distinct fingerprints and changes

@@ -15,7 +15,7 @@ reader of frozen designs.
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'name_one_value_twice or lever_the_descriptor or runner_owned_settings'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'name_one_value_twice or lever_the_descriptor or runner_owned_settings'
 ```
 
 [Design an A/B test](../../../docs/en/experiments.md) · [Troubleshooting and privacy](../../../docs/en/operations.md)

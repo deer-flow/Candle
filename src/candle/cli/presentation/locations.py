@@ -110,7 +110,7 @@ class Locations:
     def report_json(self) -> Path | None:
         return self._file(self.report, REPORT_JSON_FILE)
 
-    # The arguments after ``python -m scripts.benchmark.agent_tasks``. ``None``
+    # The arguments after ``python -m candle``. ``None``
     # means that this layout has no such step from here: say so, and never
     # print a command that the CLI would refuse.
 

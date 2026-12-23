@@ -12,7 +12,7 @@
 model:
   name: scripted
   display_name: Scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
   model: scripted
 ```
 
@@ -59,10 +59,10 @@ summary:
 
 [脚本模型](../../runtime/scripted_model.py)基于输入、绑定的工具定义和输出，按每四个字符一个 token 估算用量。可用来排查输入规模变化。真实账单、模型自主选工具的能力、摘要质量和子 Agent 表现都需要另行验证。
 
-在 `backend/` 下运行以下测试，核对故障模拟和步骤定位。
+在 Candle 根目录下运行以下测试，核对故障模拟和步骤定位。
 
 ```sh
-uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'scripted_model or scripted_ledger'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'scripted_model or scripted_ledger'
 ```
 
 ---

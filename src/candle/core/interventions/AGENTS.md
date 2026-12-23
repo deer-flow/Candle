@@ -16,7 +16,7 @@ planning implementations and versioned validators.
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks.py tests/test_bench_agent_tasks_run.py -k 'comparison_v1 or frozen_policy or new_default_keeps'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks.py tests/test_bench_agent_tasks_run.py -k 'comparison_v1 or frozen_policy or new_default_keeps'
 ```
 
 [Architecture](../../docs/en/arch.md) · [Design an A/B test](../../docs/en/experiments.md)

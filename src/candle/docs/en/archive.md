@@ -8,13 +8,13 @@ When you supply an [experiment directory](tasks.md), give Plan and Run the same 
 
 ## Freeze a design
 
-From `backend/` after [setup](quick-start.md), create a private directory outside the checkout. Keep redirected output next to the archive. A shell creates output files before running a command and the archive must start empty. Use one writer at a time.
+From the Candle root after [setup](quick-start.md), create a private directory outside the checkout. Keep redirected output next to the archive. A shell creates output files before running a command and the archive must start empty. Use one writer at a time.
 
 ```sh
 WORK=$(mktemp -d)
 ARCHIVE="$WORK/archive"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan smoke --batch pilot --archive "$ARCHIVE" --json > "$WORK/plan.json"
-DESIGN_ID=$(uv run --offline python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["design"])' < "$WORK/plan.json")
+candle plan smoke --batch pilot --archive "$ARCHIVE" --json > "$WORK/plan.json"
+DESIGN_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["design"])' < "$WORK/plan.json")
 printf '%s\n' "$ARCHIVE/designs/$DESIGN_ID/experiment.json"
 ```
 
@@ -25,10 +25,10 @@ Open the printed path before continuing. Check the resolved inputs, model, task 
 Stay in the same shell. These commands consume the saved design without reassembling a fresh plan. The final command names the grade explicitly.
 
 ```sh
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks run smoke --from-plan "$ARCHIVE/designs/$DESIGN_ID"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$ARCHIVE/runs/$DESIGN_ID" --archive "$ARCHIVE" --json > "$WORK/grade.json"
-GRADE_ID=$(uv run --offline python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/grade.json")
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$ARCHIVE/runs/$DESIGN_ID" --archive "$ARCHIVE" --grade-id "$GRADE_ID"
+candle run smoke --from-plan "$ARCHIVE/designs/$DESIGN_ID"
+candle grade "$ARCHIVE/runs/$DESIGN_ID" --archive "$ARCHIVE" --json > "$WORK/grade.json"
+GRADE_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/grade.json")
+candle report "$ARCHIVE/runs/$DESIGN_ID" --archive "$ARCHIVE" --grade-id "$GRADE_ID"
 ```
 
 Expect one included pair and both sides passing. An archived command with `--json` returns one document, `{"archive": ROOT, "events": [...]}`. Without it, the archive flow separates stage completion, sample coverage and task results.
@@ -60,12 +60,12 @@ Continue in the same shell. The directory passed to `--tasks` contains **one sub
 
 ```sh
 REVIEW=$(mktemp -d)
-cp -R scripts/benchmark/agent_tasks/tasks/deliver-csv-summary "$REVIEW/"
+cp -R src/candle/tasks/deliver-csv-summary "$REVIEW/"
 RUN="$ARCHIVE/runs/$DESIGN_ID"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$RUN" --tasks "$REVIEW" --archive "$ARCHIVE" --json > "$WORK/regrade.json"
-NEW_GRADE_ID=$(uv run --offline python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/regrade.json")
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$RUN" --archive "$ARCHIVE" --grade-id "$NEW_GRADE_ID" --json > "$WORK/reported.json"
-uv run --offline python - "$WORK" <<'PY'
+candle grade "$RUN" --tasks "$REVIEW" --archive "$ARCHIVE" --json > "$WORK/regrade.json"
+NEW_GRADE_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/regrade.json")
+candle report "$RUN" --archive "$ARCHIVE" --grade-id "$NEW_GRADE_ID" --json > "$WORK/reported.json"
+python - "$WORK" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -86,7 +86,7 @@ The assertion checks for a new grade ID while preserving the execution and evide
 For this exercise only, make the expected total intentionally wrong in the **temporary copy**. The agent delivered 1,400. The modified rubric asks for 1,401. Keep the run directory untouched.
 
 ```sh
-uv run --offline python - "$REVIEW/deliver-csv-summary/hidden/expected.json" <<'PY'
+python - "$REVIEW/deliver-csv-summary/hidden/expected.json" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -97,9 +97,9 @@ assert data["grand_total"] == 1400
 data["grand_total"] = 1401
 path.write_text(json.dumps(data), encoding="utf-8")
 PY
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$RUN" --tasks "$REVIEW" --archive "$ARCHIVE" --json > "$WORK/changed.json"
-CHANGED_ID=$(uv run --offline python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/changed.json")
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$RUN" --archive "$ARCHIVE" --grade-id "$CHANGED_ID"
+candle grade "$RUN" --tasks "$REVIEW" --archive "$ARCHIVE" --json > "$WORK/changed.json"
+CHANGED_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/changed.json")
+candle report "$RUN" --archive "$ARCHIVE" --grade-id "$CHANGED_ID"
 ```
 
 Both arms should now fail only `totals`. The pair still counts. Look for `grader_changed` in the new grade. The older reports still show both passes. Discard the demonstration rubric after the exercise.

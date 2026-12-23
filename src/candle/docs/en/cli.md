@@ -2,11 +2,11 @@
 
 [All guides](../../README.md) · [简体中文](../cn/cli.md)
 
-Run from `backend/` after [setup](quick-start.md). `EXP` is a built-in name, a YAML file using the built-in catalog, or a [directory with local inputs](tasks.md). Use the ordinary module for native evidence. For scripted examples needing test observers, use `PYTHONPATH=.:tests` and `-m support.agent_tasks_offline` for planning and execution.
+After [setup](quick-start.md), run `candle` at the Candle root. `EXP` is a bundled name, a YAML file using built-in tasks, or a [directory with local inputs](tasks.md). Select a trusted checkout with `--deerflow-root PATH` or `CANDLE_DEERFLOW_ROOT`. Add `--offline-observers` to both planning and execution when the script needs observers. With no host, `validate-tasks` performs static checks. Grade and Report always run independently.
 
 ```sh
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks --help
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report --help
+candle --help
+candle report --help
 ```
 
 ## Choose an output layout
@@ -27,11 +27,11 @@ Choose `smoke`, `pilot` or `formal` for `BATCH`. A run that can call a provider 
 
 ```sh
 OUT=$(mktemp -d)
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks validate-tasks
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan smoke
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks run smoke --out "$OUT/smoke"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$OUT/smoke"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$OUT/smoke"
+candle validate-tasks
+candle plan smoke
+candle run smoke --out "$OUT/smoke"
+candle grade "$OUT/smoke"
+candle report "$OUT/smoke"
 ```
 
 Use separate new or empty paths for `plan --out` and `run --out`. A saved ordinary preview cannot be passed to `--from-plan`. For review and exact replay use [the archive procedure](archive.md). Read a published report directly to avoid writing a new version.

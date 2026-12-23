@@ -241,9 +241,20 @@ def validate_tasks(args: argparse.Namespace) -> int:
     failed = False
     if args.experiment and args.tasks:
         return _refuse("choose task IDs or --experiment")
-    tasks = _load(args.experiment)[1] if args.experiment else core.load_tasks(args.tasks or None)
+    from ..core.repository import host_configured
+    from ..core.spec import static_experiment_tasks
+
+    host = host_configured()
+    if not args.experiment:
+        tasks = core.load_tasks(args.tasks or None)
+    elif host:
+        tasks = _load(args.experiment)[1]
+    else:
+        tasks = static_experiment_tasks(core.resolve_experiment(args.experiment))
+    if not host:
+        diagnostic("Static checks only. Use --deerflow-root to check Gateway upload names and resolve the host revision.")
     for task in tasks:
-        problems = validate_task(task)
+        problems = validate_task(task, check_upload_names=host)
         failed |= bool(problems)
         print(f"{task.id}: " + ("ok" if not problems else "; ".join(problems)))
     return 1 if failed else 0
@@ -267,6 +278,8 @@ def _archive_command(args: argparse.Namespace, batch: str | None, design: Path |
         command = f"{args.command} {name} --archive . --batch {batch}"
     if getattr(args, "live", False):
         command += " --live"
+    if getattr(args, "offline_observers", False):
+        command += " --offline-observers"
     if args.json:
         command += " --json"
     return command

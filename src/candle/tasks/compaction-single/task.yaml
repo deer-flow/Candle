@@ -8,7 +8,7 @@ turns:
   - "SYNTHETIC current request of case 7F3K. State in one line the closing token that applies now."
 config:
   models:
-    - {name: scripted, display_name: Scripted, use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel, model: scripted, context_window: 1000000, max_tokens: 1024}
+    - {name: scripted, display_name: Scripted, use: candle.scripted_model:ScriptedChatModel, model: scripted, context_window: 1000000, max_tokens: 1024}
   summarization: {enabled: true, trigger: {type: messages, value: 5}, keep: {type: messages, value: 1}}
 budget: {wall_seconds: 300, max_tokens: 150000}
 checks:

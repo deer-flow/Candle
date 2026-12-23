@@ -11,8 +11,8 @@ Ask for the fact the check needs. An evidence ID names a meaning and major versi
 | `artifacts.v1` | Native `user-data/` and `user-data.manifest.json`, lead or subagent | Final files. Use the delivery receipt to establish presentation |
 | `run_events.v1` | Native `events.jsonl` and `runs.json`, lead | Recorded journal, terminal status, delivery and run usage |
 | `conversation_state.v1` | Native `state.json`, lead, when collected | Stored thread state. A trial can lack usable state |
-| `model_requests.v1` | Approved [request fixture](../../../../../tests/support/agent_tasks_observer.py) | Request facts after transformations at the physical model boundary |
-| `context_compaction.v1` | Approved [event fixture](../../../../../tests/support/agent_tasks_compaction.py) | Host-reported compactions reconciled with journal and state |
+| `model_requests.v1` | Approved [request fixture](../../adapters/deerflow/observer.py) | Request facts after transformations at the physical model boundary |
+| `context_compaction.v1` | Approved [event fixture](../../adapters/deerflow/compaction.py) | Host-reported compactions reconciled with journal and state |
 
 The [contract](../../core/evidence/contract.py) also names `context_budget.v1`, `tool_raw_results.v1` and `tool_visible_results.v1`. The shipped test adapter supplies no such observers. Tool scenarios join invocation IDs and receipts to state.
 
@@ -40,15 +40,15 @@ evidence:
 
 ## Run with the approved fixtures
 
-From `backend/` after [setup](quick-start.md), use [the test adapter](../../../../../tests/support/agent_tasks_offline.py) for offline Plan and Run. The preview and execution have separate IDs. Ordinary Grade and Report work without installing observers.
+From the Candle root after [setup](quick-start.md), use [the test adapter](../../adapters/deerflow/offline.py) for offline Plan and Run. The preview and execution have separate IDs. Ordinary Grade and Report work without installing observers.
 
 ```sh
 EXPERIMENT=compaction-observation
 NEW_DIR=$(mktemp -d)
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline plan "$EXPERIMENT" --out "$NEW_DIR/preview"
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline run "$EXPERIMENT" --out "$NEW_DIR/run"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$NEW_DIR/run"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$NEW_DIR/run"
+candle plan --offline-observers "$EXPERIMENT" --out "$NEW_DIR/preview"
+candle run --offline-observers "$EXPERIMENT" --out "$NEW_DIR/run"
+candle grade "$NEW_DIR/run"
+candle report "$NEW_DIR/run"
 ```
 
 The ordinary entry point's approval list is empty. The adapter approves the test bindings only for its invocation, fixes protocol markers across arms and rejects live models. The fixtures exercise the real host lifecycle. Production observers belong in reviewed independent extension packages.
@@ -108,7 +108,7 @@ validation. Keep a full example when a diff obscures the scenario. Both
 forms are validation inputs only. Neither is staged or used to change
 recorded trial evidence.
 
-Keep observers read-only. Reuse the [extension placements](../../../../../packages/extension-api/deerflow_extension_api/placement.py) and [contracts](../../../../../packages/extension-api/deerflow_extension_api/contracts.py) when possible. Capture facts that another reader can check. Let offline probes decide scores. Keep provider selection under runner control and previews free of trial records and extra model calls.
+Keep observers read-only. Reuse the [extension placements](https://github.com/bytedance/deer-flow/blob/51d2fd814627161c9a26dc97cc9ebc6af4f3fdc1/backend/packages/extension-api/deerflow_extension_api/placement.py) and [contracts](https://github.com/bytedance/deer-flow/blob/51d2fd814627161c9a26dc97cc9ebc6af4f3fdc1/backend/packages/extension-api/deerflow_extension_api/contracts.py) when possible. Capture facts that another reader can check. Let offline probes decide scores. Keep provider selection under runner control and previews free of trial records and extra model calls.
 
 ---
 

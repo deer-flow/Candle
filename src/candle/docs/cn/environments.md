@@ -19,14 +19,14 @@ environment:
 
 ## 为自己的实验启用容器
 
-五个核心任务默认使用本地环境。在[独立实验](tasks.md)的 `experiment.yaml` 中选择 `environment.profile`，并给每个选中的任务设置 `sandbox: docker`。两组共用相同的环境配置。[安装依赖](quick-start.md)后在 `backend/` 运行以下命令。
+五个核心任务默认使用本地环境。在[独立实验](tasks.md)的 `experiment.yaml` 中选择 `environment.profile`，并给每个选中的任务设置 `sandbox: docker`。两组共用相同的环境配置。[安装依赖](quick-start.md)后在 Candle 根目录运行以下命令。
 
 ### 首次准备镜像
 
 使用 Docker Engine 28 或以上版本的本地 Unix socket，并允许 Docker Desktop 共享临时目录。已有镜像时可直接执行下一段的检查。缺少镜像时，以下命令会访问镜像仓库和 PyPI。
 
 ```sh
-env_dir=scripts/benchmark/agent_tasks/environments/data-analysis-v1
+env_dir=src/candle/environments/data-analysis-v1
 proxy=$(awk '$1 == "proxy_image:" {print $2}' "$env_dir/profile.yaml")
 docker pull "$proxy"
 docker build -t deerflow-bench-data-analysis:v1 "$env_dir"
@@ -37,7 +37,7 @@ docker build -t deerflow-bench-data-analysis:v1 "$env_dir"
 ### 核验镜像
 
 ```sh
-env_dir=scripts/benchmark/agent_tasks/environments/data-analysis-v1
+env_dir=src/candle/environments/data-analysis-v1
 proxy=$(awk '$1 == "proxy_image:" {print $2}' "$env_dir/profile.yaml")
 docker version --format '{{.Server.Version}}'
 docker image inspect --format '{{.Id}}' deerflow-bench-data-analysis:v1 "$proxy"
@@ -82,7 +82,7 @@ versions: {python.duckdb: "1.5.2", python.openpyxl: "3.1.5", python.et_xmlfile: 
 默认基准测试无需 Docker。下面的单项回归会在当前机器上真实创建四次试验，要求镜像已就绪且 Docker 能访问 pytest 的临时目录。
 
 ```sh
-AGENT_TASKS_TEST_DOCKER=1 PYTHONPATH=. uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py::test_delivery_in_isolated_docker
+AGENT_TASKS_TEST_DOCKER=1 uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py::test_delivery_in_isolated_docker
 ```
 
 测试复用 CSV 任务。同一试验的两次 Shell 调用必须读到同一个标记，四次试验的资源必须相互独立，且全部确认清理完成。

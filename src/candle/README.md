@@ -14,7 +14,7 @@ fixed script. Live model quality and billing need separate measurements.
 
 **v0.1 includes three experiments and five tasks.** Start with [the catalog](docs/en/experiments.md).
 Bring a new scenario in a [standalone directory](docs/en/tasks.md) alongside your change.
-Only the two smoke comparisons run in the dedicated CI smoke job.
+The local verification command runs two comparisons by default. Add `--include-prompt` to replay the historical middleware change.
 
 ## How it works
 
@@ -33,7 +33,7 @@ Always read the denominator before the delta.
 
 | Guide | Use case |
 | --- | --- |
-| [Quick start](docs/en/quick-start.md) | Run two offline comparisons |
+| [Quick start](docs/en/quick-start.md) | Run three scripted comparisons |
 | [Design an A/B test](docs/en/experiments.md) | Choose a case or change a setting |
 | [Middleware patches](docs/en/middleware.md) | Replay a source change and compare prompts |
 | [Compaction](docs/en/compaction.md) | Test a summary template and its negative control |
@@ -87,6 +87,6 @@ The topic links are also listed here for direct navigation.
 | [cli/](cli/) | Commands, progress and display |
 | [core/](core/) | Planning, evidence contracts, grading, pairing and archives |
 | [runtime/](runtime/) | Workers, Gateway, observations and cleanup |
-| [Test adapters](../../../tests/support/agent_tasks_offline.py) / [CI policy](../../../tests/support/agent_tasks_ci.py) | Approved offline observers and repository checks |
+| [Test adapters](adapters/deerflow/offline.py) / [CI policy](adapters/deerflow/ci.py) | Approved offline observers and repository checks |
 
 For implementation changes start with [AGENTS.md](AGENTS.md).

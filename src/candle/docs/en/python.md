@@ -2,73 +2,44 @@
 
 [All guides](../../README.md) · [简体中文](../cn/python.md)
 
-Import the [public core API](../../core/__init__.py) to orchestrate an ordinary local output directory in a Python program. For a versioned archive and its stage events use [the archive commands](archive.md). No CLI formatting code is needed in a Python caller.
+## Run against a separate host
 
-## Run the offline pipeline
-
-After [setup](quick-start.md), start `PYTHONPATH=. uv run --offline python` from `backend/` and run these statements. They create a fresh private directory and start local Gateway workers.
+After [setup](quick-start.md), run this inside the Candle environment. The installed command starts the target's interpreter and sets its import paths for planning and execution. Keep the printed report ID to locate the result. A [policy](ci.md) can check the expected behavior after verifying the pipeline.
 
 ```python
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import mkdtemp
 
-from scripts.benchmark.agent_tasks import core
+from candle.core.verification import verified_report
 
-spec = core.load_experiment(core.resolve_experiment("smoke"))
-tasks = spec.load_tasks()
-out = Path(mkdtemp(prefix="agent-tasks-"))
-events = []
-
-preview = core.plan_experiment(spec, tasks, progress=events.append)
-records = core.run_experiment(spec, tasks, out=out, progress=events.append)
-run_summary = core.summarize_run(out, records)
-grades, grade_summary = core.grade_with_summary(out, progress=events.append)
-report = core.build_report(out, progress=events.append)
-
-assert len(records) == len(grades) == 2
-assert grade_summary.data()["passed"] == 2
-assert report["paired"]["pairs"] == report["paired"]["cost_pairs"] == 1
-assert report["experiment"]["execution_id"] != preview.execution_id
-print(out / "report.md")
+root = Path(mkdtemp()) / "archive"
+args = [
+    sys.executable, "-I", "-m", "candle", "pipeline", "smoke",
+    "--deerflow-root", os.environ["CANDLE_DEERFLOW_ROOT"],
+    "--archive", str(root), "--batch", "smoke", "--json",
+]
+result = subprocess.run(args, check=True, capture_output=True)
+report = verified_report(root, json.loads(result.stdout), "smoke", batch="smoke")
+assert report["paired"]["pairs"] == 1
+print(report["archive"]["report"])
 ```
 
-The preview is optional. It assembles the agents without provider calls. `run_experiment` creates its **own** plan and returns `TrialRecord` objects in execution order. Use a new or empty `out`. A provider experiment requires explicit `live=True`. The [privacy and cost limits](operations.md) still apply.
+## Grade without a host
 
-For the [standalone walkthrough](tasks.md), replace `"smoke"` with the path to the experiment directory. Keep `spec.load_tasks()` so Plan and Run use the same local inputs and scripts. A plain `core.load_tasks(spec.tasks)` always reads the installed library.
-
-## Select the return value you need
-
-| Call | Result and side effects |
-| --- | --- |
-| `resolve_experiment`, `load_experiment`, `spec.load_tasks()` | Select a name, standalone YAML or directory, then load the matching library. `core.load_tasks(ids, tasks_dir=...)` also supports an explicit library |
-| `plan_experiment` | Return an `ExperimentRecord`. Optional `out=` saves preview files. `scripts_dir=` selects script sources for planning and is also available on Run |
-| `summarize_run(out, records)` | Read the saved plan and compute execution counts and token totals. These include ungraded records |
-| `grade_experiment(out)` | Return verdicts and write `grades.jsonl`, including an empty file when there are no trials |
-| `grade_with_summary(out)` | Grade once and return the same verdicts with `GradeSummary`. By default an empty trial listing leaves prior grades alone. `data()` provides the JSON-ready summary |
-| `build_report(out)` | Return a dictionary and write `report.json` and `report.md` from the saved grades |
-
-Pick one grading function for each evaluation. Both accept `tasks_dir=` to select a reviewed replacement grader and `progress=` for callbacks. A different grader must still describe the same inputs. An execution status of `completed` alone is insufficient for a passing verdict.
-
-## Observe progress
-
-Continue with the list collected above. Print only selected fields from this trusted local run.
+For a trusted ordinary output directory use the [core API](../../core/__init__.py). Substitute its path below. These calls write grade and report files there. Use [archive commands](archive.md) to append versions to a versioned run.
 
 ```python
-for event in events:
-    if event.phase == "trial_finished":
-        record = event.record
-        assert record is not None
-        print(record.task_id, record.arm, record.rep, record.status)
-    elif event.phase == "report_verifying":
-        print(event.current, event.total)
+from pathlib import Path
+from candle import core
+
+out = Path("/path/to/ordinary-output")
+grades = core.grade_experiment(out)
+report = core.build_report(out)
+print(len(grades), report["paired"]["pairs"])
 ```
 
-[Callbacks](../../core/progress.py) run synchronously. Keep them short. Ordinary callback exceptions are ignored so a display failure cannot end the experiment. Put mandatory assertions outside the callback. Do not expose entire plan or trial records in job logs.
-
-- `planned` carries the execution plan. `trial_finished` carries the record after the parent seals the evidence. On interruption the runner delivers the recorded trial before re-raising `KeyboardInterrupt`.
-- Grading events contain the phase, experiment name, directory key and counters. Report goes through `report_reading`, `report_verifying` per grade row, `report_pairing`, `report_computing`, `report_analyzing` and `report_saving`. These events carry no unverified trial text. Report writes nothing before saving.
-- Use the saved [report](reports.md) and checks for decisions. The callback stream is transient. A consumer can drop updates without changing the evidence.
-
----
-
-[CLI reference](cli.md) · [Read a report](reports.md) · [Architecture](arch.md)
+The in-process planning and execution APIs expect an already prepared backend interpreter. Use the subprocess pattern above to choose the checkout explicitly. [Progress callbacks](../../core/progress.py) are for display. Check the saved report for coverage and verdicts.

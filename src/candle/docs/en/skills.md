@@ -27,10 +27,10 @@ Availability and use remain separate. A catalog entry proves that the Skill was 
 
 ## Verify the adapter locally
 
-The [contract test](../../../../../tests/test_bench_agent_tasks_run.py) creates two local Git commits for a synthetic Skill. It requests activation on the file-delivery task and verifies the installed content, activation digest and offline grades. It works with a shallow checkout. Run it from `backend/` after [setup](quick-start.md).
+The [contract test](../../../../tests/test_bench_agent_tasks_run.py) creates two local Git commits for a synthetic Skill. It requests activation on the file-delivery task and verifies the installed content, activation digest and offline grades. It works with a shallow checkout. Run it from the Candle root after [setup](quick-start.md).
 
 ```sh
-PYTHONPATH=. uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k skill_content
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k skill_content
 ```
 
 ## Choose two revisions

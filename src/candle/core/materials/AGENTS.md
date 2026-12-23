@@ -15,7 +15,7 @@ which differences are allowed.
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks.py tests/test_bench_agent_tasks_run.py -k 'top_level_benchmark or source_snapshot or source_working_tree or source_host_identity'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks.py tests/test_bench_agent_tasks_run.py -k 'top_level_benchmark or source_snapshot or source_working_tree or source_host_identity'
 ```
 
 [Architecture](../../docs/en/arch.md) · [Troubleshooting and privacy](../../docs/en/operations.md)

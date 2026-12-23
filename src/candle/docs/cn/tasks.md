@@ -6,14 +6,14 @@
 
 ## 运行独立实验
 
-[安装依赖](quick-start.md)后，在 `backend/` 复制执行下面整段命令。五个文件都写在仓库外，结果进入单独的私有归档。实验目录可以随 PR 提交。运行前先审查材料，校验阶段就可能在宿主执行 `probe.py`，试验还可能执行源码补丁、技能代码和指定工具。
+[安装依赖](quick-start.md)后，在 Candle 根目录复制执行下面整段命令。五个文件都写在仓库外，结果进入单独的私有归档。实验目录可以随 PR 提交。运行前先审查材料，校验阶段就可能在宿主执行 `probe.py`，试验还可能执行源码补丁、技能代码和指定工具。
 
 ```sh
 ROOT=$(mktemp -d)
 CASE="$ROOT/receipt"
 TASK="$CASE/tasks/receipt-demo"
 mkdir -p "$TASK/reference/outputs" "$TASK/negative/missing" "$CASE/scripted"
-sed 's/deliver-csv-summary/receipt-demo/g' scripts/benchmark/agent_tasks/experiments/smoke.yaml > "$CASE/experiment.yaml"
+sed 's/deliver-csv-summary/receipt-demo/g' src/candle/experiments/smoke.yaml > "$CASE/experiment.yaml"
 cat > "$TASK/task.yaml" <<'YAML'
 type: artifact_delivery
 tier: regression
@@ -39,10 +39,9 @@ turns:
           args: {filepaths: [/mnt/user-data/outputs/receipt.json]}
     - text: The receipt is ready.
 YAML
-export PYTHONPATH=.
-uv run --offline python -m scripts.benchmark.agent_tasks validate-tasks --experiment "$CASE"
-uv run --offline python -m scripts.benchmark.agent_tasks plan "$CASE"
-uv run --offline python -m scripts.benchmark.agent_tasks pipeline "$CASE" --batch smoke --archive "$ROOT/archive"
+candle validate-tasks --experiment "$CASE"
+candle plan "$CASE"
+candle pipeline "$CASE" --batch smoke --archive "$ROOT/archive"
 printf '%s\n' "$ROOT/archive/index.md"
 ```
 
@@ -96,7 +95,7 @@ Worker 每轮开始前核对实际上传的字节，等到上一轮终态事件�
 `turns.json` 列出每轮 Run ID、可见文件、快照摘要和 `missing`。实际内容在从 1 开始的 `snapshots/<turn>/`。抓取时没有草稿是可观察的事实。已经抓到的文件事后丢失会破坏校验。最终交付仍检查最终用户数据和交付事件。
 
 ```sh
-uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'turn_materials or turn_schedule'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'turn_materials or turn_schedule'
 ```
 
 两轮和六轮测试会在测试临时目录写入 `editing-diagnostics.json`。分别查看盲写拦截、实际回读、重试参数和终稿重复行。脚本规定了如何恢复，无法据此估计真实模型的恢复频率。

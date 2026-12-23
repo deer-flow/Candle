@@ -25,6 +25,7 @@ import json
 import os
 import re
 from collections.abc import Iterable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -33,16 +34,15 @@ import yaml
 
 from .environment import DEFAULT_PROFILE, FrozenEnvironment
 from .evidence import EvidencePlan, ProviderDescriptor
-from .spec import MAX_STEPS, ROOT, ArmSpec, Budget, ExperimentSpec, TaskSpec
-
-BACKEND_DIR = ROOT.parents[2]
+from .repository import HOST_ENV, backend_dir, host_imports
+from .spec import MAX_STEPS, ArmSpec, Budget, ExperimentSpec, TaskSpec
 
 # The parent kills a trial process this long after its wall budget, which
 # leaves the process time to cancel its run and collect the evidence.
 KILL_GRACE_SECONDS = 60.0
 
-# The original path is part of experiment files and previously staged inputs.
-SCRIPTED_MODEL_USE = "scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel"
+# Keep the two original model addresses readable in is_scripted for staged experiments.
+SCRIPTED_MODEL_USE = "candle.scripted_model:ScriptedChatModel"
 
 # The file tools of ``config.example.yaml`` are the only tools available to patches.
 FILE_TOOLS: list[dict[str, Any]] = [
@@ -229,7 +229,7 @@ def docker_pins(environment: FrozenEnvironment, container_prefix: str | None) ->
         raise ValueError("a Docker environment needs an isolated trial prefix")
     return {
         "sandbox": {
-            "use": "scripts.benchmark.agent_tasks.runtime.environments.aio_provider:BenchmarkAioProvider",
+            "use": "candle.runtime.environments.aio_provider:BenchmarkAioProvider",
             "image": environment.image_id,
             "network": {"mode": environment.network, "proxy_image": environment.proxy_image_id},
             "container_prefix": container_prefix,
@@ -335,7 +335,12 @@ def trial_budget(spec: ExperimentSpec, task: TaskSpec) -> Budget:
 
 
 def is_scripted(model: Mapping[str, Any]) -> bool:
-    return model.get("use") in (SCRIPTED_MODEL_USE, "scripts.benchmark.agent_tasks.runtime.scripted_model:ScriptedChatModel")
+    return model.get("use") in (
+        SCRIPTED_MODEL_USE,
+        "candle.runtime.scripted_model:ScriptedChatModel",
+        "scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel",
+        "scripts.benchmark.agent_tasks.runtime.scripted_model:ScriptedChatModel",
+    )
 
 
 def merged_models(spec: ExperimentSpec, tasks: list[TaskSpec]) -> list[tuple[str, str, int, dict[str, Any]]]:
@@ -628,7 +633,8 @@ def isolated_env(paths: Mapping[str, Path], *, references: Iterable[str] = (), e
             "TMPDIR": str(paths["tmp"]),
             "TMP": str(paths["tmp"]),
             "TEMP": str(paths["tmp"]),
-            "PYTHONPATH": str(BACKEND_DIR),
+            HOST_ENV: str(backend_dir().parent),
+            "PYTHONPATH": host_imports(backend_dir()),
             "PYTHONUNBUFFERED": "1",
         }
     )
@@ -647,12 +653,23 @@ class ObserverBinding:
 
 
 APPROVED_OBSERVERS: tuple[ObserverBinding, ...] = ()
+_observers: ContextVar[tuple[ObserverBinding, ...] | None] = ContextVar("observers", default=None)
+
+
+def offline_observers_enabled() -> bool:
+    return _observers.get() is not None
+
+
+def approved_observers() -> tuple[ObserverBinding, ...]:
+    """Trusted bindings for this invocation only."""
+    override = _observers.get()
+    return APPROVED_OBSERVERS if override is None else override
 
 
 def observer_bindings(plan: EvidencePlan) -> list[ObserverBinding]:
     bindings = []
     for identity in plan.observers:
-        matches = [item for item in APPROVED_OBSERVERS if item.descriptor.approved and item.descriptor.identity() == identity]
+        matches = [item for item in approved_observers() if item.descriptor.approved and item.descriptor.identity() == identity]
         if len(matches) != 1:
             raise ValueError("missing or ambiguous approved observer binding")
         binding = matches[0]

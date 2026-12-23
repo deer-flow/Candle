@@ -16,7 +16,7 @@ and reclaim it. Profile declarations live in the [environment catalog](../../env
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'docker_preflight or docker_attempt or docker_admission or environment_cleanup'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'docker_preflight or docker_attempt or docker_admission or environment_cleanup'
 ```
 
 [Environments](../../docs/en/environments.md) · [Troubleshooting and privacy](../../docs/en/operations.md)

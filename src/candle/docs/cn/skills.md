@@ -27,10 +27,10 @@ arms:
 
 ## 在本机验证适配器
 
-[契约测试](../../../../../tests/test_bench_agent_tasks_run.py)在临时 Git 仓库里创建合成技能的两个提交，在文件交付任务中显式请求激活，验证实际安装的版本、激活摘要和离线评分。浅克隆也能运行。[安装依赖](quick-start.md)后在 `backend/` 执行。
+[契约测试](../../../../tests/test_bench_agent_tasks_run.py)在临时 Git 仓库里创建合成技能的两个提交，在文件交付任务中显式请求激活，验证实际安装的版本、激活摘要和离线评分。浅克隆也能运行。[安装依赖](quick-start.md)后在 Candle 根目录执行。
 
 ```sh
-PYTHONPATH=. uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k skill_content
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k skill_content
 ```
 
 ## 选择两个提交

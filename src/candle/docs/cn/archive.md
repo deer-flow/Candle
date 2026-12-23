@@ -8,13 +8,13 @@
 
 ## 冻结一份设计
 
-[准备环境](quick-start.md)后在 `backend/` 运行，在检出目录外创建私有目录。重定向文件放在归档旁边。Shell 会在命令运行前先创建文件，而新归档必须从空目录开始。同一时间只允许一个写入方。
+[准备环境](quick-start.md)后在 Candle 根目录运行，在检出目录外创建私有目录。重定向文件放在归档旁边。Shell 会在命令运行前先创建文件，而新归档必须从空目录开始。同一时间只允许一个写入方。
 
 ```sh
 WORK=$(mktemp -d)
 ARCHIVE="$WORK/archive"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan smoke --batch pilot --archive "$ARCHIVE" --json > "$WORK/plan.json"
-DESIGN_ID=$(uv run --offline python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["design"])' < "$WORK/plan.json")
+candle plan smoke --batch pilot --archive "$ARCHIVE" --json > "$WORK/plan.json"
+DESIGN_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["design"])' < "$WORK/plan.json")
 printf '%s\n' "$ARCHIVE/designs/$DESIGN_ID/experiment.json"
 ```
 
@@ -25,10 +25,10 @@ printf '%s\n' "$ARCHIVE/designs/$DESIGN_ID/experiment.json"
 留在同一个 Shell。以下命令消费已保存的设计，不会重新生成一份计划。最后一行明确指定了评分版本。
 
 ```sh
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks run smoke --from-plan "$ARCHIVE/designs/$DESIGN_ID"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$ARCHIVE/runs/$DESIGN_ID" --archive "$ARCHIVE" --json > "$WORK/grade.json"
-GRADE_ID=$(uv run --offline python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/grade.json")
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$ARCHIVE/runs/$DESIGN_ID" --archive "$ARCHIVE" --grade-id "$GRADE_ID"
+candle run smoke --from-plan "$ARCHIVE/designs/$DESIGN_ID"
+candle grade "$ARCHIVE/runs/$DESIGN_ID" --archive "$ARCHIVE" --json > "$WORK/grade.json"
+GRADE_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/grade.json")
+candle report "$ARCHIVE/runs/$DESIGN_ID" --archive "$ARCHIVE" --grade-id "$GRADE_ID"
 ```
 
 预期一对有效结果，两组均通过。归档命令带 `--json` 时返回单个文档 `{"archive": ROOT, "events": [...]}`。普通输出将各阶段是否完成、样本覆盖和任务成绩分开展示。
@@ -60,12 +60,12 @@ archive/
 
 ```sh
 REVIEW=$(mktemp -d)
-cp -R scripts/benchmark/agent_tasks/tasks/deliver-csv-summary "$REVIEW/"
+cp -R src/candle/tasks/deliver-csv-summary "$REVIEW/"
 RUN="$ARCHIVE/runs/$DESIGN_ID"
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$RUN" --tasks "$REVIEW" --archive "$ARCHIVE" --json > "$WORK/regrade.json"
-NEW_GRADE_ID=$(uv run --offline python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/regrade.json")
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$RUN" --archive "$ARCHIVE" --grade-id "$NEW_GRADE_ID" --json > "$WORK/reported.json"
-uv run --offline python - "$WORK" <<'PY'
+candle grade "$RUN" --tasks "$REVIEW" --archive "$ARCHIVE" --json > "$WORK/regrade.json"
+NEW_GRADE_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/regrade.json")
+candle report "$RUN" --archive "$ARCHIVE" --grade-id "$NEW_GRADE_ID" --json > "$WORK/reported.json"
+python - "$WORK" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -86,7 +86,7 @@ PY
 仅在本次练习中，故意把**临时副本**里的预期总额改错。Agent 交付了 1,400，新判据要求 1,401。保留执行目录原样。
 
 ```sh
-uv run --offline python - "$REVIEW/deliver-csv-summary/hidden/expected.json" <<'PY'
+python - "$REVIEW/deliver-csv-summary/hidden/expected.json" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -97,9 +97,9 @@ assert data["grand_total"] == 1400
 data["grand_total"] = 1401
 path.write_text(json.dumps(data), encoding="utf-8")
 PY
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks grade "$RUN" --tasks "$REVIEW" --archive "$ARCHIVE" --json > "$WORK/changed.json"
-CHANGED_ID=$(uv run --offline python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/changed.json")
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks report "$RUN" --archive "$ARCHIVE" --grade-id "$CHANGED_ID"
+candle grade "$RUN" --tasks "$REVIEW" --archive "$ARCHIVE" --json > "$WORK/changed.json"
+CHANGED_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1]["grade"])' < "$WORK/changed.json")
+candle report "$RUN" --archive "$ARCHIVE" --grade-id "$CHANGED_ID"
 ```
 
 此时两组应该都只失败 `totals`，这一对仍纳入统计。在新评分中查找 `grader_changed`。旧报告仍显示两组通过。练习后弃用这份演示判据。

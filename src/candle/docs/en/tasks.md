@@ -8,7 +8,7 @@ outcome and a counterexample that proves your check can fail.
 
 ## Run a standalone experiment
 
-After [setup](quick-start.md), run the block from `backend/`. It creates all five
+After [setup](quick-start.md), run the block from the Candle root. It creates all five
 files outside the checkout and keeps results in a separate private archive.
 The same directory can travel with the PR. Review the entire input first.
 Validation can execute `probe.py` on the host. The runner also executes trusted
@@ -19,7 +19,7 @@ ROOT=$(mktemp -d)
 CASE="$ROOT/receipt"
 TASK="$CASE/tasks/receipt-demo"
 mkdir -p "$TASK/reference/outputs" "$TASK/negative/missing" "$CASE/scripted"
-sed 's/deliver-csv-summary/receipt-demo/g' scripts/benchmark/agent_tasks/experiments/smoke.yaml > "$CASE/experiment.yaml"
+sed 's/deliver-csv-summary/receipt-demo/g' src/candle/experiments/smoke.yaml > "$CASE/experiment.yaml"
 cat > "$TASK/task.yaml" <<'YAML'
 type: artifact_delivery
 tier: regression
@@ -45,10 +45,9 @@ turns:
           args: {filepaths: [/mnt/user-data/outputs/receipt.json]}
     - text: The receipt is ready.
 YAML
-export PYTHONPATH=.
-uv run --offline python -m scripts.benchmark.agent_tasks validate-tasks --experiment "$CASE"
-uv run --offline python -m scripts.benchmark.agent_tasks plan "$CASE"
-uv run --offline python -m scripts.benchmark.agent_tasks pipeline "$CASE" --batch smoke --archive "$ROOT/archive"
+candle validate-tasks --experiment "$CASE"
+candle plan "$CASE"
+candle pipeline "$CASE" --batch smoke --archive "$ROOT/archive"
 printf '%s\n' "$ROOT/archive/index.md"
 ```
 
@@ -139,7 +138,7 @@ at capture is evidence. Losing a captured file later breaks verification.
 Final delivery is checked against final user data and the delivery event.
 
 ```sh
-uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'turn_materials or turn_schedule'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'turn_materials or turn_schedule'
 ```
 
 These two- and six-turn tests leave `editing-diagnostics.json` in the test

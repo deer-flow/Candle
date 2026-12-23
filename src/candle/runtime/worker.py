@@ -12,7 +12,8 @@ from pathlib import Path
 import yaml
 
 from ..core.materials.git import digest
-from ..core.materials.harness import BACKEND, Identity, Receipt, expected_origins, validate_receipt, verify_materials
+from ..core.materials.harness import Identity, Receipt, expected_origins, validate_receipt, verify_materials
+from ..core.repository import ROOT, backend_dir, host_imports
 
 INPUT_FILE = "trial-input.json"
 PROGRESS_FILE = "progress.json"
@@ -34,7 +35,7 @@ def now_utc() -> str:
 
 
 def module_command(*args: str) -> list[str]:
-    return [sys.executable, "-m", "scripts.benchmark.agent_tasks.trial", *args]
+    return [sys.executable, "-P", "-s", "-B", str(ROOT / "_bootstrap.py"), "worker", *args]
 
 
 def inject_fault(phase: str) -> None:
@@ -53,7 +54,7 @@ def inject_fault(phase: str) -> None:
 def launch_subject(env: dict[str, str], root: Path, identity: Identity) -> None:
     """Pin the search path before Python processes editable installs."""
     verify_materials(root, identity)
-    env["PYTHONPATH"] = os.pathsep.join([str(root), str(BACKEND)])
+    env["PYTHONPATH"] = host_imports(backend_dir(), root)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
 
 
@@ -65,6 +66,21 @@ def check_launch(root: Path) -> None:
     spec = importlib.util.find_spec("deerflow")
     if not spec or not spec.origin or Path(spec.origin).resolve() != (root / "deerflow/__init__.py").resolve():
         raise ValueError("wrong Harness package selected")
+
+
+def verify_imports(source: Path | None = None) -> None:
+    """Check actual imports before starting the run, including ordinary config and Skill trials."""
+    backend = backend_dir()
+    expected = {
+        "candle": ROOT / "__init__.py",
+        "deerflow": (source or backend / "packages/harness") / "deerflow/__init__.py",
+        "app.gateway.app": backend / "app/gateway/app.py",
+        "deerflow_extension_api": backend / "packages/extension-api/deerflow_extension_api/__init__.py",
+    }
+    for name, target in expected.items():
+        filename = getattr(sys.modules.get(name), "__file__", None)
+        if not filename or Path(filename).resolve() != target.resolve():
+            raise ValueError(f"{name} was not loaded from the selected checkout or installation")
 
 
 def settings_digest(directory: Path) -> str:
@@ -113,11 +129,12 @@ def subject_receipt(root: Path, identity: Identity, directory: Path) -> Receipt:
                 origins[name] = expected[name]
         else:
             actual = path.parent if path.name == "__init__.py" else path
-            if actual != (BACKEND.parent / expected[name]).resolve():
+            origin = ROOT if name == "candle" else backend_dir().parent / expected[name]
+            if actual != origin.resolve():
                 raise ValueError("fixed host loaded outside checkout")
             origins[name] = expected[name]
     # Recheck the sealed-in-plan snapshot after imports, too.
     verify_materials(root, identity)
-    receipt = Receipt(version=1, arm=arm, settings_sha256=settings_digest(directory), identity=identity, origins=origins, loaded=loaded, unloaded=sorted(set(identity.targets) - loaded.keys()))
+    receipt = Receipt(version=2, arm=arm, settings_sha256=settings_digest(directory), identity=identity, origins=origins, loaded=loaded, unloaded=sorted(set(identity.targets) - loaded.keys()))
     validate_receipt(receipt, arm, identity)
     return receipt

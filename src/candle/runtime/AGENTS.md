@@ -16,7 +16,7 @@ own the external resource lifecycle. Core decides how to score the result.
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'scripted_experiment_runs or wall_budget_that_ends or recovers_from_a_provider or turn_schedule'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'scripted_experiment_runs or wall_budget_that_ends or recovers_from_a_provider or turn_schedule'
 ```
 
 [Architecture](../docs/en/arch.md) · [Evidence and observers](../docs/en/evidence.md) · [Troubleshooting and privacy](../docs/en/operations.md)

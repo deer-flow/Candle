@@ -6,14 +6,14 @@
 
 ## 再跑之前
 
-在 `backend/` 先核对检出、工具版本和原生预览。排查目标实验时换成对应的名字或 YAML 路径。依赖测试观测的设计要用[批准的入口](evidence.md)。普通 Plan 不带 `--out` 即可查看诊断，不会创建输出目录。
+在 Candle 根目录先核对检出、工具版本和原生预览。排查目标实验时换成对应的名字或 YAML 路径。依赖测试观测的设计要用[批准的入口](evidence.md)。普通 Plan 不带 `--out` 即可查看诊断，不会创建输出目录。
 
 ```sh
-git rev-parse HEAD
-git status --short
+git -C "$CANDLE_DEERFLOW_ROOT" rev-parse HEAD
+git -C "$CANDLE_DEERFLOW_ROOT" status --short
 uv --version
-uv run --offline python --version
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan smoke
+python --version
+candle plan smoke
 ```
 
 | 现象 | 处理方式 |
@@ -34,7 +34,7 @@ PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks plan smoke
 
 ```sh
 export PATH="$(dirname "$(xcrun --find git)"):$PATH"
-uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k scripted_experiment_runs
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k scripted_experiment_runs
 ```
 
 ## 冻结设计为何拒绝执行
@@ -70,7 +70,7 @@ Run 事件中可能包含 `drift` 列表。[归档读取逻辑](../../core/archi
 - 核对每题实际使用的模型、供应商预算和凭据后才能启用 `--live`。混合计划可能付费。批次名、依赖离线解析和模型调用开关都不能阻止工具访问网络。token 阈值在执行后检查，系统没有费用上限。
 - 默认环境提供文件工具。扩展、MCP、存储和工具集合受执行器控制。`interaction: autonomous` 和人工工具审批会被拒绝。子 Agent 用量统计不足以证明委派成功。系统提示还可能在跨日时变化，[预算补丁](middleware.md)会固定日期。
 - 在 Python 默认中断处理器下，Ctrl-C 在 POSIX 结束当前进程组，在 Windows 仅结束试验进程。已结束的 Worker 保留结果。中断的 Worker 可能留下 `Interrupted` 类型的 Harness 记录。即使再次中断，父进程也会在完成脱敏和封存后以 130 退出。后续试验可能没有记录，参照[批次恢复](archive.md)。
-- 修改模型错误处理或会话数据后运行 `make test-benchmark`。装配描述变化可能导致 Plan 失败，会话身份变化可能显示为 `state_unverified`。回退标记消失可能让供应商错误被静默计成失败尝试。重试等待的判断还依赖可能变化的 Gateway 警告文案。
+- 修改模型错误处理或会话数据后运行 `uv run --locked python scripts/test_deerflow.py -q`。装配描述变化可能导致 Plan 失败，会话身份变化可能显示为 `state_unverified`。回退标记消失可能让供应商错误被静默计成失败尝试。重试等待的判断还依赖可能变化的 Gateway 警告文案。
 
 ---
 

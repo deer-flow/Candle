@@ -10,7 +10,7 @@ the [Chinese guide index](../cn/README.md).
 
 | Guide | Use case |
 | --- | --- |
-| [Quick start](quick-start.md) | Run two offline comparisons |
+| [Quick start](quick-start.md) | Run three scripted comparisons |
 | [Design an A/B test](experiments.md) | Choose a case or change a setting |
 | [Middleware patches](middleware.md) | Replay a source change and compare prompts |
 | [Compaction](compaction.md) | Test a summary template and its negative control |

@@ -10,9 +10,8 @@
 示例使用合成输入和脚本响应，通过真实 Gateway 运行，无需模型密钥。它们验证固定
 脚本下的行为。真实模型质量和费用需要单独测量。
 
-**v0.1 包含三个实验和五个任务。** 请先阅读[实验清单](../en/experiments.md)。
-新场景应随改动放在[独立实验目录](../en/tasks.md)中。专用 CI 冒烟任务只运行两组
-冒烟比较。
+**v0.1 包含三个实验和五个任务。** 请先阅读[实验清单](experiments.md)。
+新场景应随改动放在[独立实验目录](tasks.md)中。默认验收覆盖前两组实验，加入 `--include-prompt` 可复现第三组历史对照。
 
 ## 工作流程
 
@@ -59,6 +58,6 @@
 | [cli/](../../cli/) | 命令、进度与输出 |
 | [core/](../../core/) | 计划、证据契约、评分、配对和归档 |
 | [runtime/](../../runtime/) | Worker、Gateway、观测与清理 |
-| [测试适配器](../../../../../tests/support/agent_tasks_offline.py) / [CI 策略](../../../../../tests/support/agent_tasks_ci.py) | 离线观察器和仓库检查 |
+| [测试适配器](../../adapters/deerflow/offline.py) / [CI 策略](../../adapters/deerflow/ci.py) | 离线观察器和仓库检查 |
 
 修改实现前请先阅读[AGENTS.md](../../AGENTS.md)。

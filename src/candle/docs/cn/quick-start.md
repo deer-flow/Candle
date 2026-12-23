@@ -1,60 +1,46 @@
-# 快速入门
+# 在本地运行 Candle
 
 [总览与目录](../../README.md) · [English](../en/quick-start.md)
 
-先验证一次文件交付，再观察一项两组都通过、实际行为却有差异的上下文改动。请使用可信的仓库检出，准备 Git、Python 3.12、uv 和 POSIX Shell。系统为每次试验启动本地 Gateway。两个例子使用合成数据和脚本模型，无需启动前端、Docker 或 PostgreSQL，也无需模型密钥。
+## 独立检查五个任务
 
-## 准备后端
-
-在仓库根目录运行。首次安装可能需要访问软件包仓库。后续步骤在同一个 Shell 的 `backend/` 目录中执行。
+在 Candle 仓库根目录用 Python 3.12 和 uv 执行下列命令，后续示例沿用这个终端。
 
 ```sh
-cd backend
-uv sync --locked --group dev
+uv sync --locked --python 3.12
+source .venv/bin/activate
+candle validate-tasks
 ```
 
-## 验证一次文件交付
+未指定宿主时，命令会检查任务输入、参考答案和反例，输出五行 `ok`，并提示哪些检查需要宿主。此环境也能独立评分和生成报告。任务可以执行 Python 判据，请只使用可信材料。
 
-在仓库外创建私有归档。命令依次自检任务、冻结计划、运行两组、评分和生成报告。
+## 连接独立的 DeerFlow 检出
+
+可以复用已准备好的检出，也可以在 Candle 目录外新建一份。以下版本包含历史反向补丁所需的源码。
 
 ```sh
-ARCHIVE=$(mktemp -d)
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks pipeline smoke --batch smoke --archive "$ARCHIVE"
-printf '%s\n' "$ARCHIVE/index.md"
+HOST=$(mktemp -d)/deer-flow
+git clone https://github.com/bytedance/deer-flow.git "$HOST"
+git -C "$HOST" checkout --detach 51d2fd814627161c9a26dc97cc9ebc6af4f3fdc1
+export CANDLE_DEERFLOW_ROOT="$HOST"
+(cd "$HOST/backend" && uv sync --locked --group dev --python 3.12)
+candle validate-tasks --deerflow-root "$HOST"
 ```
 
-打开打印出的索引，进入 [smoke](../../experiments/smoke.yaml) 报告。应有 **1/1 个有效配对**，两组均通过且这一对用量完整。打开评分明细，查看 `delivered`、`parses` 和 `totals`。脚本交付的 `outputs/summary.json` 中总额应为 1,400。
+命令行的 `--deerflow-root` 优先于环境变量。它决定实验所用的解释器、Gateway、扩展 API 和 Git 历史。两个仓库各自保留依赖环境。Candle 调用目标版本的上传文件名规则，在该检出中解析 `HEAD`。
 
-这里改变了延迟加载工具的策略。当前没有可延迟加载的 MCP 工具，所以本例只验证流程和文件交付。
+## 复现实验
 
-## 两组都通过时如何发现差异
-
-在同一归档中追加一个设计。本次使用的测试入口只在当前调用中启用经过审查的观察器，且只接受脚本执行。
+三个实验共运行十次试验。每次试验启动真实 Gateway 进程，使用合成数据、本地文件工具和脚本模型。无需模型密钥、Docker 或预先启动服务。
 
 ```sh
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline compaction-observation --batch smoke --archive "$ARCHIVE"
-printf '%s\n' "$ARCHIVE/index.md"
+WORK=$(mktemp -d)
+ARCHIVE="$WORK/archive"
+candle pipeline smoke --batch smoke --archive "$ARCHIVE"
+candle pipeline compaction-observation --offline-observers --batch smoke --archive "$ARCHIVE"
+candle pipeline system-prompt-stability --offline-observers --batch smoke --archive "$ARCHIVE"
 ```
 
-打开新生成的[压缩报告](compaction.md)。应有 **2/2 个有效配对**，两对用量完整，通过率差值为零。再看逐次试验的检查结果。
+从本次命令返回的报告事件中取 ID，打开 `$ARCHIVE/reports/<report-id>/report.md`。[实验清单](experiments.md)给出了预期结果。源码对照只对 A 组的隔离副本应用反向补丁，预期两题都只失败 `system-stable`。三组实验一共应有五个有效配对，均有用量记录。
 
-| 任务 | 对照组 A | 候选组 B |
-| --- | --- | --- |
-| `compaction-single` | 第 3 轮压缩一次，指令标题计数为 0 | 第 3 轮压缩一次，指令标题计数为 1 |
-| `compaction-none` | `no_events_confirmed` | `no_events_confirmed` |
-
-标题计数能证明到达摘要模型的指令有差异。两组收到同一份脚本摘要。缺少观测时，这个问题就无法回答。
-
-## 保留哪些结果
-
-评审时打开 `reports/<id>/report.md`，自动化读取同目录的 `report.json`。归档包含索引、提示、日志和判分明细，请私下保存。即使命令正常结束，有效配对仍可能为零。用退出码决定是否放行前，请先阅读 [CI 接入](ci.md)。
-
-第二条实验命令若提示 `no_provider`，请核对测试入口和 `PYTHONPATH=.:tests`。再次实验可换一个新归档，也可向完整的现有归档追加新设计。每个设计只执行一次。
-
-## 换成自己的改动
-
-只改设置时从[单个 YAML](experiments.md)开始。要增加任务或修改响应脚本时，按[独立实验目录教程](tasks.md)操作。两种方式都无需编辑内置的五个任务。
-
----
-
-[设计 A/B 实验](experiments.md) · [解读报告](reports.md) · [排错与隐私](operations.md)
+[自动验收](ci.md)提供了一条检查所有配对的命令。[归档指南](archive.md)说明如何重评，[任务编写](tasks.md)演示如何使用仓外实验目录，[运维指南](operations.md)说明隐私和故障排查。

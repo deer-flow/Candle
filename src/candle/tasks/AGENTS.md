@@ -19,7 +19,7 @@ Tasks own the scenario and arm-independent rubric. Keep the change in the
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_grade.py -k 'committed_task or validate_task or probes_are_tolerant'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_grade.py -k 'committed_task or validate_task or probes_are_tolerant'
 ```
 
 [Task authoring](../docs/en/tasks.md) · [Evidence and observers](../docs/en/evidence.md) · [Grading rules](../docs/en/grading.md)

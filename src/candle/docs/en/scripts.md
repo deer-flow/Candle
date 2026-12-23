@@ -12,7 +12,7 @@ Save one `scripted/<task-id>.yaml` per scripted task, next to the `tasks/` folde
 model:
   name: scripted
   display_name: Scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
   model: scripted
 ```
 
@@ -59,10 +59,10 @@ A summary call returns this fixed text without consuming a lead step. The respon
 
 The [model implementation](../../runtime/scripted_model.py) estimates usage from input, bound tool schemas and output at four characters per token. Use it to diagnose size changes. Scripted answers give no estimate of provider prices, natural tool choice, summary quality or subagent behavior.
 
-From `backend/`, exercise the failure forms and position logic with the following tests.
+From the Candle root, exercise the failure forms and position logic with the following tests.
 
 ```sh
-uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py -k 'scripted_model or scripted_ledger'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py -k 'scripted_model or scripted_ledger'
 ```
 
 ---

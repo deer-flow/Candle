@@ -31,10 +31,11 @@ from ..core.bundle import (
     write_json,
     write_jsonl,
 )
-from ..core.config import BACKEND_DIR, redact, redaction_values
+from ..core.config import redact, redaction_values
 from ..core.environment import FrozenEnvironment
 from ..core.evidence import CompactionSources, TrialIdentity, canonical_sha256, compaction_sources, evidence_plan_from
 from ..core.materials.harness import SUBJECT_FILE, Identity
+from ..core.repository import backend_dir
 from ..core.spec import Budget
 from ..core.turns import TurnPlan, verify_turns
 from . import collector, worker
@@ -108,11 +109,11 @@ def _trial_main(directory: Path) -> int:
         if "source" in inputs:
             worker.check_launch(Path(inputs["source"]))
         captured = capture_descriptors()
+        from app.gateway.app import create_app
         from starlette.testclient import TestClient
 
-        from app.gateway.app import create_app
-
         with TestClient(create_app()) as client:
+            worker.verify_imports(Path(inputs["source"]) if "source" in inputs else None)
             check_app_observers(client.app)
             gateway = Gateway(client)
             try:
@@ -266,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("mode", choices=["trial", "assemble"])
     parser.add_argument("directory", type=Path)
     args = parser.parse_args(argv)
-    if Path.cwd() == BACKEND_DIR:
+    if Path.cwd() == backend_dir():
         raise SystemExit("run from the trial home, not from backend/")
     inputs = read_json(args.directory / INPUT_FILE)
     operation = _trial_main if args.mode == "trial" else assemble_main

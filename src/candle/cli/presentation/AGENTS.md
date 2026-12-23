@@ -14,7 +14,7 @@ status and publication.
 ## Verify from the repository root
 
 ```sh
-cd backend && uv run --offline python -m pytest -q tests/test_bench_agent_tasks_grade.py -k 'report_summary or grade_verbose or report_on_a_terminal'
+uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_grade.py -k 'report_summary or grade_verbose or report_on_a_terminal'
 ```
 
 [Read a report](../../docs/en/reports.md) · [CLI reference](../../docs/en/cli.md)

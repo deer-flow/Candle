@@ -19,14 +19,14 @@ Every task must match that one profile. An experiment cannot set provider classe
 
 ## Use a container for your experiment
 
-All five built-in tasks use the local profile. For an [independent experiment](tasks.md), set `environment.profile` in `experiment.yaml` and `sandbox: docker` in every selected task. Use a fixed profile across both arms. Run these commands from `backend/` after [setup](quick-start.md).
+All five built-in tasks use the local profile. For an [independent experiment](tasks.md), set `environment.profile` in `experiment.yaml` and `sandbox: docker` in every selected task. Use a fixed profile across both arms. Run these commands from the Candle root after [setup](quick-start.md).
 
 ### Prepare images once
 
 Use Docker Engine 28 or later via a local Unix socket. Let Docker Desktop share the temporary directory. Skip this block when the images are available. The following commands can access registries and PyPI.
 
 ```sh
-env_dir=scripts/benchmark/agent_tasks/environments/data-analysis-v1
+env_dir=src/candle/environments/data-analysis-v1
 proxy=$(awk '$1 == "proxy_image:" {print $2}' "$env_dir/profile.yaml")
 docker pull "$proxy"
 docker build -t deerflow-bench-data-analysis:v1 "$env_dir"
@@ -37,7 +37,7 @@ For an offline build, cache the base and proxy images first. Put the Dockerfile,
 ### Check the images
 
 ```sh
-env_dir=scripts/benchmark/agent_tasks/environments/data-analysis-v1
+env_dir=src/candle/environments/data-analysis-v1
 proxy=$(awk '$1 == "proxy_image:" {print $2}' "$env_dir/profile.yaml")
 docker version --format '{{.Server.Version}}'
 docker image inspect --format '{{.Id}}' deerflow-bench-data-analysis:v1 "$proxy"
@@ -82,7 +82,7 @@ Prefer an existing adapter. A new backend implements preflight, worker configura
 The default benchmark suite requires no Docker. This opt-in regression creates four real trials. It needs the images and Docker access to the pytest temporary directory.
 
 ```sh
-AGENT_TASKS_TEST_DOCKER=1 PYTHONPATH=. uv run --offline python -m pytest -q tests/test_bench_agent_tasks_run.py::test_delivery_in_isolated_docker
+AGENT_TASKS_TEST_DOCKER=1 uv run --locked python scripts/test_deerflow.py -q tests/test_bench_agent_tasks_run.py::test_delivery_in_isolated_docker
 ```
 
 The test reuses the CSV task. A marker must persist between shell calls in one trial, while all four trials have distinct resources and confirmed cleanup.

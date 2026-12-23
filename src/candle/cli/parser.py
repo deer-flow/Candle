@@ -61,7 +61,7 @@ EXPERIMENT_HELP = "A built-in name, a YAML file using built-in tasks, or a direc
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m scripts.benchmark.agent_tasks", description="End-to-end lead-agent task evals with paired arms.")
+    parser = argparse.ArgumentParser(prog="candle", description="End-to-end lead-agent task evals with paired arms.")
     sub = parser.add_subparsers(dest="command", required=True)
 
     plan = sub.add_parser("plan", help="Preview the experiment without calling a model", description="Compare the assembled agents and preview the trial count without calling a model. Progress goes to stderr.")
@@ -142,4 +142,8 @@ def build_parser() -> argparse.ArgumentParser:
     pipeline.add_argument("--live", action="store_true", help="Explicitly permit provider calls in this batch")
     pipeline.add_argument("--json", action="store_true", help='Print {"archive": ROOT, "events": [...]} without progress messages')
     pipeline.set_defaults(handler=commands.archived)
+    for command in (validate, plan, run, pipeline):
+        command.add_argument("--deerflow-root", type=_output_directory, metavar="PATH", help="Trusted DeerFlow Git checkout with a synced backend/.venv (or CANDLE_DEERFLOW_ROOT)")
+    for command in (plan, run, pipeline):
+        command.add_argument("--offline-observers", action="store_true", help="Use the bundled scripted request and compaction observers. Rejects live models.")
     return parser

@@ -266,11 +266,11 @@ def assemble_main(directory: Path) -> int:
         worker.check_launch(Path(inputs["source"]))
     captured = capture_descriptors(stop=True)
     descriptors = captured.lead
+    from app.gateway.app import create_app
     from starlette.testclient import TestClient
 
-    from app.gateway.app import create_app
-
     with TestClient(create_app()) as client:
+        worker.verify_imports(Path(inputs["source"]) if "source" in inputs else None)
         check_app_observers(client.app)
         environment = FrozenEnvironment.model_validate(inputs["environment"]) if "environment" in inputs else None
         check_pins(environment, inputs.get("container_prefix"))

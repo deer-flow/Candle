@@ -202,6 +202,17 @@ class TaskDigests(BaseModel):
     grader: str
 
 
+class RunnerIdentity(BaseModel):
+    """The installed runner. The separate experiment Git fields always name the subject."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: str = Field(min_length=1, max_length=80)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    git_head: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
+    git_diff_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+
 class ExperimentRecord(_Record):
     name: str
     # One value per ``plan``. Two runs of one experiment file have the same
@@ -223,6 +234,7 @@ class ExperimentRecord(_Record):
     trials: int
     # Non-secret identity of the model block: ``name``, ``use``, ``model``.
     model: dict[str, Any]
+    runner: RunnerIdentity | None = Field(default=None, exclude_if=lambda value: value is None)
     git_head: str | None = None
     git_diff_sha256: str | None = None
     # Descriptor paths that differ between the arms, for example

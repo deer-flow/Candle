@@ -2,7 +2,7 @@
 
 Select it with the experiment's model block::
 
-    model: {name: scripted, use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel, model: scripted}
+    model: {name: scripted, use: candle.scripted_model:ScriptedChatModel, model: scripted}
 
 The trial process names the script in ``$AGENT_TASKS_SCRIPT``. A script is a
 YAML file with one list of steps per turn::

@@ -10,9 +10,9 @@ from typing import Any
 
 from deerflow_extension_api import CompactionEvent, ExtensionData, TaskInfo
 
-from scripts.benchmark.agent_tasks.core.evidence import CompactionFacts, EventIdentity, ProviderDescriptor
-from scripts.benchmark.agent_tasks.core.evidence.compaction import EVIDENCE
-from scripts.benchmark.agent_tasks.runtime import collector
+from candle.core.evidence import CompactionFacts, EventIdentity, ProviderDescriptor
+from candle.core.evidence.compaction import EVIDENCE
+from candle.runtime import collector
 
 OBSERVER_NAME = "fixture:context-compaction"
 

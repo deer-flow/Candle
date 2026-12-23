@@ -6,23 +6,23 @@
 
 ## 试跑已审查的补丁
 
-[准备环境](quick-start.md)后在 `backend/` 运行。这个例子让 A 组恢复旧行为，B 组运行当前代码。先阅读[反向补丁](../../experiments/patches/9171-revert.patch)。Worker 会用本机权限执行受信任的 Python 代码。
+[准备环境](quick-start.md)后在 Candle 根目录运行。这个例子让 A 组恢复旧行为，B 组运行当前代码。先阅读[反向补丁](../../experiments/patches/9171-revert.patch)。Worker 会用本机权限执行受信任的 Python 代码。
 
 ```sh
 WORK=$(mktemp -d)
 CASE="$WORK/experiment"
 mkdir "$CASE"
 mkdir "$CASE/patches" "$CASE/tasks" "$CASE/scripted"
-cp -R scripts/benchmark/agent_tasks/tasks/system-stable-tool-result "$CASE/tasks/"
-cp scripts/benchmark/agent_tasks/scripted/system-stable-tool-result.yaml "$CASE/scripted/"
-cp scripts/benchmark/agent_tasks/experiments/patches/9171-revert.patch "$CASE/patches/reviewed.patch"
+cp -R src/candle/tasks/system-stable-tool-result "$CASE/tasks/"
+cp src/candle/scripted/system-stable-tool-result.yaml "$CASE/scripted/"
+cp src/candle/experiments/patches/9171-revert.patch "$CASE/patches/reviewed.patch"
 cat > "$CASE/experiment.yaml" <<'YAML'
 name: prompt-replay
 model:
   name: scripted
   display_name: Scripted
   model: scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
 tasks: [system-stable-tool-result]
 trials: 1
 subject:
@@ -32,8 +32,8 @@ intervention:
   control: {patch: patches/reviewed.patch}
   treatment: {patch: null}
 YAML
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline plan "$CASE"
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline "$CASE" --batch pilot --archive "$WORK/archive"
+candle plan --offline-observers "$CASE"
+candle pipeline --offline-observers "$CASE" --batch pilot --archive "$WORK/archive"
 ```
 
 打开 `$WORK/archive/index.md`。应有一个有效配对，只有 A 组的 `system-stable` 失败。这道题要求的模型请求证据由测试入口提供。
@@ -41,7 +41,7 @@ PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeli
 ### 换成自己的改动
 
 1. 选择一个基线，保持 Harness 干净。加载实验时 `HEAD` 会解析为完整的本地提交 ID，也可以直接写完整提交 ID。即使是浅克隆，检出的 Harness 也必须与指定 Git 树一致。
-2. 从基线生成相对仓库根目录的标准 Git diff。例如，将 `CANDIDATE` 设为本地候选提交，在 `backend/` 运行 `git -C .. diff HEAD "$CANDIDATE" -- backend/packages/harness/deerflow/`，逐段审查后把结果保存在 `$CASE/patches/`。只支持修改该子树已有的 Python 模块。排除新增、删除、移动、权限变化、二进制和链接。
+2. 从基线生成相对仓库根目录的标准 Git diff。例如，将 `CANDIDATE` 设为本地候选提交，在 Candle 根目录运行 `git -C "$CANDLE_DEERFLOW_ROOT" diff HEAD "$CANDIDATE" -- backend/packages/harness/deerflow/`，逐段审查后把结果保存在 `$CASE/patches/`。只支持修改该子树已有的 Python 模块。排除新增、删除、移动、权限变化、二进制和链接。
 3. 测试正向改动时设置 `control: {patch: null}`，让 `treatment.patch` 指向 YAML 所在目录下的新补丁相对路径。两组可以都带有相同的辅助调整，最终代码必须不同。保持 Gateway、扩展 API、依赖、评测器、设置和任务材料一致。选择真正触发目标分支的[任务](tasks.md)。
 4. 重新预览并查看模块差异。修改后用新计划执行。要证明确实触发了目标行为，还需要检查运行结果。
 
@@ -55,7 +55,7 @@ PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeli
 
 ```sh
 PROMPT=$(mktemp -d)
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline system-prompt-stability --batch smoke --archive "$PROMPT"
+candle pipeline --offline-observers system-prompt-stability --batch smoke --archive "$PROMPT"
 ```
 
 - `system-stable-tool-result` 读取便笺，工具成功后，后续模型调用发生重试。`system-stable-first-durable` 首次在会话中创建持久字段。

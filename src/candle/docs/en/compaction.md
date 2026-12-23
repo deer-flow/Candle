@@ -6,11 +6,11 @@ A summary prompt can change while both arms still pass. To establish that the ne
 
 ## Reproduce the built-in comparison
 
-After [setup](quick-start.md), run from `backend/`.
+After [setup](quick-start.md), run from the Candle root.
 
 ```sh
 ARCHIVE=$(mktemp -d)
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline compaction-observation --batch smoke --archive "$ARCHIVE"
+candle pipeline --offline-observers compaction-observation --batch smoke --archive "$ARCHIVE"
 ```
 
 [The experiment](../../experiments/compaction-observation.yaml) compares the prompt from LangChain 1.3.14 with the built-in template introduced by [#8114](https://github.com/bytedance/deer-flow/pull/8114). A supplies the old text. B selects the built-in template with `null`. Check `summary_prompt_hash` in each assembly. A regression test compares both template hashes with the installed packages.
@@ -43,7 +43,7 @@ declared_lever: summarization.summary_prompt
 model:
   name: scripted
   display_name: Scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
   model: scripted
 trials: 2
 tasks: [compaction-single, compaction-none]
@@ -57,7 +57,7 @@ arms:
       summarization:
         summary_prompt: "Summarize the following conversation: {messages}"
 YAML
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline "$CASE/reverse.yaml" --batch pilot --archive "$CASE/archive"
+candle pipeline --offline-observers "$CASE/reverse.yaml" --batch pilot --archive "$CASE/archive"
 ```
 
 Look for **four eligible pairs**, with A **1** and B **0** in each `compaction-single` repetition. Both `compaction-none` pairs must still confirm zero events. The repository smoke policy expects the original direction and sample size. Set separate expectations for this new YAML.

@@ -27,6 +27,7 @@ from .bundle import (
     user_data_path,
 )
 from .evidence import NATIVE_EVIDENCE, EvidencePlan, EvidenceReader, EvidenceView, ObservationRecord, TrialIdentity, identity_kind
+from .repository import host_configured
 from .spec import CheckSpec, TaskSpec, seed_name_problems
 
 _ALLOWED_PARAMS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
@@ -644,7 +645,7 @@ def _validate_example(check: CheckSpec, task: TaskSpec, tree: Path, events: list
     return run_check(check, task=task, user_data=tree, events=events, runs=runs, probe_module=module, evidence=reader, state=reader.state if reader else None)
 
 
-def validate_task(task: TaskSpec) -> list[str]:
+def validate_task(task: TaskSpec, *, check_upload_names: bool | None = None) -> list[str]:
     """Validate the reference, optional positive examples, and exact failures of each negative example."""
     problems: list[str] = []
     if task.root is None:
@@ -655,7 +656,17 @@ def validate_task(task: TaskSpec) -> list[str]:
     if any(check.kind == "python" for check in task.checks) and task.probe_path.is_file():
         probe_module, _ = compile_probe_module(task.probe_path, task_root=task.root)
 
-    problems.extend(seed_name_problems(task))
+    if check_upload_names is None:
+        check_upload_names = host_configured()
+    if check_upload_names:
+        problems.extend(seed_name_problems(task))
+    else:
+        # Validate the paths and links even without a host's filename policy.
+        try:
+            task.seed_uploads()
+            task.material_uploads()
+        except ValueError as error:
+            problems.append(str(error))
     for check in task.checks:
         problems.extend(validate_check_spec(check, task=task, probe_module=probe_module))
     if problems:

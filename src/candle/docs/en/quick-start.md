@@ -1,78 +1,46 @@
-# Quick start
+# Run Candle locally
 
 [All guides](../../README.md) · [简体中文](../cn/quick-start.md)
 
-Run a delivery check, then observe a context change that leaves both scores
-unchanged. Use a trusted checkout with Git, Python 3.12, uv and a POSIX shell.
-The examples start a local Gateway per trial. You can leave the web stack
-stopped. Both use synthetic data without API keys, Docker or PostgreSQL.
+## Check the five tasks offline
 
-## Prepare the backend
-
-Start at the repository root. Installation may contact the package registry.
-Continue in `backend/` in the same shell for the remaining steps.
+Run at the Candle checkout root with Python 3.12 and uv. Keep this shell for the examples.
 
 ```sh
-cd backend
-uv sync --locked --group dev
+uv sync --locked --python 3.12
+source .venv/bin/activate
+candle validate-tasks
 ```
 
-## Deliver one file
+With no host configured, this validates task inputs, references and negative fixtures. It prints five `ok` lines and lists the deferred host checks. Grade and Report also work in this environment. Use trusted inputs because tasks can execute Python code.
 
-Create a private archive outside the checkout. The command validates the
-task, freezes a plan, runs both arms and writes a grade and a report.
+## Connect a separate DeerFlow checkout
+
+Use an existing prepared checkout or create a new one outside Candle. This version has the source files expected by the historical reverse patch.
 
 ```sh
-ARCHIVE=$(mktemp -d)
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks pipeline smoke --batch smoke --archive "$ARCHIVE"
-printf '%s\n' "$ARCHIVE/index.md"
+HOST=$(mktemp -d)/deer-flow
+git clone https://github.com/bytedance/deer-flow.git "$HOST"
+git -C "$HOST" checkout --detach 51d2fd814627161c9a26dc97cc9ebc6af4f3fdc1
+export CANDLE_DEERFLOW_ROOT="$HOST"
+(cd "$HOST/backend" && uv sync --locked --group dev --python 3.12)
+candle validate-tasks --deerflow-root "$HOST"
 ```
 
-Open the printed file and follow the report link for [smoke](../../experiments/smoke.yaml).
-Look for **1/1 valid pair**, complete usage for that pair and two passing
-trials. Open the grade link and find `delivered`, `parses` and `totals`.
-The script presents `outputs/summary.json` with a grand total of 1,400.
+A command's `--deerflow-root` takes precedence over the environment variable. It selects the Python interpreter, Gateway, extension API and Git history used for the comparison. The backend environment stays separate. Candle checks upload names with the selected Gateway and resolves `HEAD` there.
 
-The switch changes the deferred-tools policy. There are no MCP tools to
-defer here. This is a check of the pipeline and delivery.
+## Reproduce the comparisons
 
-## See a difference even when both arms pass
-
-Append a second design to the same archive. The test adapter enables the
-reviewed observers for this invocation. It accepts scripted execution only.
+The three experiments run ten trials through real Gateway workers. They use synthetic data, local file tools and a scripted model. No credentials, server startup or Docker are required.
 
 ```sh
-PYTHONPATH=.:tests uv run --offline python -m support.agent_tasks_offline pipeline compaction-observation --batch smoke --archive "$ARCHIVE"
-printf '%s\n' "$ARCHIVE/index.md"
+WORK=$(mktemp -d)
+ARCHIVE="$WORK/archive"
+candle pipeline smoke --batch smoke --archive "$ARCHIVE"
+candle pipeline compaction-observation --offline-observers --batch smoke --archive "$ARCHIVE"
+candle pipeline system-prompt-stability --offline-observers --batch smoke --archive "$ARCHIVE"
 ```
 
-Open the new [compaction](compaction.md) report. Expect **2/2 valid pairs**,
-two pairs with usage and a zero pass-rate delta. Read the trial checks.
+Open each report at `$ARCHIVE/reports/<report-id>/report.md`. The ID comes from the report event of that invocation. The [catalog](experiments.md) gives the expected task outcomes. The historical source comparison runs an isolated reverse patch on control and should yield exactly two `system-stable` failures. The two arms together should yield five pairs with usage data.
 
-| Task | Control | Treatment |
-| --- | --- | --- |
-| `compaction-single` | One compaction on turn 3, heading count 0 | One compaction on turn 3, heading count 1 |
-| `compaction-none` | `no_events_confirmed` | `no_events_confirmed` |
-
-The heading count shows which instructions reached the summarizer. Both
-arms received the same scripted summary. A missing observation would leave
-the question unanswered.
-
-## What to keep
-
-Open `reports/<id>/report.md` for the review and the adjacent `report.json`
-for automation. Keep the archive private, including the index, prompts,
-logs and grade details. A successful command can still leave no eligible
-pairs. See [CI integration](ci.md) before using exit codes to approve a change.
-
-If the second command reports `no_provider`, run it with the test adapter
-and `PYTHONPATH=.:tests` as shown. To rerun later, create a new archive or
-append another design to a healthy one. Each design executes once.
-
-## Bring your own change
-
-For another setting, start with [a standalone YAML](experiments.md). For a new task or a changed script, [build an experiment directory](tasks.md). Both approaches leave the five built-in tasks untouched.
-
----
-
-[Design an A/B test](experiments.md) · [Read a report](reports.md) · [Troubleshooting and privacy](operations.md)
+Use [automatic verification](ci.md) for a single command that checks every pair. Use [archives](archive.md) for regrading, [task authoring](tasks.md) to bring your own directory and [operations](operations.md) for privacy and troubleshooting.

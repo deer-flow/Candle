@@ -48,8 +48,7 @@ the following offline suite. Use the [release checklist](docs/en/acceptance.md)
 for integration and the optional environment tests.
 
 ```sh
-make check-agent-guidance
-cd backend
-PYTHONPATH=. uv run --offline python -m scripts.benchmark.agent_tasks validate-tasks
-make test-benchmark
+uv run --locked pytest -q
+uv run --locked candle validate-tasks
+uv run --locked python scripts/test_deerflow.py -q
 ```

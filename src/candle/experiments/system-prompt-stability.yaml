@@ -16,7 +16,7 @@ intervention:
 model:
   name: scripted
   display_name: Scripted
-  use: scripts.benchmark.agent_tasks.scripted_model:ScriptedChatModel
+  use: candle.scripted_model:ScriptedChatModel
   model: scripted
 trials: 1
 tasks: [system-stable-tool-result, system-stable-first-durable]

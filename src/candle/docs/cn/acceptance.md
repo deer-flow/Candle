@@ -1,51 +1,29 @@
-# 版本验收
+# 发布前核验
 
 [总览与目录](../../README.md) · [English](../en/acceptance.md)
 
-## 按能力验收
-
-贡献者可以在固定宿主和权限下，给两个实验组提供同一批任务，声明唯一的配置、上下文、源码或技能差异。系统冻结计划、运行脚本或经批准的模型、核验事实、离线评分并生成配对报告。项目维护者选择要验证的场景和可接受的结果，CI 按该策略检查指定版本。报告不能自动证明因果关系、模型能力提升或生产收益。
-
-| 阶段 | 当前实现 | 如何验收 |
-| --- | --- | --- |
-| S0 基线和兼容 | 旧平铺目录可读，旧计划、任务、封存摘要有兼容测试 | 重评不改原始输入，缺证据和跨执行记录不得进入分母 |
-| S1 干预规则 | 三种干预共用 Plan、Run、Grade、Report，按计划内策略版本校验 | 配置两组必须实际不同，源码可同装配，Skill 只允许正文变化。拒绝未知或被改写的策略 |
-| S2 源码材料 | 本地提交、逐组补丁、独立源码快照、预装配和加载回执 | 在干净浅克隆运行系统提示稳定性。修改补丁、工作区、导入路径或回执后应拒绝执行或排除试验 |
-| S3 证据 | 原生交付、事件和状态。测试入口可启用请求与压缩观察器 | 普通入口拒绝缺少必需提供者的实验。比较确认零次、漏采、部分采集和损坏，检查其他配对仍可评分 |
-| S4 独立实验目录 | 按目录加载任务与脚本，支持完整样本和证据补丁 | 在仓库外运行[教程](tasks.md)。冻结后分别修改定义、输入、判据与脚本，均应在启动前拒绝。试验完成后移走目录仍能离线重评 |
-| S5 提示稳定性 | 两条任务分别覆盖普通工具回执及重试、首个持久字段 | [稳定性说明](middleware.md)。旧条件两例均失败，当前实现两例通过。工具调用 ID 与回执必须对应 |
-| S6 归档与重判 | 一次设计只能执行一次，可追加多版 Grade 和 Report | 对同一执行重评两次，核对原始摘要不变，报告各自链接指定 Grade，旧报告仍可读 |
-| S7 按轮投料 | 结构化轮次、上传可见性、工作稿快照和终稿交付 | [两轮与六轮回归](tasks.md)覆盖 #3912。分开核查拦截、回读、重试参数和终稿，提前结束不得泄露未来材料 |
-
-[压缩对照](compaction.md)同时检查一次真实压缩和明确零次的情形。用临时 Git 对象验证 [Skill 支持](skills.md)。固定脚本无法证明模型会主动采用技能建议。
-
-## 合入前的复核顺序
-
-1. 在最新目标分支与候选提交组成的干净检出中记录两个提交号、实际测试的提交号、Python 和 uv 版本。若主仓变化，重新应用源码补丁并检查两个观察器。复核请求计数是否改变。
-2. 按[快速入门](quick-start.md)安装依赖，运行下面的命令。普通后端测试、严格阻塞 I/O 测试和 benchmark 互相独立。复现 CI 的 PostgreSQL 用例时，在 `backend/` 先运行 `uv sync --locked --group dev --extra postgres`，再为 `TEST_POSTGRES_URI` 提供一次性测试库，避免指向共享或生产数据。
-3. 核查[三个实验](experiments.md)的五个任务，逐项复核有效配对、成本覆盖、预期失败项和证据。单独验证[独立目录](tasks.md)、[技能适配器](skills.md)和可选的[容器隔离](environments.md)。分别记录通过、失败、跳过及尚未执行的检查。
-4. 检查[CI 策略](ci.md)的正反例。删除必要证据、置换报告、改变候选提交、使模板标记相同，均须阻止放行。校对命令、链接、归档重评及版本选择。CI 只公开筛选过的结果，原始归档单独受控保存。
-
-从仓库根目录执行以下检查。真实模型、第三方服务和部署均需单独安排。
+按[快速开始](quick-start.md)准备独立的 DeerFlow 检出和锁定的开发依赖。用 `CANDLE_DEERFLOW_ROOT` 指定它，在 Candle 根目录执行下列命令。结果放在两个仓库之外。
 
 ```sh
-make check-agent-guidance
-cd backend
-make lint
-make test-blocking-io
-make test
-make test-benchmark
-PYTHONPATH=.:tests uv run --no-sync python -m support.agent_tasks_ci --archive "$(mktemp -d)" --expected-head "$(git rev-parse HEAD)"
+uv run --locked ruff check src tests scripts
+uv run --locked pytest -q
+uv run --locked python scripts/test_deerflow.py -q
+uv build --wheel
 ```
 
-验收记录应包含被测 SHA、环境、命令、测试数量和跳过原因。为每项实验保留评分和报告 ID、预期与实际配对数、成本分母、失败检查和未解决缺口。对照[回归矩阵](regression.md)逐项核验。如果只有总数符合预期，需要重新审查结论。
+基础套件跳过依赖宿主的测试。第二套使用宿主解释器，运行完整测试集，覆盖本地 Gateway、冻结计划、公共 Skill 内容、源码导入和仓外实验。[Docker 测试](environments.md)需要另行启用并准备本地镜像。
 
-## 仍需独立验证的范围
+## 隔离验证安装包
 
-- 生产观察器的扩展安装、真实供应商错误与缓存计费、签名接受和摘要质量。当前脚本模型只提供可复验的机制证据。
-- 跨 Gateway 版本或跨依赖版本的对照、自动选择实验、多组统计推断和远程任务调度。
-- 不受信任的补丁和判据需要额外的隔离与审查。哈希用于检测漂移，无法抵御连同摘要一起替换全部证据的操作者。
+```sh
+WHEEL_RUN=$(mktemp -d)
+uv build --wheel --out-dir "$WHEEL_RUN/dist"
+uv venv --python 3.12 "$WHEEL_RUN/env"
+uv export --locked --no-dev --no-emit-project -o "$WHEEL_RUN/requirements.txt"
+uv pip install --python "$WHEEL_RUN/env/bin/python" -r "$WHEEL_RUN/requirements.txt" "$WHEEL_RUN"/dist/*.whl
+(cd "$WHEEL_RUN" && unset CANDLE_DEERFLOW_ROOT PYTHONPATH && env/bin/candle validate-tasks)
+```
 
----
-
-[回归矩阵](regression.md) · [CI 接入](ci.md) · [架构与职责](arch.md)
+1. 检查全部五个任务。用 `"$WHEEL_RUN/env/bin/python"` 代替 `python` 执行[三组脚本验收](ci.md)。核对宿主提交与依赖未变。
+2. 把可信的历史归档复制到私有目录，使用 wheel [重评并出报告](archive.md)。核对原始 Run 摘要、逐题判定和配对统计。归档版本信息应更新，损坏的证据应被拒绝。
+3. 重跑[独立目录示例](tasks.md)，移走源目录后从归档重评。验证检出变化、未批准观察器、证据缺失和错误报告 ID 都会被拒绝。发布摘要前记录两仓版本、跳过的测试和适用范围。
