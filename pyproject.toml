@@ -1,0 +1,50 @@
+[project]
+name = "deerflow-candle"
+dynamic = ["version"]
+description = "Paired agent experiments, sealed evidence and reproducible offline grading"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE", "ORIGIN.md"]
+readme = "README.md"
+dependencies = [
+    "jsonpatch>=1.33,<2",
+    "pydantic>=2.12,<3",
+    "pydantic-core>=2.41,<3",
+    "pyyaml>=6.0.2,<7",
+]
+
+[project.scripts]
+candle = "candle.cli:entrypoint"
+
+[project.urls]
+Repository = "https://github.com/deer-flow/Candle"
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/candle/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/candle", "src/scripts"]
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "ruff>=0.14,<1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "benchmark: paired comparison regression tests",
+    "deerflow: requires a prepared DeerFlow checkout",
+]
+
+[tool.ruff]
+line-length = 240
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["candle", "scripts", "support"]
