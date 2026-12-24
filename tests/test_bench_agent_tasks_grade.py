@@ -5672,12 +5672,10 @@ def test_ordinary_grade_and_report_of_an_archived_run_name_the_archive_form_and_
     assert files() == before and not (run / "grades.jsonl").exists() and not (run / "report.json").exists()
 
 
-def test_compare_archived_grades_is_read_only_and_keeps_unscored_separate(tmp_path: Path, capsys):
-    from candle.core.archive import Archive, _fingerprint
+def _comparison_run(archive, task, *, broken=None):
+    from candle.core.archive import _fingerprint
 
-    task = _make_task_dir(tmp_path / "tasks", "example", checks=[{"kind": "python", "id": "rule", "fn": "probe:rule"}], probe_code="def rule(ctx): return dict(passed=True, fields={}, detail='ok')")
-    root = tmp_path / "archive"
-    run = root / "runs" / uuid4().hex
+    run = archive.root / "runs" / uuid4().hex
 
     def record(event):
         plan = synthetic.write_plan(run, [task])
@@ -5685,11 +5683,25 @@ def test_compare_archived_grades_is_read_only_and_keeps_unscored_separate(tmp_pa
         write_json(run / EXPERIMENT_FILE, plan)
         for arm in ("control", "treatment"):
             synthetic.write_trial(run, task_id=task.id, arm=arm, files={"outputs/answer.txt": "A" if arm == "control" else "B"}, events=synthetic.delivery_events("go", []))
+        if broken:
+            path = trial_dir(run, task.id, "control", 1) / broken
+            path.parent.mkdir(exist_ok=True)
+            path.write_text("changed after sealing", encoding="utf-8")
         event.update(run=run.name, execution_id=plan.execution_id, recorded=2, completed=2, planned=2, not_started=0, sha256=_fingerprint(run))
 
-    archive = Archive(root)
     with archive.writer():
         assert archive.record("run", "synthetic", record, batch="smoke")["exit"] == 0
+
+    return run
+
+
+def test_compare_archived_grades_is_read_only_and_keeps_unscored_separate(tmp_path: Path, capsys):
+    from candle.core.archive import Archive, _fingerprint
+
+    task = _make_task_dir(tmp_path / "tasks", "example", checks=[{"kind": "python", "id": "rule", "fn": "probe:rule"}], probe_code="def rule(ctx): return dict(passed=True, fields={}, detail='ok')")
+    root = tmp_path / "archive"
+    archive = Archive(root)
+    run = _comparison_run(archive, task)
 
     def regrade(code: str):
         (task.root / "probe.py").write_text(code, encoding="utf-8")
@@ -5702,9 +5714,7 @@ def test_compare_archived_grades_is_read_only_and_keeps_unscored_separate(tmp_pa
     probe = "def rule(ctx): return dict(passed=(ctx.user_data / 'outputs/answer.txt').read_text() == {}, fields={{}}, detail='ok')"
     accept_a, accept_b = regrade(probe.format("'A'")), regrade(probe.format("'B'"))
     original = run
-    run = root / "runs" / uuid4().hex
-    with archive.writer():
-        assert archive.record("run", "another run", record, batch="smoke")["exit"] == 0
+    run = _comparison_run(archive, task)
     foreign = regrade(probe.format("'A'"))
     run = original
     args = ["compare-grades", str(run), "--archive", str(root)]
@@ -5777,3 +5787,80 @@ def test_compare_archived_grades_is_read_only_and_keeps_unscored_separate(tmp_pa
     assert cli.main([*args, first, second, "--json"]) == 2
     captured = capsys.readouterr()
     assert not captured.out and "recorded files changed" in captured.err and "private probe" not in captured.err
+
+
+def _comparison_versions(tmp_path, *, broken=None, wrong_field=None, width=4):
+    from candle.core.archive import Archive
+
+    checks = [{"kind": "python", "id": letter * width, "fn": f"probe:{letter}"} for letter in "ab"]
+    task = _make_task_dir(tmp_path / "tasks", "example", checks=checks, probe_code="")
+    archive = Archive(tmp_path / "archive")
+    run = _comparison_run(archive, task, broken=broken)
+
+    def version(failing, field=None):
+        code = "".join(f"def {name}(ctx): return dict(passed={name != failing}, fields={{}}, detail='ok')\n" for name in "ab")
+        (task.root / "probe.py").write_text(code, encoding="utf-8")
+
+        def score(event):
+            archive.score(event, run, task.root.parent)
+            if field:
+                # Both the index and the published event carry the same wrong value.
+                event[field] = "pilot" if field == "batch" else uuid4().hex
+
+        with archive.writer():
+            entry = archive.record("grade", "fixture", score)
+            assert entry["exit"] == 0
+            return entry["id"]
+
+    return ["compare-grades", str(run), "--archive", str(archive.root), version("a"), version("b", wrong_field)]
+
+
+@pytest.mark.parametrize(("broken", "flag"), [("gateway.log", "seal_broken"), (evidence.MANIFEST_PATH, "observations_broken")])
+def test_compare_archived_grades_requires_intact_trials(tmp_path, capsys, broken, flag):
+    args = _comparison_versions(tmp_path, broken=broken)
+    for version in args[-2:]:
+        rows = read_grades(tmp_path / "archive" / "grades" / version)
+        assert any(row.triage == "eval_error" and flag in row.flags for row in rows)
+    for flags in ([], ["--json"]):
+        assert cli.main([*args, *flags]) == 2
+        assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("field", ["execution_id", "grade", "batch"])
+def test_compare_archived_grades_checks_event_identity(tmp_path, capsys, field):
+    args = _comparison_versions(tmp_path, wrong_field=field)
+    assert cli.main(args) == 2
+    assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("width", [160, 161])
+def test_compare_archived_grades_tracks_failures_before_display_limits(tmp_path, capsys, width):
+    args = _comparison_versions(tmp_path, width=width)
+    assert cli.main([*args, "--json"]) == 0
+    output = capsys.readouterr().out
+    changes = json.loads(output)["changes"]
+    assert [row["kind"] for row in changes] == ["diagnostic_change"] * 2
+    assert cli.main(args) == 0
+    text = capsys.readouterr().out
+    for side, letter in (("before", "a"), ("after", "b")):
+        assert all(row[side]["failed_checks"] == ([letter * width] if width == 160 else []) for row in changes)
+        assert (letter * width in output + text) == (width == 160)
+        if width > 160:
+            assert all(row[side]["hidden_failed_checks"] == 1 for row in changes)
+            assert "1 hidden" in text
+
+
+def test_compare_archived_grades_preserves_exit_on_closed_stdout(tmp_path):
+    import subprocess
+    import sys
+
+    args = _comparison_versions(tmp_path)
+    for flags in ([], ["--json"]):
+        read, write = os.pipe()
+        os.close(read)
+        try:
+            result = subprocess.run([sys.executable, "-m", "candle", *args, *flags], stdout=write, stderr=subprocess.PIPE, timeout=60)
+        finally:
+            os.close(write)
+        assert result.returncode == 0, result.stderr
+        assert b"BrokenPipe" not in result.stderr

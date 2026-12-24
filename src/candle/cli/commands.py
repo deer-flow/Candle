@@ -185,6 +185,7 @@ def grade(args: argparse.Namespace) -> int:
 def compare_grades(args: argparse.Namespace) -> int:
     from ..core.archive import Refusal
     from ..core.archive import compare_grades as compare
+    from .presentation.archive import write_document
     from .presentation.grade import render_grade_changes
 
     try:
@@ -195,7 +196,8 @@ def compare_grades(args: argparse.Namespace) -> int:
     except (KeyError, TypeError, ValueError, OSError):
         diagnostic("Cannot compare grades: unreadable archive or grade records")
         return 2
-    print(json.dumps(result) if args.json else render_grade_changes(result))
+    document = json.dumps(result) if args.json else render_grade_changes(result)
+    write_document((document + "\n").encode("utf-8"))
     return 0
 
 

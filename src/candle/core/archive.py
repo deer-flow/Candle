@@ -177,13 +177,13 @@ def compare_grades(root: Path, directory: Path, before: str, after: str) -> dict
     def rows(identifier: str) -> dict:
         entry = archive._entry("grade", identifier)
         check_event(entry)
-        if entry["run"] != directory.name or entry["evidence_sha256"] != digest or entry["run_event"] != evidence["run_event"]:
+        if entry["grade"] != identifier or any(entry[key] != value for key, value in evidence.items()):
             raise Refusal("grade belongs to a different run")
         source = root / "grades" / identifier
         _require_same(source, entry["sha256"])
         sources.append((source, entry["sha256"]))
         # Reuse the report's plan, duplicate, execution and seal checks.
-        grades, rejected, _ = report._partition_grades(directory, read_grades(source), experiment, bundles)
+        grades, rejected, _ = report._partition_grades(directory, read_grades(source), experiment, bundles, strict_seals=True)
         if rejected:
             raise Refusal("invalid or stale grade rows")
         allowed = {}
@@ -207,8 +207,12 @@ def compare_grades(root: Path, directory: Path, before: str, after: str) -> dict
 
     def verdict(row: GradeRecord, allowed: set[str]) -> dict:
         passed = row.passed if report._is_included(row) else None
-        failed = sorted({check.id for check in row.checks if not check.passed and check.id in allowed and len(check.id) <= 160})
+        failed = sorted({check.id for check in row.checks if not check.passed and check.id in allowed})
         return {"passed": passed, "triage": row.triage, "failed_checks": failed}
+
+    def visible(row: dict) -> dict:
+        checks = [name for name in row["failed_checks"] if len(name) <= 160]
+        return {**row, "failed_checks": checks, "hidden_failed_checks": len(row["failed_checks"]) - len(checks)}
 
     left, right = rows(before), rows(after)
     if not left or left.keys() != right.keys() or left.keys() != bundles.keys():
@@ -227,7 +231,7 @@ def compare_grades(root: Path, directory: Path, before: str, after: str) -> dict
             kind = "diagnostic_change"
         counts[kind] += 1
         task, arm, rep = key
-        changes.append({"task_id": task, "arm": arm, "rep": rep, "kind": kind, "before": old, "after": new})
+        changes.append({"task_id": task, "arm": arm, "rep": rep, "kind": kind, "before": visible(old), "after": visible(new)})
     for source, expected in sources:
         _require_same(source, expected)
     _require_same(directory, digest)

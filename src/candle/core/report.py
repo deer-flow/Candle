@@ -97,7 +97,7 @@ def _key(row: GradeRecord | TrialRecord) -> _Key:
     return row.task_id, row.arm, row.rep
 
 
-def _current_seal(out: Path, grade: GradeRecord, bundle: TrialBundle | None, experiment: ExperimentRecord) -> bool:
+def _current_seal(out: Path, grade: GradeRecord, bundle: TrialBundle | None, experiment: ExperimentRecord, *, strict: bool) -> bool:
     if not bundle or bundle.directory.is_symlink() or not grade.seal_sha256:
         return False
     try:
@@ -106,7 +106,7 @@ def _current_seal(out: Path, grade: GradeRecord, bundle: TrialBundle | None, exp
         # Report rereads order, fingerprint and fallback metadata. Do not let
         # post-grade edits change those figures while the seal file stays put.
         # A broken-seal verdict itself is still useful in the error inventory.
-        if grade.triage == "eval_error" and {"seal_broken", "observations_broken"}.intersection(grade.flags):
+        if not strict and grade.triage == "eval_error" and {"seal_broken", "observations_broken"}.intersection(grade.flags):
             return True
         return verify_seal(out, bundle.directory, experiment) is None
     except (OSError, ValueError, TypeError, OverflowError, RecursionError):
@@ -152,6 +152,7 @@ def _partition_grades(
     bundles: dict[_Key, TrialBundle],
     *,
     progress: ProgressCallback | None = None,
+    strict_seals: bool = False,
 ) -> tuple[list[GradeRecord], list[dict[str, Any]], dict[_Key, list[str]]]:
     """Reject every copy of a duplicate before either the inventory or the comparison."""
     counts = Counter((g.experiment, _key(g)) for g in grades)
@@ -181,7 +182,7 @@ def _partition_grades(
                 if grade.execution_id != experiment.execution_id:
                     reasons.append("foreign_grade")
                 bundle = bundles.get(key)
-                if not _current_seal(out, grade, bundle, experiment):
+                if not _current_seal(out, grade, bundle, experiment, strict=strict_seals):
                     reasons.append("stale_grade")
                 if grade.triage in INCLUDED_TRIAGES and not (grade.grader_digest or "").strip():
                     reasons.append("missing_grader_digest")

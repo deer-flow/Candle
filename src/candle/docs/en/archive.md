@@ -108,7 +108,9 @@ Compare the original and revised grades on the same saved trials. The example sh
 candle compare-grades "$RUN" --archive "$ARCHIVE" "$GRADE_ID" "$CHANGED_ID"
 ```
 
-A `verdict_flip` switches pass and fail on a trial scored both times. An `eligibility_change` moves into or out of scoring. Other changes to triage or the list of failed checks count as `diagnostic_change`. Only check IDs declared by the corresponding frozen rubric and at most 160 characters long appear. Probe details, field values and error messages stay private. Add `--json` for the counts and individual changes. This command compares recorded trials. Use Report for paired pass rates.
+A `verdict_flip` switches pass and fail on a trial scored both times. An `eligibility_change` moves into or out of scoring. Other changes to triage or the list of failed checks count as `diagnostic_change`. The comparison uses all failed check IDs declared by the corresponding frozen rubric. IDs longer than 160 characters appear only as a count (`hidden_failed_checks` in JSON). Probe details, field values and error messages stay private. Add `--json` for the counts and individual changes. This command compares recorded trials. Use Report for paired pass rates.
+
+If a grade event disagrees with the requested version or run, or a trial seal or observation manifest fails verification, the command exits 2 with empty stdout. A probe error on intact evidence remains an unscored trial.
 
 Both arms should now fail only `totals`. The pair still counts. Look for `grader_changed` in the new grade. The older reports still show both passes. Discard the demonstration rubric after the exercise.
 

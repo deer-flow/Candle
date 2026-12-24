@@ -169,7 +169,9 @@ def render_grade(summary: GradeSummary, verbose: bool, *, where: Locations | Non
 def render_grade_changes(result: dict) -> str:
     def label(row: dict) -> str:
         status = {True: "passed", False: "failed", None: "unscored"}[row["passed"]]
-        return f"{status} ({row['triage']})" + "".join(f" [{plain(check)}]" for check in row["failed_checks"])
+        checks = "".join(f" [{plain(check)}]" for check in row["failed_checks"])
+        hidden = row["hidden_failed_checks"]
+        return f"{status} ({row['triage']}){checks}" + (f" [{hidden} hidden]" if hidden else "")
 
     lines = [f"Compared {result['compared']} trials, {len(result['changes'])} changed"]
     counts = result["counts"]
