@@ -106,6 +106,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     grade.set_defaults(handler=commands.grade)
 
+    compare = sub.add_parser("compare-grades", help="Show verdict changes across two grades of the same archived run")
+    compare.add_argument("run", type=_output_directory, metavar="RUN", help="The recorded ROOT/runs/ID directory")
+    compare.add_argument("--archive", required=True, type=_output_directory, metavar="ROOT")
+    compare.add_argument("before", metavar="BEFORE", help="Original grade ID")
+    compare.add_argument("after", metavar="AFTER", help="Revised grade ID")
+    compare.add_argument("--json", action="store_true", help="Emit one comparison document")
+    compare.set_defaults(handler=commands.compare_grades)
+
     report = sub.add_parser(
         "report",
         help="Compare the arms from grades.jsonl; no Gateway and no model call",

@@ -148,6 +148,96 @@ def versions(root: Path, run_id: str) -> list[dict[str, Any]]:
     return rows
 
 
+def compare_grades(root: Path, directory: Path, before: str, after: str) -> dict:
+    """Compare two immutable grades without taking the publishing path."""
+    from .bundle import GradeRecord, load_staged_task, read_grades
+    from .spec import is_task_id, load_task, task_grader_digest
+
+    root = root.resolve()
+    archive = Archive(root)
+    if any((root / name).is_symlink() for name in ("index.json", "events", "runs", "grades")):
+        raise Refusal("linked archive entry")
+    archive.entries = _entries(root, _identifier(directory.name))
+    evidence: dict = {}
+    digest = archive._evidence(evidence, directory)
+    experiment = read_experiment(directory)
+    if not experiment or experiment.execution_id != evidence["execution_id"]:
+        raise Refusal("missing or foreign experiment")
+    bundles = {(b.directory.parent.parent.name, b.directory.parent.name, int(b.directory.name)): b for b in iter_trials(directory)}
+    sources = []
+
+    def check_event(event: dict) -> None:
+        folder = root / "events" / _identifier(event["id"])
+        path = folder / "event.json"
+        if folder.is_symlink() or path.is_symlink() or read_json(path) != event:
+            raise Refusal("archive event disagrees with index")
+
+    check_event(next(row for row in archive.entries if row["id"] == evidence["run_event"]))
+
+    def rows(identifier: str) -> dict:
+        entry = archive._entry("grade", identifier)
+        check_event(entry)
+        if entry["grade"] != identifier or any(entry[key] != value for key, value in evidence.items()):
+            raise Refusal("grade belongs to a different run")
+        source = root / "grades" / identifier
+        _require_same(source, entry["sha256"])
+        sources.append((source, entry["sha256"]))
+        # Reuse the report's plan, duplicate, execution and seal checks.
+        grades, rejected, _ = report._partition_grades(directory, read_grades(source), experiment, bundles, strict_seals=True)
+        if rejected:
+            raise Refusal("invalid or stale grade rows")
+        allowed = {}
+        indexed = {}
+        for row in grades:
+            if not is_task_id(row.task_id):
+                raise Refusal("invalid task identifier")
+            if row.task_id not in allowed:
+                # Only display IDs declared by the matching frozen rubric.
+                # Do not import its probe or echo arbitrary grade-row fields.
+                if entry.get("grader_source") == "override":
+                    task = load_task(source / "grader" / row.task_id)
+                else:
+                    task = load_staged_task(directory, row.task_id, experiment)
+                allowed[row.task_id] = (task_grader_digest(task), {check.id for check in task.checks})
+            expected, ids = allowed[row.task_id]
+            if row.grader_digest is not None and row.grader_digest != expected:
+                raise Refusal("grade does not match its rubric")
+            indexed[row.task_id, row.arm, row.rep] = verdict(row, ids)
+        return indexed
+
+    def verdict(row: GradeRecord, allowed: set[str]) -> dict:
+        passed = row.passed if report._is_included(row) else None
+        failed = sorted({check.id for check in row.checks if not check.passed and check.id in allowed})
+        return {"passed": passed, "triage": row.triage, "failed_checks": failed}
+
+    def visible(row: dict) -> dict:
+        checks = [name for name in row["failed_checks"] if len(name) <= 160]
+        return {**row, "failed_checks": checks, "hidden_failed_checks": len(row["failed_checks"]) - len(checks)}
+
+    left, right = rows(before), rows(after)
+    if not left or left.keys() != right.keys() or left.keys() != bundles.keys():
+        raise Refusal("different trial sets")
+    changes = []
+    counts = {"verdict_flip": 0, "eligibility_change": 0, "diagnostic_change": 0}
+    for key in sorted(left):
+        old, new = left[key], right[key]
+        if old == new:
+            continue
+        if (old["passed"] is None) != (new["passed"] is None):
+            kind = "eligibility_change"
+        elif old["passed"] != new["passed"]:
+            kind = "verdict_flip"
+        else:
+            kind = "diagnostic_change"
+        counts[kind] += 1
+        task, arm, rep = key
+        changes.append({"task_id": task, "arm": arm, "rep": rep, "kind": kind, "before": visible(old), "after": visible(new)})
+    for source, expected in sources:
+        _require_same(source, expected)
+    _require_same(directory, digest)
+    return {"run": directory.name, "before": before, "after": after, "compared": len(left), "counts": counts, "changes": changes}
+
+
 class Archive:
     """One append-only stage history per archive, with one writer at a time.
 

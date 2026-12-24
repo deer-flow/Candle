@@ -102,6 +102,16 @@ CHANGED_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1
 candle report "$RUN" --archive "$ARCHIVE" --grade-id "$CHANGED_ID"
 ```
 
+在同一批保存的试验上对比原始评分和新评分。这个例子中，两组的 `totals` 都会从通过变为失败。无法评分的试验单独显示为 `unscored`。对比时只读取两个版本，不会调用模型或写入报告。运行批次不同、试验集合不匹配或证据被修改时，命令会拒绝对比。
+
+```sh
+candle compare-grades "$RUN" --archive "$ARCHIVE" "$GRADE_ID" "$CHANGED_ID"
+```
+
+两次都有评分且通过与失败互换时记为 `verdict_flip`。从可评分变为无法评分或反向变化记为 `eligibility_change`。其余分类或失败检查项变化记为 `diagnostic_change`。比较时使用对应冻结评分规则声明的全部失败检查项 ID。长度超过 160 个字符的 ID 只展示数量（JSON 中的 `hidden_failed_checks`）。探针详情、字段值和错误消息保持私有。加上 `--json` 可查看分类计数和逐项变化。本命令比较已有试验，配对通过率请查看报告。
+
+如果评分事件与指定版本或运行不一致，或试验封存、观测清单未通过校验，命令以状态码 2 退出，标准输出为空。证据完好时，探针报错的试验仍按无法评分处理。
+
 此时两组应该都只失败 `totals`，这一对仍纳入统计。在新评分中查找 `grader_changed`。旧报告仍显示两组通过。练习后弃用这份演示判据。
 
 实际修正时，用正反样例复核修改后的判据。修改提示、上传材料、轮次安排或预算会改变输入。Grade 可能标记 `task_changed`，无法将其应用于旧证据。输入变化后请重新设计实验。
