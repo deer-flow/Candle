@@ -1,6 +1,12 @@
 > **Candle is still experimental. Stability is not guaranteed.**
 
-# Candle
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" width="36" height="36" align="absmiddle" style="vertical-align: -6px" alt="">
+  </picture>
+  Candle
+</h1>
 
 Candle runs the same tasks on two versions of an agent and saves the evidence for offline regrading. It works with a separate [DeerFlow](https://github.com/bytedance/deer-flow) checkout.
 
