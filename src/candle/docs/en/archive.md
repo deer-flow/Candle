@@ -102,6 +102,14 @@ CHANGED_ID=$(python -c 'import json,sys; print(json.load(sys.stdin)["events"][-1
 candle report "$RUN" --archive "$ARCHIVE" --grade-id "$CHANGED_ID"
 ```
 
+Compare the original and revised grades on the same saved trials. The example should show two changes from pass to fail on `totals`. A newly unscored trial appears as `unscored`, separate from a failed check. The comparison reads both versions without launching a model or writing a report. It refuses different runs, mismatched trial sets and altered evidence.
+
+```sh
+candle compare-grades "$RUN" --archive "$ARCHIVE" "$GRADE_ID" "$CHANGED_ID"
+```
+
+A `verdict_flip` switches pass and fail on a trial scored both times. An `eligibility_change` moves into or out of scoring. Other changes to triage or the list of failed checks count as `diagnostic_change`. Only check IDs declared by the corresponding frozen rubric and at most 160 characters long appear. Probe details, field values and error messages stay private. Add `--json` for the counts and individual changes. This command compares recorded trials. Use Report for paired pass rates.
+
 Both arms should now fail only `totals`. The pair still counts. Look for `grader_changed` in the new grade. The older reports still show both passes. Discard the demonstration rubric after the exercise.
 
 For a real correction, review the changed checks against positive and negative examples. A prompt, upload, turn schedule or budget edit changes the input. Grade can flag `task_changed` instead of applying it to old evidence. Plan a new experiment for changed inputs.

@@ -19,6 +19,7 @@ candle report --help
 | `run EXP` | `--out DIR` 新建计划并执行 | `--from-plan ROOT/designs/ID` 一次性消费该设计 |
 | `grade DIR` | 写入或替换 `DIR/grades.jsonl` | DIR 传 `ROOT/runs/ID`，用 `--archive ROOT` 追加评分 |
 | `report DIR` | 写入 `DIR/report.json` 和 `DIR/report.md` | 传 `ROOT/runs/ID` 和 `--archive ROOT --grade-id G` 追加报告 |
+| `compare-grades RUN BEFORE AFTER --archive ROOT` | 需要归档 | 对比同一次运行的两个评分版本，不写入归档 |
 | `pipeline EXP` | 需要归档 | `--archive ROOT --batch BATCH` 运行全部五个阶段 |
 
 `BATCH` 可选 `smoke`、`pilot` 或 `formal`。可能请求供应商的运行需要在 `run` 或 `pipeline` 指定 `--live`。测试入口拒绝真实模型执行。使用凭据前先读[排错与隐私](operations.md)。
@@ -53,6 +54,7 @@ candle report "$OUT/smoke"
 | 普通 `run --json` | 执行摘要，包含计数和问题 |
 | 普通 `grade --json` | 评分摘要，单次判定保存在 `grades.jsonl` |
 | 普通 `report --json` | 完整的 `report.json` |
+| `compare-grades --json` | 一个只读对比文档，包含版本 ID、试验数和判定变化 |
 | 包括 `pipeline` 在内的归档命令带 `--json` | 一个含 `archive` 和有序 `events` 的对象 |
 | `report --markdown` | 本次写出的 Markdown 文档，归档也适用 |
 

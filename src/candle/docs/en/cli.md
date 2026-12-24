@@ -19,6 +19,7 @@ candle report --help
 | `run EXP` | `--out DIR` builds a new plan and executes it | `--from-plan ROOT/designs/ID` consumes that design once |
 | `grade DIR` | Write or replace `DIR/grades.jsonl` | Use `ROOT/runs/ID` as DIR and `--archive ROOT` to append a grade |
 | `report DIR` | Write `DIR/report.json` and `DIR/report.md` | Use `ROOT/runs/ID` and `--archive ROOT --grade-id G` to append a report |
+| `compare-grades RUN BEFORE AFTER --archive ROOT` | Requires an archive | Compare two grade IDs on the same run without publishing |
 | `pipeline EXP` | Requires an archive | `--archive ROOT --batch BATCH` runs all five stages |
 
 Choose `smoke`, `pilot` or `formal` for `BATCH`. A run that can call a provider requires `--live` on `run` or `pipeline`. The test adapter refuses live execution. See [operations](operations.md) before using any credentials.
@@ -53,6 +54,7 @@ Progress goes to stderr and results to stdout. A terminal updates in place. Logs
 | Ordinary `run --json` | Execution summary with counts and issues |
 | Ordinary `grade --json` | Grading summary. Individual verdicts remain in `grades.jsonl` |
 | Ordinary `report --json` | Full `report.json` |
+| `compare-grades --json` | One read-only document with the version IDs, trial count and changed verdicts |
 | Archive commands with `--json`, including `pipeline` | One object with `archive` and ordered `events` |
 | `report --markdown` | The Markdown document written by this call, also with an archive |
 

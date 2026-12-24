@@ -5670,3 +5670,110 @@ def test_ordinary_grade_and_report_of_an_archived_run_name_the_archive_form_and_
     refused = capsys.readouterr()
     assert "no complete grade yet" in refused.err and commands(refused.err) == [["grade", str(run), "--archive", str(root)]]
     assert files() == before and not (run / "grades.jsonl").exists() and not (run / "report.json").exists()
+
+
+def test_compare_archived_grades_is_read_only_and_keeps_unscored_separate(tmp_path: Path, capsys):
+    from candle.core.archive import Archive, _fingerprint
+
+    task = _make_task_dir(tmp_path / "tasks", "example", checks=[{"kind": "python", "id": "rule", "fn": "probe:rule"}], probe_code="def rule(ctx): return dict(passed=True, fields={}, detail='ok')")
+    root = tmp_path / "archive"
+    run = root / "runs" / uuid4().hex
+
+    def record(event):
+        plan = synthetic.write_plan(run, [task])
+        plan.batch = event["batch"]
+        write_json(run / EXPERIMENT_FILE, plan)
+        for arm in ("control", "treatment"):
+            synthetic.write_trial(run, task_id=task.id, arm=arm, files={"outputs/answer.txt": "A" if arm == "control" else "B"}, events=synthetic.delivery_events("go", []))
+        event.update(run=run.name, execution_id=plan.execution_id, recorded=2, completed=2, planned=2, not_started=0, sha256=_fingerprint(run))
+
+    archive = Archive(root)
+    with archive.writer():
+        assert archive.record("run", "synthetic", record, batch="smoke")["exit"] == 0
+
+    def regrade(code: str):
+        (task.root / "probe.py").write_text(code, encoding="utf-8")
+        assert cli.main(["grade", str(run), "--tasks", str(task.root.parent), "--archive", str(root), "--json"]) == 0
+        return json.loads(capsys.readouterr().out)["events"][-1]["grade"]
+
+    first = regrade("def rule(ctx): return dict(passed=True, fields={}, detail='ok')")
+    second = regrade("def rule(ctx): return dict(passed=False, fields={}, detail='private probe payload')")
+    third = regrade("def rule(ctx): raise ValueError('private probe payload')")
+    probe = "def rule(ctx): return dict(passed=(ctx.user_data / 'outputs/answer.txt').read_text() == {}, fields={{}}, detail='ok')"
+    accept_a, accept_b = regrade(probe.format("'A'")), regrade(probe.format("'B'"))
+    original = run
+    run = root / "runs" / uuid4().hex
+    with archive.writer():
+        assert archive.record("run", "another run", record, batch="smoke")["exit"] == 0
+    foreign = regrade(probe.format("'A'"))
+    run = original
+    args = ["compare-grades", str(run), "--archive", str(root)]
+
+    # A valid version digest alone cannot make arbitrary IDs or stale
+    # trial references from a grade file trustworthy.
+    def altered_copy(change):
+        entry = next(e for e in archive.entries if e["id"] == second)
+
+        def alter(event):
+            target = root / "grades" / event["id"]
+            shutil.copytree(root / "grades" / second, target)
+            rows = read_grades(target)
+            change(rows)
+            write_jsonl(target / GRADES_FILE, rows)
+            event.update({key: entry[key] for key in ("run", "run_event", "execution_id", "evidence_sha256", "grader_source")})
+            event.update(grade=event["id"], sha256=_fingerprint(target), passed=0, failed=2, unscored=0)
+
+        with archive.writer():
+            result = archive.record("grade", "fixture", alter, batch="smoke")
+            assert result["exit"] == 0
+            return result["id"]
+
+    hidden = altered_copy(lambda rows: setattr(rows[0].checks[0], "id", "undeclared-private-value"))
+    duplicate = altered_copy(lambda rows: rows.append(rows[0]))
+    stale = altered_copy(lambda rows: setattr(rows[0], "seal_sha256", "0" * 64))
+    missing = altered_copy(lambda rows: rows.pop())
+
+    def snapshot():
+        return {p: (p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None) for p in root.rglob("*")}
+
+    before = snapshot()
+    assert cli.main([*args, first, first]) == 0
+    assert "2 trials, 0 changed" in capsys.readouterr().out
+    assert cli.main([*args, first, second]) == 0
+    output = capsys.readouterr().out
+    assert output.count("passed (behavior) -> failed (behavior) [rule]") == 2
+    assert "private probe" not in output
+    assert cli.main([*args, second, third, "--json"]) == 0
+    output = capsys.readouterr().out
+    assert "private probe" not in output
+    delta = json.loads(output)
+    assert delta["counts"] == {"verdict_flip": 0, "eligibility_change": 2, "diagnostic_change": 0}
+    assert all(row["kind"] == "eligibility_change" for row in delta["changes"])
+    assert [row["arm"] for row in delta["changes"]] == ["control", "treatment"]
+    for row in delta["changes"]:
+        assert row["before"]["passed"] is False
+        assert row["after"]["passed"] is None and row["after"]["triage"] == "eval_error"
+
+    # Identical aggregate pass counts can hide two opposite verdict flips.
+    assert cli.main([*args, accept_a, accept_b, "--json"]) == 0
+    delta = json.loads(capsys.readouterr().out)
+    assert delta["counts"] == {"verdict_flip": 2, "eligibility_change": 0, "diagnostic_change": 0}
+    changes = delta["changes"]
+    assert [(row["before"]["passed"], row["after"]["passed"]) for row in changes] == [(True, False), (False, True)]
+    assert cli.main([*args, first, foreign]) == 2
+    assert "different run" in capsys.readouterr().err
+    assert cli.main([*args, first, uuid4().hex]) == 2
+    assert "unknown" in capsys.readouterr().err
+    for flags in ([], ["--json"]):
+        assert cli.main([*args, second, hidden, *flags]) == 0
+        stdout, stderr = capsys.readouterr()
+        assert "undeclared-private-value" not in stdout + stderr
+        assert "diagnostic_change" in stdout
+    for invalid in (duplicate, stale, missing):
+        assert cli.main([*args, first, invalid, "--json"]) == 2
+        assert not capsys.readouterr().out
+    assert before == snapshot()
+    (root / "grades" / second / "grades.jsonl").write_text("private probe payload", encoding="utf-8")
+    assert cli.main([*args, first, second, "--json"]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and "recorded files changed" in captured.err and "private probe" not in captured.err

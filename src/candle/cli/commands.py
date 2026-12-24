@@ -182,6 +182,23 @@ def grade(args: argparse.Namespace) -> int:
         return 1
 
 
+def compare_grades(args: argparse.Namespace) -> int:
+    from ..core.archive import Refusal
+    from ..core.archive import compare_grades as compare
+    from .presentation.grade import render_grade_changes
+
+    try:
+        result = compare(args.archive, args.run, args.before, args.after)
+    except Refusal as error:
+        diagnostic(f"Cannot compare grades: {error}")
+        return 2
+    except (KeyError, TypeError, ValueError, OSError):
+        diagnostic("Cannot compare grades: unreadable archive or grade records")
+        return 2
+    print(json.dumps(result) if args.json else render_grade_changes(result))
+    return 0
+
+
 def report(args: argparse.Namespace) -> int:
     if args.archive or args.grade_id:
         return archived(args)
