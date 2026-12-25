@@ -81,7 +81,9 @@ Callbacks are asynchronous. A clean Gateway shutdown alone cannot prove delivery
 
 Grade repeats the checks offline using sealed `events.jsonl`, `state.json` and any verified [visible tool records](evidence.md). It checks the caller against the plan. Inspect `basis`, `expected` and any `reason`. A malformed record, missing message list or wrong scope invalidates the affected trial. Other eligible pairs can still produce a report.
 
-A large `grep` result can enter the conversation as a preview. A refused call can enter as plain text while the journal holds a JSON envelope. Either hash can identify the same journal entry. It must precede the pass and can be used only once. A missing or partial visible entry supplies no extra hashes.
+A large `grep` result can enter the conversation as a preview. A refusal can appear as plain text while the journal holds a JSON envelope. With [visible results](evidence.md), either hash can identify the same journal entry. Each result must be logged before its pass. Parallel results follow the call order in the issuing response.
+
+Each message ID unique in both the journal and state reserves its entry for the retained message. The collector tries distinct entries for the other retained messages and all passes together. If too many messages look alike and the search reaches its limit, the evidence stays partial. Without usable visible results, the original journal order and hash counts apply.
 
 ## Limits of the observation
 

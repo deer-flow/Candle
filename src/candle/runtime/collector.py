@@ -44,7 +44,7 @@ from ..core.evidence.compaction import EVIDENCE as COMPACTION
 from ..core.evidence.compaction import VISIBLE, CompactionReconciliation, CompactionSources, compaction_sources, event_ownership_problems, reconcile_compactions
 from ..core.evidence.manifest import ManifestEntry, ObservationManifest, observations_dir, open_record_file, record_file_name, write_manifest
 from ..core.evidence.records import CallIdentity, EventIdentity, ObservationRecord, ToolIdentity, TrialIdentity, identity_kind, tool_records_error
-from ..core.evidence.resolve import EvidencePlan, LoadedObserver, check_loaded_observers
+from ..core.evidence.resolve import EvidencePlan, LoadedObserver, check_loaded_observers, mounted_once
 
 NO_LOGICAL_BOUNDARY = "no MODEL_LOGICAL boundary was observed; each physical call was counted as its own logical call"
 NOT_CLOSED = "the trial process ended before the collector closed"
@@ -223,6 +223,7 @@ class ObservationCollector:
                 if calls:
                     self._gaps.setdefault(evidence, []).append(OPEN_TOOL_CALL)
             # Check the visible results before using any to confirm a compaction.
+            loaded = self._loaded()
             visible = []
             for evidence in sorted(self._observed, key=lambda key: key == COMPACTION):
                 records = self._fill_turns(evidence, order)
@@ -230,7 +231,7 @@ class ObservationCollector:
                     gaps = self._gaps.setdefault(evidence, [])
                     if problem := tool_records_error(records, run_ids=order, complete=not gaps):
                         gaps.append(problem)
-                    if evidence == VISIBLE and not gaps and self._observed[evidence].provider in self._registrations:
+                    if evidence == VISIBLE and not gaps and mounted_once(self._observed[evidence].provider, loaded):
                         visible = records
                 if evidence == COMPACTION:
                     reconciliation = reconcile_compactions(records, sources or compaction_sources(None, None), visible=visible)
@@ -241,7 +242,7 @@ class ObservationCollector:
                         gaps.append("the trial has no confirmed thread and run order")
                     gaps.extend(event_ownership_problems(records, run_ids=order, thread_id=thread_id))
                     gaps.extend(reconciliation.unconfirmed)
-            manifest = _manifest(self.trial_directory, self.trial, self.plan, self._loaded(), self._counts, self._gaps, order, reason_if_absent=NOT_LOADED, reconciliation=reconciliation)
+            manifest = _manifest(self.trial_directory, self.trial, self.plan, loaded, self._counts, self._gaps, order, reason_if_absent=NOT_LOADED, reconciliation=reconciliation)
         write_manifest(self.trial_directory, manifest)
         return manifest
 

@@ -33,7 +33,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .compaction import EVIDENCE as COMPACTION_EVIDENCE
 from .compaction import VISIBLE, compaction_sources, event_ownership_problems, reconcile_compactions
 from .records import ObservationRecord, TrialIdentity, identity_kind, tool_records_error
-from .resolve import EvidencePlan, LoadedObserver, check_loaded_observers
+from .resolve import EvidencePlan, LoadedObserver, check_loaded_observers, mounted_once
 
 OBSERVATIONS_DIR = "observations"
 MANIFEST_FILE = "manifest.json"
@@ -224,7 +224,7 @@ def verify_manifest(trial_directory: Path, trial: TrialIdentity, plan: EvidenceP
         if identity_kind(evidence) == "tool":
             if problem := tool_records_error(records, run_ids=manifest.run_ids, complete=entry.status == "complete"):
                 return f"{evidence}: {problem}"
-            if evidence == VISIBLE and entry.status == "complete":
+            if evidence == VISIBLE and entry.status == "complete" and mounted_once(entry.provider, manifest.observers):
                 visible = records
         if identity_kind(evidence) == "event":
             reason = _verify_events(Path(trial_directory), entry, records, run_ids if run_ids is not None else manifest.run_ids, thread_id, visible)

@@ -225,6 +225,12 @@ class LoadedObserver(BaseModel):
     max_mounts: int = Field(default=1, ge=0)
 
 
+def mounted_once(provider: str | None, loaded: Iterable[LoadedObserver]) -> bool:
+    """Whether a single registered identity reports one mount for this provider."""
+    matches = [item for item in loaded if item.identity.get("name") == provider]
+    return len(matches) == 1 and matches[0].assemblies > 0 and matches[0].max_mounts == 1
+
+
 def check_loaded_observers(plan: EvidencePlan, loaded: Iterable[LoadedObserver]) -> list[str]:
     """Why what a trial mounted is not the plan's observer set, or ``[]`` when it is.
 

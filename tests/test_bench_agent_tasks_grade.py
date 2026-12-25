@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import py_compile
+import random
 import re
 import shutil
 from pathlib import Path
@@ -5798,6 +5799,182 @@ def test_compaction_visible_tool_replays_from_its_own_journal_position(tmp_path,
     assert evidence.verify_manifest(tmp_path, _TRIAL, plan) is None
 
 
+def _visible_result(seq, run, response, call, text, message_id=None, *, status="success"):
+    tool = _tool_identity(_VISIBLE, run_id=run, turn=_RUNS.index(run) + 1, response_id=response, tool_call_id=call)
+    facts = evidence.tool_result_facts(_tool_message(text, id=message_id, tool_call_id=call, status=status))
+    return evidence.ObservationRecord(evidence=_VISIBLE, provider="fixture:tool-visible-results", seq=seq, trial=_TRIAL, tool=tool, facts=facts.model_dump(mode="json"))
+
+
+def _check_compaction_close_and_replay(directory, journal, visible, passes, held, complete, *, mounts=1):
+    plan = evidence.resolve_evidence([_need(_COMPACTION)], _catalog(_compaction_observer(), _visible_observer()))
+    collector = collector_module.ObservationCollector(directory, _TRIAL, plan)
+    for identity in plan.observers:
+        collector.register(identity, mounts=mounts if identity["name"] == plan.entry(_VISIBLE).provider else 1)
+    for row in visible:
+        opened = collector.open_tool_call(_VISIBLE, row.tool)
+        collector.record_tool(_VISIBLE, row.provider, opened, row.facts)
+    for seq, texts in enumerate(passes, 1):
+        row = evidence.ObservationRecord.model_validate(_event_row(seq, sources=tuple(texts)))
+        collector.record_event(_COMPACTION, row.provider, row.event, row.facts)
+    state = {"values": {"summary_text": _SUMMARY, "messages": held}}
+    write_jsonl(directory / EVENTS_FILE, journal)
+    write_json(directory / STATE_FILE, state)
+    manifest = collector.close(list(_RUNS), thread_id=_THREAD, gateway_exited=True, sources=evidence.compaction_sources(journal, state))
+    entry = next(item for item in manifest.entries if item.evidence == _COMPACTION)
+    assert entry.status == ("complete" if complete else "partial"), entry.reason
+    assert evidence.verify_manifest(directory, _TRIAL, plan, run_ids=_RUNS, thread_id=_THREAD) is None
+    if not complete:
+        # Replay checks the sources only for a claim of completeness.
+        entries = tuple(item.model_copy(update={"status": "complete", "reason": ""}) if item.evidence == _COMPACTION else item for item in manifest.entries)
+        evidence_manifest.write_manifest(directory, manifest.model_copy(update={"entries": entries}))
+        assert "sealed files do not confirm" in evidence.verify_manifest(directory, _TRIAL, plan, run_ids=_RUNS, thread_id=_THREAD)
+
+
+@pytest.mark.parametrize(
+    ("actions", "retained", "mounts", "complete"),
+    [
+        pytest.param([("x", "x"), ("b", "preview"), ["x", "preview"], ["x"], ("x", "x")], [], 1, False, id="late"),
+        pytest.param([("x", "x"), ("x", "y"), ["x", "y"], ["x"], ("x", "z")], [(3, "z")], 1, False, id="unused"),
+        pytest.param([("x", "x"), ("x", "y"), ["x"]], [(1, "x"), (2, "y")], 1, False, id="bothheld"),
+        pytest.param([("raw", "short"), ("short", "raw"), ["short"]], [(2, "raw")], 1, True, id="cross"),
+        pytest.param([("raw", "x"), ("x", "x"), ["x"], ["raw"]], [], 1, True, id="greedy"),
+        pytest.param([("raw", "x"), ("q", "raw"), ["raw"], ["x"]], [], 1, True, id="greedy2"),
+        pytest.param([("raw", "x"), ("x", "x"), ["x"]], [(None, "raw")], 1, True, id="anonymous"),
+        pytest.param([("raw", "x"), ("x", "x"), ["x"]], [(None, "raw"), (None, "x")], 1, False, id="two-anonymous"),
+        pytest.param([("x", "x"), ["x"]], [(1, "changed")], 1, False, id="same-id"),
+        pytest.param([("a", "first"), ("b", "second"), ["second", "first"]], [], 1, False, id="reversed-responses"),
+        pytest.param([("x", "y"), ["y"]], [], 0, False, id="zero"),
+        pytest.param([("x", "y"), ["x"]], [], 0, True, id="zero-journal"),
+    ],
+)
+def test_compaction_assignment(tmp_path, actions, retained, mounts, complete):
+    """Tuples are (journal, visible) tool results. Lists are the sources of a pass."""
+    log = synthetic.EventLog(thread_id=_THREAD, run_id="run-03")
+    visible, passes, ids = [], [], {None: None}
+    for action in actions:
+        if isinstance(action, list):
+            passes.append(action)
+            log.events.append(_journal(("run-03", len(action)))[-1])
+        else:
+            raw, text = action
+            seq = len(visible) + 1
+            (call,) = log.ai(tool_calls=[{"name": "ls"}])
+            response = log.events[-1]["content"]["id"]
+            ids[seq] = log.tool_result(call, "ls", raw)
+            visible.append(_visible_result(seq, log.run_id, response, call, text, ids[seq]))
+    held = [{"id": ids[key], "content": text} for key, text in retained]
+    _check_compaction_close_and_replay(tmp_path, log.events, visible, passes, held, complete, mounts=mounts)
+
+
+@pytest.mark.parametrize("wrong_run", [False, True], ids=["reused-ids", "wrong-run"])
+def test_compaction_null_message_ids_are_scoped_to_the_run(tmp_path, wrong_run):
+    journal, visible = [], []
+    for seq, run in enumerate(_RUNS[:2], 1):
+        log = synthetic.EventLog(thread_id=_THREAD, run_id=run)
+        (call,) = log.ai(tool_calls=[{"name": "ls"}])
+        response = "shared" if not wrong_run else f"ai-{seq}"
+        log.events[-1]["content"]["id"] = response
+        log.tool_result(call, "ls", f"raw-{seq}")
+        journal.extend(log.events)
+        visible.append(_visible_result(seq, "run-02" if wrong_run else run, response, call, f"preview-{seq}"))
+    journal.append(_journal(("run-03", 2))[-1])
+    _check_compaction_close_and_replay(tmp_path, journal, visible, [["preview-1", "preview-2"]], [], not wrong_run)
+
+
+@pytest.mark.parametrize("foreign", ["issuer", "result"])
+@pytest.mark.parametrize("with_id", [True, False])
+def test_compaction_visible_links_require_lead_callers(tmp_path, foreign, with_id):
+    log = synthetic.EventLog(thread_id=_THREAD, run_id="run-01")
+    (call,) = log.ai(tool_calls=[{"name": "ls"}])
+    message_id = log.tool_result(call, "ls", "raw")
+    log.events[0 if foreign == "issuer" else 1]["metadata"].update(caller="subagent:foreign", caller_category="subagent")
+    visible = _visible_result(1, log.run_id, log.events[0]["content"]["id"], call, "preview", message_id if with_id else None)
+    log.events.append(_journal(("run-03", 1))[-1])
+    _check_compaction_close_and_replay(tmp_path, log.events, [visible], [["preview"]], [], False)
+
+
+def test_compaction_assignment_of_a_later_request_respects_its_run_and_position(tmp_path):
+    log = synthetic.EventLog(thread_id=_THREAD, run_id="run-03")
+    (call,) = log.ai(tool_calls=[{"name": "ls"}])
+    log.tool_result(call, "ls", "raw")
+    visible = [_visible_result(1, log.run_id, log.events[0]["content"]["id"], call, "preview")]
+    log.events.append(_journal(("run-03", 2))[-1])
+    log.start("request")
+    passes = [["preview", "request"]]
+    _check_compaction_close_and_replay(tmp_path / "own", log.events, visible, passes, [], True)
+    other = [*log.events[:-1], log.events[-1] | {"run_id": "run-02"}]
+    _check_compaction_close_and_replay(tmp_path / "other", other, visible, passes, [], False)
+    log.events.append(_journal(("run-03", 1))[-1])
+    log.start("request")
+    log.events[-1]["run_id"] = "run-02"
+    _check_compaction_close_and_replay(tmp_path / "twice", log.events, visible, [*passes, ["request"]], [], False)
+
+
+def test_compaction_assignment_of_random_parallel_conversations():
+    rng = random.Random(5696)
+    for _ in range(60):
+        log = synthetic.EventLog(thread_id=_THREAD, run_id="run-03")
+        visible, records, held = [], [], []
+        passes = rng.randint(2, 5)
+        for group in range(passes + 1):
+            prompt = f"request-{group}"
+            calls = log.ai(prompt, tool_calls=[{"name": "ls"}] * rng.randint(2, 4))
+            response = log.events[-1]["content"]["id"]
+            # The journal follows completion order. The conversation follows call order.
+            messages = {}
+            for call in rng.sample(calls, len(calls)):
+                text = rng.choice(["same", "same", "other", call])
+                raw = f"envelope-{call}" if call == calls[0] or rng.choice([True, False]) else text
+                key = log.tool_result(call, "ls", raw)
+                visible.append(_visible_result(len(visible) + 1, log.run_id, response, call, text, rng.choice([key, None])))
+                messages[call] = {"id": key, "content": text}
+            if group == passes:
+                held = [{"id": response, "content": prompt}, *(messages[call] for call in calls)]
+            else:
+                texts = (prompt, *(messages[call]["content"] for call in calls))
+                log.events.append(_journal(("run-03", len(texts)))[-1])
+                records.append(evidence.ObservationRecord.model_validate(_event_row(group + 1, sources=texts)))
+
+        def check():
+            sources = evidence.compaction_sources(log.events, {"summary_text": _SUMMARY, "messages": held})
+            return evidence.reconcile_compactions(records, sources, visible=visible)
+
+        assert check().complete
+        # A retained response reserves its own position even if its text has changed.
+        held.append({"id": log.events[0]["content"]["id"], "content": "edited"})
+        assert not check().complete
+
+
+def test_compaction_assignment_of_identical_parallel_results_in_reverse_order(tmp_path):
+    log = synthetic.EventLog(thread_id=_THREAD, run_id="run-03")
+    calls = log.ai(tool_calls=[{"name": "ls"}] * 18)
+    response = log.events[-1]["content"]["id"]
+    visible = []
+    for seq, call in enumerate(reversed(calls), 1):
+        log.tool_result(call, "ls", "same")
+        visible.append(_visible_result(seq, log.run_id, response, call, "same"))
+    log.events.append(_journal(("run-03", len(calls)))[-1])
+    _check_compaction_close_and_replay(tmp_path, log.events, visible, [["same"] * len(calls)], [], True)
+
+
+def test_compaction_assignment_handles_long_trials_and_limits_ambiguous_search():
+    def check(messages, wanted):
+        log = synthetic.EventLog(thread_id=_THREAD, run_id="run-03")
+        (call,) = log.ai(tool_calls=[{"name": "ls"}])
+        log.tool_result(call, "ls", "raw")
+        visible = [_visible_result(1, log.run_id, log.events[0]["content"]["id"], call, "preview")]
+        for text in messages:
+            log.ai(text)
+        log.events.append(_journal(("run-03", len(wanted) + 1))[-1])
+        records = [evidence.ObservationRecord.model_validate(_event_row(sources=("preview", *wanted)))]
+        sources = evidence.compaction_sources(log.events, {"summary_text": _SUMMARY, "messages": []})
+        return evidence.reconcile_compactions(records, sources, visible=visible)
+
+    unique = [str(i) for i in range(2000)]
+    assert check(unique, unique).complete
+    assert check(["x"] * 18, ["x"] * 19).unconfirmed == ("too many equal messages to tell apart",)
+
+
 @pytest.mark.parametrize("first_wrapped", [False, True], ids=["first-plain", "first-envelope"])
 @pytest.mark.parametrize("second_wrapped", [False, True], ids=["second-plain", "second-envelope"])
 def test_compaction_distinguishes_identical_refusals_by_message_id(first_wrapped, second_wrapped):
@@ -5808,9 +5985,7 @@ def test_compaction_distinguishes_identical_refusals_by_message_id(first_wrapped
         (call,) = log.ai(tool_calls=[{"name": "ls"}])
         response = log.events[-1]["content"]["id"]
         log.tool_result(call, "ls", '{"content":"refused"}' if wrapped else "refused", error_type="refused")
-        tool = _tool_identity(_VISIBLE, turn=1, response_id=response, tool_call_id=call)
-        facts = evidence.tool_result_facts(_tool_message("refused", id=None, tool_call_id=call, status="error"))
-        visible.append(evidence.ObservationRecord(evidence=_VISIBLE, provider="fixture:tool-visible-results", seq=i, trial=_TRIAL, tool=tool, facts=facts.model_dump(mode="json")))
+        visible.append(_visible_result(i, log.run_id, response, call, "refused", status="error"))
 
     def confirmed(records, held):
         state = {"values": {"summary_text": _SUMMARY, "messages": held}}
