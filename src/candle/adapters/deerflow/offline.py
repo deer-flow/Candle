@@ -1,4 +1,4 @@
-"""Exercise the benchmark CLI with synthetic request and compaction observers, offline only."""
+"""Exercise the benchmark CLI with synthetic request, tool-result and compaction observers, offline only."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from candle.adapters.deerflow import compaction, observer
+from candle.adapters.deerflow import compaction, observer, tool_results
 from candle.core import config
 
 # Protocol markers the fixture observer counts in every request it sees. They
@@ -33,9 +33,17 @@ def compaction_binding() -> config.ObserverBinding:
     return config.ObserverBinding(compaction.descriptor(), "candle.adapters.deerflow.compaction:install")
 
 
+def tool_bindings() -> tuple[config.ObserverBinding, config.ObserverBinding]:
+    module = "candle.adapters.deerflow.tool_results"
+    return (
+        config.ObserverBinding(tool_results.raw_descriptor(), f"{module}:install_raw", middlewares=("ToolResultObserver",)),
+        config.ObserverBinding(tool_results.visible_descriptor(), f"{module}:install_visible", middlewares=("ToolResultObserver",)),
+    )
+
+
 @contextmanager
 def approved() -> Iterator[None]:
-    token = config._observers.set((binding(), compaction_binding()))
+    token = config._observers.set((binding(), compaction_binding(), *tool_bindings()))
     try:
         yield
     finally:

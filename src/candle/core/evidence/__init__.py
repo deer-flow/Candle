@@ -37,7 +37,21 @@ from .contract import (
 )
 from .manifest import MANIFEST_PATH, OBSERVATIONS_DIR, ManifestEntry, ObservationManifest, read_manifest, restamp_manifest, verify_manifest
 from .reader import EvidenceAccessError, EvidenceIntegrityError, EvidenceReader, EvidenceView, open_evidence
-from .records import CallIdentity, CompactionFacts, ContextBudgetFacts, EventIdentity, ModelRequestFacts, ObservationRecord, TrialIdentity, identity_kind, model_request_facts, system_digest
+from .records import (
+    CallIdentity,
+    CompactionFacts,
+    ContextBudgetFacts,
+    EventIdentity,
+    ModelRequestFacts,
+    ObservationRecord,
+    ToolIdentity,
+    ToolResultFacts,
+    TrialIdentity,
+    identity_kind,
+    model_request_facts,
+    system_digest,
+    tool_result_facts,
+)
 from .resolve import (
     EvidencePlan,
     EvidenceResolutionError,
@@ -79,6 +93,8 @@ __all__ = [
     "ProviderDescriptor",
     "ResolutionProblem",
     "ResolvedEvidence",
+    "ToolIdentity",
+    "ToolResultFacts",
     "TrialIdentity",
     "canonical_sha256",
     "check_loaded_observers",
@@ -96,5 +112,6 @@ __all__ = [
     "resolve_evidence",
     "restamp_manifest",
     "system_digest",
+    "tool_result_facts",
     "verify_manifest",
 ]

@@ -13,8 +13,10 @@
 | `conversation_state.v1` | 采集到的原生 `state.json`，主 Agent | 持久化会话状态。有的试验可能缺少可用状态 |
 | `model_requests.v1` | 已批准的[请求观察器](../../adapters/deerflow/observer.py) | 经过变换、到达物理模型调用边界的请求事实 |
 | `context_compaction.v1` | 已批准的[事件观察器](../../adapters/deerflow/compaction.py) | 由宿主报告，并与日志和状态核对过的压缩事件 |
+| `tool_raw_results.v1` | 已批准的[工具观察器](../../adapters/deerflow/tool_results.py)，位于 `TOOL_RAW`，主 Agent | 到达工具节点的每次调用在中间件处理之前如何结束 |
+| `tool_visible_results.v1` | 同一观察器，位于 `TOOL_VISIBLE`，主 Agent | 每次调用在中间件处理之后如何结束，即会话收到的结果 |
 
-[契约](../../core/evidence/contract.py)还定义了 `context_budget.v1`、`tool_raw_results.v1` 和 `tool_visible_results.v1`。现有测试入口不提供这些观察器。工具场景按调用 ID 和回执关联会话状态。
+[契约](../../core/evidence/contract.py)还定义了 `context_budget.v1`，现有测试入口不提供它的观察器。内置检查尚未使用工具结果证据。工具场景按调用 ID 和回执关联会话状态。
 
 ## 分清工具结果的采集位置
 
@@ -32,7 +34,25 @@
 - 最终状态以会话状态中的标记为准，不要取自日志或 `status`。
 - 会话状态中缺少某条消息时，其最终状态未知，不能当作成功。
 
-观察器的对应位置是 `TOOL_RAW` 和 `TOOL_VISIBLE`。`TOOL_VISIBLE` 看到的是进入会话时的结果，模型请求可能再包一层 JSON。`test_position_*` 测试在真实运行中核对日志和会话状态的上述事实。
+观察器的对应位置是 `TOOL_RAW` 和 `TOOL_VISIBLE`。`TOOL_VISIBLE` 看到的是进入会话时的结果，模型请求可能再包一层 JSON。`test_position_*` 测试在真实运行中核对日志、会话状态和观察器的上述事实。
+
+### 读取工具结果记录
+
+两种证据使用同一种记录结构，只保存摘要、长度和标签，不保存正文、参数或异常文本。
+
+| 调用 | `tool_raw_results.v1` | `tool_visible_results.v1` |
+| --- | --- | --- |
+| 工具正常返回 | `returned`，通常 `stamp: null` | `returned`，带最终状态标记和变换记录 |
+| 工具抛出异常 | `raised` 和异常类名 | `returned`，消息的 `source` 为 `exception` |
+| 参数无效或工具不存在 | `returned`，`status: error`，但没有工具运行过 | `returned`，带错误标记 |
+| 中间件拒绝调用 | 没有记录 | `returned`，带错误标记 |
+| 中断或取消 | 调用到达此处时为 `interrupted` | `interrupted` |
+
+- `tool` 身份包含 Run、轮次、调用方、`response_id`、`tool_call_id`、`attempt` 和挂载位置。供应商可能在每次响应中重复使用同一个 `tool_call_id`，因此要同时用 `response_id` 和 `tool_call_id` 关联。
+- 消息不是由工具自身返回时，`message_id` 为空。会话稍后才分配这个 ID。
+- `stamp` 为空表示没有状态标记，不能当作成功。
+- `result` 说明返回的是消息、命令还是列表。`other` 表示记录无法描述的值。
+- `complete` 表示观察器已挂载且没有记录缺口，调用次数没有其他来源可以确认。某次调用没有结束记录时，证据为部分完整。
 
 ## 声明需求
 
@@ -75,7 +95,7 @@ candle report "$NEW_DIR/run"
 
 - `MODEL_LOGICAL` 包围一次逻辑决策。`MODEL_PHYSICAL` 看到请求变换后的各次尝试。重试可能再次经过物理边界。两者都看不到最终序列化的 HTTP 正文、SDK 内部重试、供应商接受情况或中间件内部的临时变量。
 - [采集器](../../runtime/collector.py)记录 Run、轮次、调用方、逻辑调用、尝试序号和挂载位置。请求观察器记录按顺序排列的角色、内容与工具摘要、长度以及获准的标记次数，省略消息正文。系统提示摘要保留内容和块顺序，排除动态生成的消息 ID。
-- 默认范围为主 Agent。标为 `subagent:<name>` 的调用方必须在计划范围内。采集和离线读取都会拒绝错误的调用方或挂载位置。宿主事件通过 `event` 身份和观察器 `registration` 关联，模型调用使用 `call` 和挂载位置。
+- 默认范围为主 Agent。标为 `subagent:<name>` 的调用方必须在计划范围内。采集和离线读取都会拒绝错误的调用方或挂载位置。宿主事件通过 `event` 身份和观察器 `registration` 关联，模型调用使用 `call` 和挂载位置，工具结果使用 `tool` 和挂载位置。
 - 试验内包含 `observations/manifest.json` 和选中的 `<证据 ID>.jsonl` 文件。[清单校验](../../core/evidence/manifest.py)核对成员、提供方、摘要、序列和试验身份。删除、增加、改写、链接文件，或观察器集合与计划不符，都会使该次试验失效。未受影响的配对仍可评分。
 
 ## 读取已验证的视图

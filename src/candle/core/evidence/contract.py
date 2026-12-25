@@ -39,7 +39,7 @@ ObserverPlacement = Literal["model_logical", "model_physical", "tool_visible", "
 
 # How an observer that sits in no middleware chain reaches the host: the name
 # of the extension registry method it registers with. Such an observer has no
-# placement, and its records identify a host event instead of a model call.
+# placement, and its records identify a host event instead of a call.
 ObserverRegistration = Literal["context_compaction_observer"]
 
 # Evidence the trial already collects. They need no observer and add nothing
@@ -70,8 +70,9 @@ NATIVE_EVIDENCE: dict[str, tuple[str, tuple[Caller, ...]]] = {
 OBSERVED_EVIDENCE: dict[str, str] = {
     "model_requests.v1": "the model request after every request-transforming middleware (MODEL_PHYSICAL); not the serialized HTTP body",
     "context_budget.v1": "the budget a trimming middleware applied, as the observer recorded it; calibration is recorded apart",
-    "tool_raw_results.v1": "a tool's return before any middleware works on it (TOOL_RAW); not its final status, and no record of a call a middleware refused",
-    "tool_visible_results.v1": "a tool result as it enters the conversation (TOOL_VISIBLE); not the request text, which may wrap it once more in a JSON envelope",
+    # Invalid arguments and unknown tools are answered inside this position, so a record does not prove a run.
+    "tool_raw_results.v1": "a tool call's result before any middleware works on it (TOOL_RAW); not its final status, nor proof that the tool ran, and no record of a call a middleware refused",
+    "tool_visible_results.v1": "a tool result as it enters the conversation (TOOL_VISIBLE); not whether the tool ran, nor the request text, which may wrap it once more in a JSON envelope",
     "context_compaction.v1": "a completed compaction as the host reported it to a context-compaction observer: content hashes and counts; never the summary text or the summary model call",
 }
 

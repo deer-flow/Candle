@@ -90,14 +90,15 @@ class EvidencePlan(BaseModel):
 
     def origin_error(self, entry: ResolvedEvidence, record: ObservationRecord) -> str | None:
         """Bind records to the frozen scope and observer position at collection and offline."""
-        identity = record.call or record.event
+        identity = record.call or record.event or record.tool
         if identity is None:
             return "an observation needs a caller"
         if caller_kind(identity.caller) not in entry.scope:
             return f"{entry.evidence} has a caller outside the planned scope"
-        if record.call is not None:
+        mounted = record.call or record.tool
+        if mounted is not None:
             placement = next((item.get("placement") for item in self.observers if item["name"] == entry.provider), None)
-            if record.call.placement != placement:
+            if mounted.placement != placement:
                 return f"{entry.evidence} disagrees with the planned observer placement"
         return None
 

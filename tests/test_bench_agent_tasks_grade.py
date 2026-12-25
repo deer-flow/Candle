@@ -5615,6 +5615,381 @@ def test_fixture_observer_installs_as_a_plugin_and_the_preflight_stops_a_wrong_m
         load_extensions([spec.model_copy(update={"config": {"identity": {**plan.observers[0], "name": "fixture:other"}}})])
 
 
+_TOOL_PLACEMENTS = {"tool_raw_results.v1": "tool_raw", "tool_visible_results.v1": "tool_visible"}
+_RAW, _VISIBLE = _TOOL_PLACEMENTS
+
+
+def _tool_plan(*wanted: str) -> evidence.EvidencePlan:
+    """The shape of the fixture providers, without importing the host."""
+    names = {_RAW: "fixture:tool-raw-results", _VISIBLE: "fixture:tool-visible-results"}
+    observers = [_observer(name, provides=(item,), digest="d" * 64, placement=_TOOL_PLACEMENTS[item]) for item, name in names.items()]
+    return evidence.resolve_evidence([_need(item) for item in wanted or names], _catalog(*observers))
+
+
+def _tool_identity(item: str = _RAW, **changes: Any) -> evidence.ToolIdentity:
+    return evidence.ToolIdentity(**{"run_id": "run-01", "caller": "lead", "response_id": "ai-1", "tool_call_id": "call_0", "attempt": 1, "placement": _TOOL_PLACEMENTS[item], **changes})
+
+
+def _tool_message(content: Any = "ok", **changes: Any) -> SimpleNamespace:
+    return SimpleNamespace(**{"type": "tool", "id": "m-1", "tool_call_id": "call_0", "name": "ls", "content": content, "status": "success", "additional_kwargs": {}, **changes})
+
+
+def _collect_tools(directory: Path, plan: evidence.EvidencePlan, *, close: bool = True) -> collector_module.ObservationCollector:
+    """Two calls that share an id and come from different responses, at every planned placement."""
+    collector = collector_module.ObservationCollector(directory, _TRIAL, plan)
+    for identity in plan.observers:
+        collector.register(identity)
+    collector.note_run("run-01")
+    for entry in plan.observed():
+        for response in ("ai-1", "ai-2"):
+            opened = collector.open_tool_call(entry.evidence, _tool_identity(entry.evidence, response_id=response))
+            collector.record_tool(entry.evidence, entry.provider, opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+    if close:
+        collector.close(["run-01"])
+    return collector
+
+
+def _tool_views(directory: Path, plan: evidence.EvidencePlan) -> list[evidence.EvidenceView]:
+    reader = evidence.open_evidence(directory, _TRIAL, plan, [entry.evidence for entry in plan.observed()], run_ids=("run-01",))
+    return [reader.get(entry.evidence) for entry in plan.observed()]
+
+
+@pytest.mark.parametrize("wanted", [(_RAW,), (_VISIBLE,), (_RAW, _VISIBLE)])
+def test_tool_evidence_reads_back_alone_or_together_and_never_merges_a_reused_call_id(tmp_path: Path, wanted):
+    plan = _tool_plan(*wanted)
+    _collect_tools(tmp_path, plan)
+    for item, view in zip(wanted, _tool_views(tmp_path, plan), strict=True):
+        assert (view.state, view.expected, view.basis) == ("complete", None, ())
+        assert [(r.seq, r.tool.response_id, r.tool.tool_call_id, r.tool.attempt, r.tool.turn) for r in view.records] == [(1, "ai-1", "call_0", 1, 1), (2, "ai-2", "call_0", 1, 1)]
+        assert {r.tool.placement for r in view.records} == {_TOOL_PLACEMENTS[item]}
+        assert set(view.records[0].model_dump(mode="json")) == {"record_version", "evidence", "provider", "seq", "trial", "tool", "facts"}
+
+
+def test_tool_records_refuse_another_identity_placement_and_unknown_facts(tmp_path: Path):
+    plan = _tool_plan(_RAW)
+    _collect_tools(tmp_path, plan)
+    row = json.loads((tmp_path / f"observations/{_RAW}.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    call = {"run_id": "run-01", "turn": 1, "caller": "lead", "logical_call": 1, "attempt": 1, "placement": "model_physical"}
+    message = row["facts"]["messages"][0]
+    wrong = [
+        {"tool": None},
+        {"call": call},
+        {"tool": None, "call": call},
+        {"evidence": _VISIBLE},
+        {"evidence": "model_requests.v1"},
+        *({"tool": {**row["tool"], **change}} for change in ({"attempt": 0}, {"tool_call_id": ""}, {"caller": "subagent:"}, {"placement": "tool_visible"}, {"placement": "model_physical"}, {"logical_call": 1})),
+        *({"facts": {**row["facts"], **change}} for change in ({"content": "ok"}, {"outcome": "raised"}, {"outcome": "interrupted"}, {"exception": "ValueError"}, {"result": None}, {"result": "other"})),
+        *({"facts": {**row["facts"], "messages": [{**message, **change}]}} for change in ({"content": "ok"}, {"content_sha256": "ok"}, {"stamp": {"status": "a text, not a status"}}, {"stamp": {"status": "error", "detail": "x"}})),
+    ]
+    assert evidence.ObservationRecord.model_validate(row)
+    for change in wrong:
+        with pytest.raises(ValueError):
+            evidence.ObservationRecord.model_validate(row | change)
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ({"turn": 2}, "run and turn"),
+        ({"turn": None}, "run and turn"),
+        ({"run_id": "run-other"}, "run and turn"),
+        ({"caller": "subagent:general"}, "outside the planned scope"),
+        ({"placement": "tool_visible"}, "is not an observation record"),
+    ],
+)
+def test_manifest_verification_binds_tool_records_to_run_turn_caller_and_placement(tmp_path: Path, change, reason):
+    plan = _tool_plan()
+    _collect_tools(tmp_path, plan)
+    assert evidence.verify_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",)) is None
+    path = tmp_path / f"observations/{_RAW}.jsonl"
+    row = json.loads(path.read_text(encoding="utf-8").splitlines()[0])
+    _rewrite_line(path, {"tool": {**row["tool"], **change}})
+    # Without a new digest the file itself is refused; with one, the identity is.
+    assert "was changed" in evidence.verify_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
+    evidence.restamp_manifest(tmp_path)
+    assert reason in evidence.verify_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
+
+
+def test_tool_records_with_a_tampered_hash_do_not_verify(tmp_path: Path):
+    plan = _tool_plan()
+    _collect_tools(tmp_path, plan)
+    path = tmp_path / f"observations/{_VISIBLE}.jsonl"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace(evidence.canonical_sha256("ok"), "0" * 64, 1), encoding="utf-8", newline="\n")
+    assert path.read_text(encoding="utf-8") != text
+    with pytest.raises(evidence.EvidenceIntegrityError, match="was changed after the collector closed"):
+        _tool_views(tmp_path, plan)
+
+
+def test_a_probe_fixture_of_tool_evidence_is_checked_like_a_record(tmp_path: Path):
+    plan = _tool_plan(_RAW)
+    _collect_tools(tmp_path, plan)
+    row = json.loads((tmp_path / f"observations/{_RAW}.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    row["trial"] = {"execution_id": "0" * 32, "task_id": "t", "arm": "fixture", "rep": 1}
+    check = CheckSpec(id="c", kind="python", fn="probe:c", requires=[_RAW])
+    view = _FixtureReader(tmp_path, "t", check, {_RAW: [row]}).get(_RAW)
+    # A tool result has no count from other sources, so no expected count is made up.
+    assert (view.state, view.expected, len(view.records)) == ("complete", None, 1)
+    with pytest.raises(ValueError):
+        _FixtureReader(tmp_path, "t", check, {_RAW: [{**row, "tool": {**row["tool"], "placement": "tool_visible"}}]})
+
+
+def test_collector_binds_tool_records_to_the_plan(tmp_path: Path):
+    plan = _tool_plan(_RAW)
+    collector = _collect_tools(tmp_path, plan, close=False)
+    facts = evidence.tool_result_facts(_tool_message()).model_dump(mode="json")
+    provider = plan.observed()[0].provider
+    for item, name, identity, reason in (
+        (_VISIBLE, "fixture:tool-visible-results", _tool_identity(_VISIBLE), "not observed"),
+        (_RAW, "fixture:other", _tool_identity(), "planned from"),
+        (_RAW, provider, _tool_identity(caller="subagent:general"), "planned scope"),
+        (_RAW, provider, _tool_identity(_VISIBLE), "is taken at"),
+    ):
+        with pytest.raises(ValueError, match=reason):
+            collector.record_tool(item, name, identity, facts)
+
+
+def test_a_tool_call_without_a_record_never_leaves_complete_evidence(tmp_path: Path):
+    plan = _tool_plan()
+    collector = _collect_tools(tmp_path, plan, close=False)
+    collector.open_tool_call(_RAW, _tool_identity(response_id="ai-3"))
+    collector.close(["run-01"])
+    raw, visible = _tool_views(tmp_path, plan)
+    assert (raw.state, raw.reason, len(raw.records)) == ("partial", collector_module.OPEN_TOOL_CALL, 2)
+    assert (visible.state, visible.reason) == ("complete", "")
+    with pytest.raises(RuntimeError, match="closed"):
+        collector.open_tool_call(_RAW, _tool_identity())
+
+
+def test_salvaged_tool_records_are_kept_up_to_the_damage_and_never_complete(tmp_path: Path):
+    plan = _tool_plan()
+    _collect_tools(tmp_path, plan, close=False)
+    with (tmp_path / f"observations/{_RAW}.jsonl").open("a", encoding="utf-8") as handle:
+        handle.write('{"torn')
+    collector_module.salvage_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
+    for view in _tool_views(tmp_path, plan):
+        assert (view.state, view.reason, len(view.records)) == ("partial", collector_module.NOT_CLOSED, 2)
+
+
+def test_parallel_tool_calls_keep_attempts_and_a_gapless_sequence(tmp_path: Path):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    plan = _tool_plan(_RAW)
+    collector = _collect_tools(tmp_path, plan, close=False)
+    barrier = Barrier(8)
+
+    def run(index: int) -> int:
+        barrier.wait()
+        # Four calls of one response, each run twice.
+        opened = collector.open_tool_call(_RAW, _tool_identity(response_id="ai-3", tool_call_id=f"call_{index % 4}"))
+        collector.record_tool(_RAW, "fixture:tool-raw-results", opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+        return opened.attempt
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sorted(pool.map(run, range(8))) == [1] * 4 + [2] * 4
+    collector.close(["run-01"])
+    (view,) = _tool_views(tmp_path, plan)
+    assert view.complete and [r.seq for r in view.records] == list(range(1, 11))
+    assert sorted((r.tool.tool_call_id, r.tool.attempt) for r in view.records[2:]) == [(f"call_{index}", attempt) for index in range(4) for attempt in (1, 2)]
+
+
+@pytest.mark.deerflow
+def test_tool_result_facts_describe_each_kind_of_return_without_its_content():
+    from langchain_core.messages import HumanMessage, ToolMessage
+    from langgraph.types import Command
+
+    # Outside ASCII, where the host's own content fingerprint is another digest.
+    secret = "the uploaded quarterly numbers of Zürich"
+    meta = {"status": "error", "error_type": None, "source": "tool_return", "recoverable_by_model": True}
+    trail = [{"kind": "externalized", "by": "Budget", "version": "1", "source_sha256": "a" * 64}, {"kind": "sanitized", "by": "S", "version": "1"}]
+    message = ToolMessage(content=secret, id="m-1", tool_call_id="call_0", name="ls", additional_kwargs={"deerflow_tool_meta": meta, "deerflow_tool_transforms": trail, "note": secret})
+    plain = ToolMessage(content=[{"type": "text", "text": secret}], tool_call_id="call_0")
+
+    facts = evidence.tool_result_facts(message)
+    assert "quarterly" not in json.dumps(facts.model_dump(mode="json"))
+    (fact,) = facts.messages
+    assert (facts.result, fact.chars, fact.content_sha256) == ("message", len(secret), evidence.canonical_sha256(secret))
+    assert fact.stamp.model_dump() == {"status": "error", "error_type": None, "source": "tool_return"}
+    assert [(item.kind, item.source_sha256) for item in fact.transforms] == [("externalized", "a" * 64), ("sanitized", None)]
+
+    several = evidence.tool_result_facts(Command(update={"messages": [plain, message, HumanMessage(content=secret)], "artifacts": [secret]}))
+    assert (several.result, [item.message_id for item in several.messages], several.other_messages) == ("command", [None, "m-1"], 1)
+    # An absent stamp is null, never a success.
+    assert (several.messages[0].stamp, several.messages[0].name, several.messages[0].status) == (None, None, "success")
+    pairs = evidence.tool_result_facts(Command(update=[("messages", plain), ("artifacts", [secret])]))
+    assert (pairs.result, len(pairs.messages)) == ("command", 1)
+    listed = evidence.tool_result_facts([message, Command(update={"messages": [plain]})])
+    assert (listed.result, len(listed.messages)) == ("list", 2)
+    # A command without a message and a value of another kind are each named, so neither reads as an empty result.
+    for value, result in ((Command(goto="end"), "command"), (Command(update={"artifacts": []}), "command"), (secret, "other"), (None, "other"), ({"content": secret}, "other")):
+        assert evidence.tool_result_facts(value).model_dump() == {"outcome": "returned", "exception": None, "result": result, "messages": (), "other_messages": 0}
+    # A stamp or a trail of another shape is refused; it must not read as a result without one.
+    for kwargs in ({"deerflow_tool_meta": "error"}, {"deerflow_tool_meta": {}}, {"deerflow_tool_meta": {"status": secret}}, {"deerflow_tool_transforms": [secret]}, {"deerflow_tool_transforms": "trail"}):
+        with pytest.raises((ValueError, TypeError, KeyError)):
+            evidence.tool_result_facts(message.model_copy(update={"additional_kwargs": kwargs}))
+
+
+@pytest.fixture
+def tool_graph(tmp_path: Path):
+    """A real agent graph with DeerFlow's error handling between the two observers."""
+    from deerflow.agents.middlewares.tool_error_handling_middleware import ToolErrorHandlingMiddleware
+    from langchain.agents import create_agent
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+    from langchain_core.messages import AIMessage
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from candle.adapters.deerflow import offline, tool_results
+
+    class Model(GenericFakeChatModel):
+        def bind_tools(self, tools, **kwargs):
+            return self
+
+    # LangChain needs one name per middleware. On a real stack the host's isolation wrapper gives it.
+    class Raw(tool_results.ToolResultObserver):
+        pass
+
+    class Visible(tool_results.ToolResultObserver):
+        pass
+
+    plan = evidence.resolve_evidence([_need(_RAW), _need(_VISIBLE)], _catalog(*(item.descriptor for item in offline.tool_bindings())))
+    collector = collector_module.ObservationCollector(tmp_path / "trial", _TRIAL, plan)
+    for identity in plan.observers:
+        collector.register(identity)
+    collector.note_run("run-01")
+
+    def build(tools: list, *calls: tuple[str, str]):
+        response = AIMessage(content="", id="ai-1", tool_calls=[{"name": name, "args": {}, "id": call_id} for name, call_id in calls])
+        middleware = [Visible(tool_results.visible_descriptor()), ToolErrorHandlingMiddleware(), Raw(tool_results.raw_descriptor())]
+        return create_agent(Model(messages=iter([response, AIMessage(content="done", id="ai-2")])), tools, middleware=middleware, context_schema=dict, checkpointer=InMemorySaver())
+
+    def read():
+        collector.close(["run-01"])
+        return _tool_views(tmp_path / "trial", plan)
+
+    return SimpleNamespace(collector=collector, build=build, read=read, options={"config": {"configurable": {"thread_id": "t"}}, "context": {"run_id": "run-01"}})
+
+
+def _outcomes(view: evidence.EvidenceView) -> list[tuple]:
+    return sorted((r.tool.tool_call_id, r.tool.attempt, r.facts["outcome"], r.facts["exception"]) for r in view.records)
+
+
+@pytest.mark.deerflow
+def test_tool_observers_record_parallel_calls_and_exceptions_on_a_real_graph(tool_graph):
+    import asyncio
+
+    from langchain_core.tools import tool
+
+    started = []
+
+    @tool
+    async def fine() -> str:
+        """Return after both calls have started."""
+        started.append("fine")
+        while len(started) < 2:
+            await asyncio.sleep(0)
+        return "ok"
+
+    @tool
+    async def broken() -> str:
+        """Fail after both calls have started."""
+        started.append("broken")
+        while len(started) < 2:
+            await asyncio.sleep(0)
+        raise LookupError("a secret detail")
+
+    agent = tool_graph.build([fine, broken], ("fine", "a"), ("broken", "b"))
+    with collector_module.activate(tool_graph.collector):
+        state = asyncio.run(agent.ainvoke({"messages": [("user", "go")]}, **tool_graph.options))
+    assert state["messages"][-1].content == "done"
+    raw, visible = tool_graph.read()
+    assert raw.complete and visible.complete
+    assert _outcomes(raw) == [("a", 1, "returned", None), ("b", 1, "raised", "LookupError")]
+    assert _outcomes(visible) == [("a", 1, "returned", None), ("b", 1, "returned", None)]
+    assert "secret" not in "".join(r.model_dump_json() for r in (*raw.records, *visible.records))
+
+
+@pytest.mark.deerflow
+def test_tool_observers_record_a_cancelled_call_and_pass_the_cancellation_on(tool_graph):
+    import asyncio
+
+    from langchain_core.tools import tool
+
+    async def drive():
+        running = asyncio.Event()
+
+        @tool
+        async def slow() -> str:
+            """Never return."""
+            running.set()
+            await asyncio.Event().wait()
+
+        task = asyncio.create_task(tool_graph.build([slow], ("slow", "a")).ainvoke({"messages": [("user", "go")]}, **tool_graph.options))
+        await asyncio.wait_for(running.wait(), 30)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    with collector_module.activate(tool_graph.collector):
+        asyncio.run(drive())
+    for view in tool_graph.read():
+        assert view.complete and _outcomes(view) == [("a", 1, "interrupted", None)]
+
+
+@pytest.mark.deerflow
+def test_tool_observers_count_the_resumed_call_as_the_next_attempt(tool_graph):
+    from langchain_core.tools import tool
+    from langgraph.types import Command, interrupt
+
+    @tool
+    def ask() -> str:
+        """Pause for an answer."""
+        return interrupt("question")
+
+    agent = tool_graph.build([ask], ("ask", "a"))
+    # The synchronous path: ``invoke`` uses ``wrap_tool_call``.
+    with collector_module.activate(tool_graph.collector):
+        assert agent.invoke({"messages": [("user", "go")]}, **tool_graph.options)["__interrupt__"]
+        assert agent.invoke(Command(resume="yes"), **tool_graph.options)["messages"][-1].content == "done"
+    for view in tool_graph.read():
+        assert view.complete and _outcomes(view) == [("a", 1, "interrupted", None), ("a", 2, "returned", None)]
+
+
+@pytest.mark.deerflow
+def test_a_failing_tool_observer_leaves_the_call_alone_and_its_evidence_partial(tool_graph, monkeypatch: pytest.MonkeyPatch):
+    from candle.adapters.deerflow import tool_results
+
+    raw = tool_results.ToolResultObserver(tool_results.raw_descriptor())
+    result, failure = object(), LookupError("tool")
+    request = SimpleNamespace(tool_call={"id": "a", "name": "x"}, state={"messages": []}, runtime=SimpleNamespace(context={"run_id": "run-01"}))
+    seen = []
+
+    def answer(received):
+        seen.append(received)
+        return result
+
+    def fail(received):
+        raise failure
+
+    def broken(*args, **kwargs):
+        raise OSError("disk")
+
+    with collector_module.activate(tool_graph.collector):
+        for name in ("open_tool_call", "record_tool"):
+            with monkeypatch.context() as patched:
+                patched.setattr(tool_graph.collector, name, broken)
+                assert raw.wrap_tool_call(request, answer) is result
+                with pytest.raises(LookupError) as caught:
+                    raw.wrap_tool_call(request, fail)
+                assert caught.value is failure
+    assert seen == [request, request] and all(item is request for item in seen)
+    view, visible = tool_graph.read()
+    assert (view.state, view.records) == ("partial", ()) and "tool observer failed: OSError" in view.reason
+    # The request named no response, which alone makes the attempts unreliable.
+    assert "does not identify its run and response" in view.reason
+    assert visible.state == "complete"
+
+
 def test_ordinary_grade_and_report_of_an_archived_run_name_the_archive_form_and_its_versions(tmp_path: Path, capsys):
     import shlex
 

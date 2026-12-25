@@ -117,7 +117,7 @@ def _coverage(entry: ResolvedEvidence, member: ManifestEntry | None, broken: boo
     """One coverage row of a trial: the status, the record count when it is known, and why it is not complete.
 
     Zero records of a complete entry is ``no_calls_observed`` for evidence of
-    model calls, as before, and ``no_events_confirmed`` for event evidence,
+    model or tool calls, as before, and ``no_events_confirmed`` for event evidence,
     whose zero rests on sources apart from the observer. ``expected`` is the
     count those sources established, for event evidence only.
     """
@@ -132,7 +132,7 @@ def _coverage(entry: ResolvedEvidence, member: ManifestEntry | None, broken: boo
     elif member.status == "partial":
         status, reason = "partial", member.reason
         # A partial entry of event evidence compares its records with ``expected``, so the row shows both.
-        # A partial entry of model calls keeps no count, as before.
+        # A partial entry of model or tool calls keeps no count, as before.
         if identity_kind(entry.evidence) == "event":
             count = member.records
     else:

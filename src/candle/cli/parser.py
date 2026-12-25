@@ -153,5 +153,5 @@ def build_parser() -> argparse.ArgumentParser:
     for command in (validate, plan, run, pipeline):
         command.add_argument("--deerflow-root", type=_output_directory, metavar="PATH", help="Trusted DeerFlow Git checkout with a synced backend/.venv (or CANDLE_DEERFLOW_ROOT)")
     for command in (plan, run, pipeline):
-        command.add_argument("--offline-observers", action="store_true", help="Use the bundled scripted request and compaction observers. Rejects live models.")
+        command.add_argument("--offline-observers", action="store_true", help="Use the bundled scripted request, tool-result and compaction observers. Rejects live models.")
     return parser

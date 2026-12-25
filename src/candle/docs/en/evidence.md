@@ -13,8 +13,10 @@ Ask for the fact the check needs. An evidence ID names a meaning and major versi
 | `conversation_state.v1` | Native `state.json`, lead, when collected | Stored thread state. A trial can lack usable state |
 | `model_requests.v1` | Approved [request fixture](../../adapters/deerflow/observer.py) | Request facts after transformations at the physical model boundary |
 | `context_compaction.v1` | Approved [event fixture](../../adapters/deerflow/compaction.py) | Host-reported compactions reconciled with journal and state |
+| `tool_raw_results.v1` | Approved [tool fixture](../../adapters/deerflow/tool_results.py) at `TOOL_RAW`, lead | How each call that reached the tool node ended, before middleware |
+| `tool_visible_results.v1` | The same fixture at `TOOL_VISIBLE`, lead | How each call ended after middleware, as the conversation receives it |
 
-The [contract](../../core/evidence/contract.py) also names `context_budget.v1`, `tool_raw_results.v1` and `tool_visible_results.v1`. The shipped test adapter supplies no such observers. Tool scenarios join invocation IDs and receipts to state.
+The [contract](../../core/evidence/contract.py) also names `context_budget.v1`. The shipped test adapter supplies no observer for it. No built-in check uses the tool-result evidence yet. Tool scenarios join invocation IDs and receipts to state.
 
 ## Know where a tool result was taken
 
@@ -32,7 +34,25 @@ The stamp is `additional_kwargs.deerflow_tool_meta.status`. A tool can return th
 - Take a final status from the state stamp, not from the journal or from `status`.
 - A message missing from the state is unknown there. It is not a success.
 
-`TOOL_RAW` and `TOOL_VISIBLE` are the matching observer positions. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it once more in a JSON envelope. The `test_position_*` tests check the journal and state facts on a real run.
+`TOOL_RAW` and `TOOL_VISIBLE` are the matching observer positions. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it once more in a JSON envelope. The `test_position_*` tests check the journal, state and observer facts on a real run.
+
+### Read a tool-result record
+
+Both evidences share one record shape. It holds hashes, lengths and labels, never content, arguments or exception text.
+
+| Call | `tool_raw_results.v1` | `tool_visible_results.v1` |
+| --- | --- | --- |
+| The tool returned | `returned`, usually with `stamp: null` | `returned`, with the final stamp and any transforms |
+| The tool raised | `raised` with the exception class | `returned`, a message with `source: exception` |
+| Invalid arguments or unknown tool | `returned` with `status: error`, although no tool ran | `returned` with an error stamp |
+| A middleware refused the call | No record | `returned` with an error stamp |
+| Interrupt or cancellation | `interrupted`, if the call got this far | `interrupted` |
+
+- The `tool` identity names run, turn, caller, `response_id`, `tool_call_id`, `attempt` and placement. A provider can reuse a `tool_call_id` in every response, so join by `response_id` and `tool_call_id` together.
+- `message_id` is null when the tool did not return the message itself. The conversation assigns that ID later.
+- A null `stamp` means no stamp. It is not a success.
+- `result` says whether a message, a command or a list was returned. `other` is a value the record cannot describe.
+- `complete` means that the observer was mounted and noted no gap. No other source confirms the count. A call with no recorded end makes the evidence partial.
 
 ## Declare the requirement
 
@@ -75,7 +95,7 @@ The ordinary entry point's approval list is empty. The adapter approves the test
 
 - `MODEL_LOGICAL` surrounds one decision. `MODEL_PHYSICAL` sees individual attempts after request transformations. Retries can return to the physical boundary. Neither shows the serialized HTTP body, retries inside the SDK, provider acceptance or hidden intermediate middleware variables.
 - [The collector](../../runtime/collector.py) records run, turn, caller, logical call, attempt and placement. The request fixture records ordered roles, content and tool hashes, lengths and approved marker counts. It omits message text. System digests keep content and block order while excluding generated message IDs.
-- The default scope is lead. A caller recorded as `subagent:<name>` must be covered by the plan. Collection and offline replay reject a wrong caller or placement. A host event has an `event` identity and observer `registration` in place of a model `call` and placement.
+- The default scope is lead. A caller recorded as `subagent:<name>` must be covered by the plan. Collection and offline replay reject a wrong caller or placement. A tool result has a `tool` identity and a placement. A host event has an `event` identity and observer `registration` in place of a model `call` and placement.
 - The trial has `observations/manifest.json` and selected `<evidence-id>.jsonl` members. [Manifest verification](../../core/evidence/manifest.py) checks membership, provider, digests, sequence and trial identity. Missing, added, changed or linked members, or an observer set differing from the plan, invalidate this trial. Unaffected pairs can still be scored.
 
 ## Read a verified view

@@ -198,8 +198,8 @@ def verify_manifest(trial_directory: Path, trial: TrialIdentity, plan: EvidenceP
     for evidence, entry in sorted(entries.items()):
         if entry.provider != observed[evidence].provider:
             return f"{evidence} names provider {entry.provider}, the plan selected {observed[evidence].provider}"
-        if identity_kind(evidence) == "call" and (entry.expected is not None or entry.basis):
-            return f"{evidence} observes model calls and claims a count from other sources"
+        if identity_kind(evidence) != "event" and (entry.expected is not None or entry.basis):
+            return f"{evidence} observes calls and claims a count from other sources"
         if entry.file is None:
             if entry.records or entry.status != "missing":
                 return f"{evidence} has no record file and claims {entry.records} records ({entry.status})"
@@ -247,9 +247,10 @@ def _verify_records(path: Path, entry: ManifestEntry, trial: TrialIdentity, run_
         records.append(record)
         if record.trial != trial or record.evidence != entry.evidence or record.provider != entry.provider:
             return f"{name} line {number} names another trial, evidence or provider", []
-        if run_ids is not None and entry.evidence == "model_requests.v1":
-            turn = record.call.turn
-            if not turn or turn > len(run_ids) or record.call.run_id != run_ids[turn - 1]:
+        # An event is bound by ``_verify_events``.
+        made = record.tool or (record.call if entry.evidence == "model_requests.v1" else None)
+        if run_ids is not None and made is not None:
+            if not made.turn or made.turn > len(run_ids) or made.run_id != run_ids[made.turn - 1]:
                 return f"{name} line {number} does not identify its run and turn", []
         if record.seq != len(records):
             return f"{name} line {number} has seq {record.seq}; records are numbered from 1 without gaps", []
