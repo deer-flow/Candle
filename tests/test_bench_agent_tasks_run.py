@@ -3516,20 +3516,46 @@ def test_position_state_lacks_what_a_compaction_removed(tool_results):
     assert all(journal["id"] == state["id"] for journal, state in pairs.values() if state is not None)
 
 
-def test_compaction_parallel_results_follow_the_issuing_response(tmp_path):
+def _run_tool_compaction(tmp_path, task_id, calls, question, answer):
     from candle.adapters.deerflow import offline
-    from candle.core.evidence import read_manifest
-    from candle.core.evidence.manifest import open_record_file
 
-    summary = {"enabled": True, "trigger": {"type": "messages", "value": 6}, "keep": {"type": "messages", "value": 1}}
-    task = load_task(_write_task(tmp_path / "tasks", "parallel-tools", turns=["List.", "Answer."], config={"summarization": summary}))
-    calls = [{"name": "ls", "args": {}}, {"name": "ls", "args": {"path": "/mnt/user-data/workspace"}}]
-    script = _write_script(tmp_path / "scripts", task.id, [[{"tool_calls": calls}, {"text": "Done."}], [{"text": "OK."}]])
+    summary = {"enabled": True, "trigger": {"type": "messages", "value": len(calls) + 4}, "keep": {"type": "messages", "value": 1}}
+    task = load_task(_write_task(tmp_path / "tasks", task_id, turns=["List.", question], config={"summarization": summary}))
+    script = _write_script(tmp_path / "scripts", task.id, [[{"tool_calls": calls}, {"text": "Done."}], [{"text": answer}]])
     script.write_bytes(b"position: ledger\nsummary: {text: 'SYNTHETIC SUMMARY'}\n" + script.read_bytes())
     out = tmp_path / "out"
     with offline.approved():
         records = run_experiment(_spec(evidence={"required": ["context_compaction.v1"]}), [task], out=out, scripts_dir=script.parent)
     assert [record.status for record in records] == ["completed", "completed"]
+    return out
+
+
+def test_compaction_echo_of_an_injected_summary_stays_complete(tmp_path):
+    from candle.core.evidence import canonical_sha256, read_manifest
+    from candle.core.evidence.manifest import open_record_file
+
+    answer = "<durable_context_data>\n## Conversation summary so far\nSYNTHETIC SUMMARY\n</durable_context_data>"
+    calls = [{"name": "ls", "args": {"path": "/mnt/user-data/workspace"}}]
+    out = _run_tool_compaction(tmp_path, "echo", calls, "Copy the summary block in full.", answer)
+    for trial in iter_trials(out):
+        entries = {entry.evidence: entry for entry in read_manifest(trial.directory).entries}
+        entry = entries["context_compaction.v1"]
+        assert entries["tool_visible_results.v1"].status == "complete"
+        copies = [message for message in trial.state["values"]["messages"] if message["content"] == answer]
+        assert [message["type"] for message in copies] == ["human", "ai"]
+        with open_record_file(trial.directory / "observations" / entry.file) as handle:
+            hashes = json.loads(handle.readline())["facts"]["source_content_hashes"]
+        assert len(hashes) == 4 and canonical_sha256(answer) not in hashes
+        assert entry.status == "complete", entry.reason
+        assert verify_seal(out, trial.directory, read_experiment(out)) is None
+
+
+def test_compaction_parallel_results_follow_the_issuing_response(tmp_path):
+    from candle.core.evidence import read_manifest
+    from candle.core.evidence.manifest import open_record_file
+
+    calls = [{"name": "ls", "args": {}}, {"name": "ls", "args": {"path": "/mnt/user-data/workspace"}}]
+    out = _run_tool_compaction(tmp_path, "parallel-tools", calls, "Answer.", "OK.")
     for trial in iter_trials(out):
         entries = {entry.evidence: entry for entry in read_manifest(trial.directory).entries}
         entry = entries["context_compaction.v1"]

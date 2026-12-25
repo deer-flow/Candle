@@ -38,6 +38,7 @@ identifiers. A record is never attributed by its content hashes.
 
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, NamedTuple
@@ -78,6 +79,7 @@ class _Message(NamedTuple):
     order: tuple[int, int]
     call_id: str | None
     response_id: str | None
+    lead: bool
     can_link: bool
 
 
@@ -193,9 +195,9 @@ def compaction_sources(events: Iterable[Mapping[str, Any]] | None, state: Mappin
                 call_id = content["tool_call_id"] if kind == "llm.tool.result" and isinstance(content.get("tool_call_id"), str) else None
                 issuer = issuers.get((run_id, call_id)) if call_id else None
                 # A response comes before its results, even when the journal writes those out of order.
-                order = issuer.order if issuer else (index, -1)
                 can_link = lead and issuer is not None and issuer.lead
-                messages.append(_Message(run_id, kind, canonical_sha256(content["content"]), identifier, order, call_id, issuer.response_id if issuer else None, can_link))
+                order = issuer.order if can_link else (index, -1)
+                messages.append(_Message(run_id, kind, canonical_sha256(content["content"]), identifier, order, call_id, issuer.response_id if issuer else None, lead, can_link))
             if kind != _JOURNAL_EVENT or content.get("action") != _JOURNAL_ACTION:
                 continue
             changes = content.get("changes")
@@ -253,24 +255,38 @@ def _visible_hashes(sources: CompactionSources, records: Sequence[ObservationRec
     return {position: hashes[0] for position, hashes in matches.items() if len(hashes) == 1}
 
 
-def _assignment_problem(sources: CompactionSources, alternatives: dict[int, str], wanted: list[tuple[int | None, str]]) -> str | None:
+def _assignment_problem(sources: CompactionSources, alternatives: dict[int, str], removed: list[tuple[int, str]]) -> str | None:
     """Assign distinct journal positions to the sources of every pass and the retained messages."""
     messages = sources.journal.messages
     candidates: dict[str, list[int]] = {}
     journal_ids = Counter(m.message_id for m in messages)
     state_ids = Counter(key for key, _ in sources.remaining)
-    reserved = {m.message_id: i for i, m in enumerate(messages) if m.message_id and journal_ids[m.message_id] == state_ids[m.message_id] == 1}
+    reserved = {key for key, count in state_ids.items() if key and count == journal_ids[key] == 1}
+    # Sources arrive in pass order. Keep the last deadline for each hash and every
+    # run whose own request may arrive after that deadline.
+    deadlines = {digest: sources.passes[batch].before for batch, digest in removed}
+    requests = {(sources.passes[batch].run_id, digest) for batch, digest in removed}
+    competing = set()
     for i, message in enumerate(messages):
-        candidates.setdefault(message.digest, []).append(i)
-        if i in alternatives and alternatives[i] != message.digest:
-            candidates.setdefault(alternatives[i], []).append(i)
+        if not message.lead or message.message_id in reserved:
+            continue
+        hashes = {message.digest, alternatives.get(i, message.digest)}
+        for digest in hashes:
+            candidates.setdefault(digest, []).append(i)
+            if i < deadlines.get(digest, 0) or (message.kind == _REQUEST_EVENT and (message.run_id, digest) in requests):
+                competing.update(hashes)
+    # An injected state copy matters only if it could occupy a source's position.
+    wanted: list[tuple[int | None, str]] = list(removed)
+    wanted.extend((None, digest) for key, digest in sources.remaining if key not in reserved and digest in competing)
+
+    def order(position: int) -> tuple[int, int]:
+        return messages[position].order
+
     # Try equal parallel results in call order first, even if they finished in reverse.
     for positions in candidates.values():
         if len(positions) > 1:
-            positions.sort(key=lambda i: messages[i].order)
-    # The state can also contain messages the journal never recorded.
-    wanted.extend((None, digest) for key, digest in sources.remaining if key not in reserved and digest in candidates)
-    occupied = set(reserved.values())
+            positions.sort(key=order)
+    occupied = set()
     selected: list[int] = []
     choices = []
     steps = 0
@@ -278,21 +294,19 @@ def _assignment_problem(sources: CompactionSources, alternatives: dict[int, str]
     while len(selected) < len(wanted):
         depth = len(selected)
         batch, digest = wanted[depth]
+        positions = candidates.get(digest, ())
         if len(choices) == depth:
-            choices.append(iter(candidates.get(digest, ())))
-        for position in choices[-1]:
+            start = 0
+            if batch is not None and depth and wanted[depth - 1][0] == batch:
+                start = bisect_right(positions, order(selected[-1]), key=order)
+            choices.append(iter(range(start, len(positions))))
+        for index in choices[-1]:
+            position = positions[index]
             steps += 1
             if steps > _MAX_ASSIGNMENT_STEPS:
                 return "too many equal messages to tell apart"
-            if position in occupied:
+            if position in occupied or (batch is not None and not sources.passes[batch].eligible(position)):
                 continue
-            if batch is not None:
-                message = messages[position]
-                journal = sources.passes[batch]
-                if not journal.eligible(position):
-                    continue
-                if depth and wanted[depth - 1][0] == batch and message.order <= messages[selected[-1]].order:
-                    continue
             selected.append(position)
             occupied.add(position)
             break
@@ -311,7 +325,7 @@ def reconcile_compactions(records: Sequence[ObservationRecord], sources: Compact
     expected = len(sources.passes)
     reasons = []
     alternatives = _visible_hashes(sources, visible) if visible else {}
-    wanted: list[tuple[int | None, str]] = []
+    wanted: list[tuple[int, str]] = []
     named: Counter[str] = Counter()
     if len(records) != expected:
         reasons.append(f"the run journal reports {expected} completed compaction passes and the observer recorded {len(records)}")

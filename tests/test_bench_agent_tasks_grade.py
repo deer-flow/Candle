@@ -5841,6 +5841,11 @@ def _check_compaction_close_and_replay(directory, journal, visible, passes, held
         pytest.param([("raw", "x"), ("q", "raw"), ["raw"], ["x"]], [], 1, True, id="greedy2"),
         pytest.param([("raw", "x"), ("x", "x"), ["x"]], [(None, "raw")], 1, True, id="anonymous"),
         pytest.param([("raw", "x"), ("x", "x"), ["x"]], [(None, "raw"), (None, "x")], 1, False, id="two-anonymous"),
+        pytest.param([("raw", "x"), ["x"], ("echo", "echo")], [(2, "echo"), (None, "echo")], 1, True, id="reserved-echo"),
+        pytest.param([("raw", "x"), ("echo", "echo"), ["x"]], [(None, "echo"), (None, "echo")], 1, True, id="unrelated-echo"),
+        pytest.param([("a", "x"), ["x"], ("late", "x")], [(None, "late"), (None, "late")], 1, True, id="late-echo"),
+        pytest.param([("raw", "x"), ["raw"]], [(None, "x")], 1, False, id="competing-visible"),
+        pytest.param([("raw", "x"), ["x"]], [(None, "raw")], 1, False, id="competing-raw"),
         pytest.param([("x", "x"), ["x"]], [(1, "changed")], 1, False, id="same-id"),
         pytest.param([("a", "first"), ("b", "second"), ["second", "first"]], [], 1, False, id="reversed-responses"),
         pytest.param([("x", "y"), ["y"]], [], 0, False, id="zero"),
@@ -5891,6 +5896,25 @@ def test_compaction_visible_links_require_lead_callers(tmp_path, foreign, with_i
     visible = _visible_result(1, log.run_id, log.events[0]["content"]["id"], call, "preview", message_id if with_id else None)
     log.events.append(_journal(("run-03", 1))[-1])
     _check_compaction_close_and_replay(tmp_path, log.events, [visible], [["preview"]], [], False)
+
+
+@pytest.mark.parametrize("foreign", ["first", "second", "human", "ai"])
+def test_compaction_assignment_excludes_foreign_journal_hashes(tmp_path, foreign):
+    log = synthetic.EventLog(thread_id=_THREAD, run_id="run-03")
+    log.start("human")
+    log.ai("ai")
+    first, second = log.ai("prompt", tool_calls=[{"name": "ls"}] * 2)
+    response = log.events[-1]["content"]["id"]
+    visible = []
+    for call, text in [(second, "second"), (first, "first")]:
+        key = log.tool_result(call, "ls", text)
+        if text != foreign:
+            visible.append(_visible_result(len(visible) + 1, log.run_id, response, call, text, key))
+    row = next(item for item in log.events if item["content"].get("content") == foreign)
+    row["metadata"].update(caller="subagent:foreign", caller_category="subagent")
+    texts = ["first", "second"] if foreign in ("first", "second") else [foreign, "second"]
+    log.events.append(_journal(("run-03", len(texts)))[-1])
+    _check_compaction_close_and_replay(tmp_path, log.events, visible, [texts], [], False)
 
 
 def test_compaction_assignment_of_a_later_request_respects_its_run_and_position(tmp_path):
@@ -5945,9 +5969,10 @@ def test_compaction_assignment_of_random_parallel_conversations():
         assert not check().complete
 
 
-def test_compaction_assignment_of_identical_parallel_results_in_reverse_order(tmp_path):
+@pytest.mark.parametrize("count", [18, 447])
+def test_compaction_assignment_of_identical_parallel_results_in_reverse_order(tmp_path, count):
     log = synthetic.EventLog(thread_id=_THREAD, run_id="run-03")
-    calls = log.ai(tool_calls=[{"name": "ls"}] * 18)
+    calls = log.ai(tool_calls=[{"name": "ls"}] * count)
     response = log.events[-1]["content"]["id"]
     visible = []
     for seq, call in enumerate(reversed(calls), 1):

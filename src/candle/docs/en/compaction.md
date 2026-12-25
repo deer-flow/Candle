@@ -83,7 +83,7 @@ Grade repeats the checks offline using sealed `events.jsonl`, `state.json` and a
 
 A large `grep` result can enter the conversation as a preview. A refusal can appear as plain text while the journal holds a JSON envelope. With [visible results](evidence.md), either hash can identify the same journal entry. Each result must be logged before its pass. Parallel results follow the call order in the issuing response.
 
-Each message ID unique in both the journal and state reserves its entry for the retained message. The collector tries distinct entries for the other retained messages and all passes together. If too many messages look alike and the search reaches its limit, the evidence stays partial. Without usable visible results, the original journal order and hash counts apply.
+With visible results, the collector skips entries attributed to other callers. Each message ID unique in both the journal and state reserves its entry for the retained message. Other retained copies need separate entries only if they could match a source's free entry. If too many messages look alike and the search reaches its limit, the evidence stays partial. Without usable visible results, the original journal order and hash counts apply.
 
 ## Limits of the observation
 
