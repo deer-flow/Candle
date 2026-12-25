@@ -66,7 +66,8 @@ OBSERVED_EVIDENCE: dict[str, str] = {
     "model_requests.v1": "the model request after every request-transforming middleware (MODEL_PHYSICAL); not the serialized HTTP body",
     "context_budget.v1": "the budget a trimming middleware applied, as the observer recorded it; calibration is recorded apart",
     "tool_raw_results.v1": "a tool result at the observation point nearest the tool, before outer middleware processes it (TOOL_RAW). "
-    "The host can already have normalized it or answered the call itself. It does not prove the tool's exact return or that the tool ran, and cannot show a refused call, the final status or the content the conversation kept",
+    "The host can already have normalized it or answered the call itself. "
+    "It does not prove the tool's exact return or that the tool ran, and cannot show a call refused before this position, the final status or the content the conversation kept",
     "tool_visible_results.v1": "a tool result as it enters the conversation (TOOL_VISIBLE); not whether the tool ran, nor the text of a later model request",
     "context_compaction.v1": "a completed compaction as the host reported it to a context-compaction observer: content hashes and counts; never the summary text or the summary model call",
 }
