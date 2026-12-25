@@ -15,7 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from .bundle import TrialBundle, TrialMetrics, TrialRecord
 from .triage import select_stop_reason
@@ -160,36 +160,77 @@ def _reconcile_run(run: Mapping[str, Any] | None, floor: _UsageCounts) -> tuple[
     return rec, True
 
 
-def _tool_meta(message: Mapping[str, Any]) -> Mapping[str, Any]:
-    additional = message.get("additional_kwargs")
-    meta = additional.get(TOOL_META_KEY) if isinstance(additional, Mapping) else None
-    return meta if isinstance(meta, Mapping) else {}
+def _tool_meta(message: Mapping[str, Any], final: Mapping[str, Any] | None) -> Mapping[str, Any]:
+    """Prefer the state stamp. The journal may be the only copy after compaction."""
+    for source in (final, message):
+        if source is None:
+            continue
+        additional = source.get("additional_kwargs")
+        meta = additional.get(TOOL_META_KEY) if isinstance(additional, Mapping) else None
+        if isinstance(meta, Mapping) and "status" in meta:
+            return meta
+    return {}
+
+
+def tool_outcome(message: Mapping[str, Any], *, final: Mapping[str, Any] | None = None) -> Literal["success", "partial_success", "error", "unknown"]:
+    """A tool can return an error with message status 'success'. Only a stamp confirms success."""
+    if stamp := _tool_meta(message, final):
+        status = stamp["status"]
+        return status if status in ("success", "partial_success", "error") else "unknown"
+    if message.get("status") == "error" or (final is not None and final.get("status") == "error"):
+        return "error"
+    return "unknown"
 
 
 def tool_error_type(message: Mapping[str, Any], *, final_meta: Mapping[str, Any] | None = None) -> str | None:
-    """Use the middleware verdict when available, never the tool's output text."""
-    meta = _tool_meta(message)
-    if "status" not in meta and final_meta:
-        meta = final_meta
-    if meta.get("status", message.get("status")) != "error":
+    """Keep the error lookup available to frozen probes. None includes unknown outcomes."""
+    final = {"additional_kwargs": {TOOL_META_KEY: final_meta}} if final_meta else None
+    if tool_outcome(message, final=final) != "error":
         return None
-    error_type = meta.get("error_type")
+    return _error_type(_tool_meta(message, final))
+
+
+def _error_type(stamp: Mapping[str, Any]) -> str:
+    error_type = stamp.get("error_type")
     return error_type.strip() if isinstance(error_type, str) and error_type.strip() else "unknown"
 
 
-def _final_tool_metadata(state: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
-    """Middleware can stamp the state after the journal has recorded the result."""
+def _unique_messages(messages: Sequence[Mapping[str, Any]], key: str) -> dict[str, Mapping[str, Any] | None]:
+    """Index all messages, including unstamped ones. A repeated key cannot identify a result."""
+    index: dict[str, Mapping[str, Any] | None] = {}
+    for message in messages:
+        value = message.get(key)
+        if isinstance(value, str) and value:
+            index[value] = None if value in index else message
+    return index
+
+
+def _tool_errors(journal: list[Mapping[str, Any]], state: Mapping[str, Any] | None) -> tuple[int | None, dict[str, int]]:
+    """Count each journal result once. The state may have a later stamp or have lost the message."""
     values = state.get("values") if isinstance(state, Mapping) else None
     messages = values.get("messages") if isinstance(values, Mapping) else None
-    stamps = {}
-    if isinstance(messages, list):
-        for message in messages:
-            if not isinstance(message, Mapping) or message.get("type") != "tool":
-                continue
-            call_id = message.get("tool_call_id")
-            if isinstance(call_id, str) and call_id and (meta := _tool_meta(message)):
-                stamps[call_id] = meta
-    return stamps
+    tools = [m for m in messages if isinstance(m, Mapping) and m.get("type") == "tool"] if isinstance(messages, list) else []
+    by_id = _unique_messages(tools, "id")
+    by_call = _unique_messages(tools, "tool_call_id")
+    journal_calls = _unique_messages(journal, "tool_call_id")
+    complete = True
+    types: dict[str, int] = {}
+    for message in journal:
+        message_id = message.get("id")
+        final = by_id.get(message_id) if isinstance(message_id, str) else None
+        call_id = message.get("tool_call_id")
+        if final is None and isinstance(call_id, str) and journal_calls.get(call_id) is not None:
+            candidate = by_call.get(call_id)
+            if candidate is not None and (not message_id or not candidate.get("id")):
+                final = candidate
+
+        outcome = tool_outcome(message, final=final)
+        if outcome == "unknown":
+            complete = False
+        elif outcome == "error":
+            error_type = _error_type(_tool_meta(message, final))
+            types[error_type] = types.get(error_type, 0) + 1
+    return sum(types.values()) if complete else None, dict(sorted(types.items()))
 
 
 def extract_metrics_from_data(
@@ -200,11 +241,9 @@ def extract_metrics_from_data(
     state: Mapping[str, Any] | None = None,
 ) -> TrialMetrics:
     """Compute metrics from the journal, supplementing tool results with final state."""
-    stamps = _final_tool_metadata(state)
     lead_turns = 0
     tool_calls = 0
-    tool_errors = 0
-    tool_error_types: dict[str, int] = {}
+    tool_results: list[Mapping[str, Any]] = []
     lead_input_tokens = 0
     cache_read_tokens: int | None = 0
     llm_latency_ms = 0
@@ -250,15 +289,7 @@ def extract_metrics_from_data(
                 floor.middleware_tokens += tot_tok
 
         elif event_type == "llm.tool.result":
-            if not isinstance(content, Mapping):
-                continue
-            # Count journal entries once, including results compacted out of state.
-            call_id = content.get("tool_call_id")
-            final_meta = stamps.get(call_id) if isinstance(call_id, str) else None
-            err_type = tool_error_type(content, final_meta=final_meta)
-            if err_type is not None:
-                tool_errors += 1
-                tool_error_types[err_type] = tool_error_types.get(err_type, 0) + 1
+            tool_results.append(content if isinstance(content, Mapping) else {})
 
     totals = _UsageCounts()
     usage_complete = True
@@ -351,13 +382,14 @@ def extract_metrics_from_data(
 
     wall_seconds = float(record.wall_seconds) if record is not None else 0.0
     stop_reason = select_stop_reason(runs)
+    tool_errors, tool_error_types = _tool_errors(tool_results, state)
 
     return TrialMetrics(
         llm_calls=totals.llm_calls,
         lead_turns=lead_turns,
         tool_calls=tool_calls,
         tool_errors=tool_errors,
-        tool_error_types=dict(sorted(tool_error_types.items())),
+        tool_error_types=tool_error_types,
         input_tokens=totals.input_tokens,
         output_tokens=totals.output_tokens,
         total_tokens=totals.total_tokens,

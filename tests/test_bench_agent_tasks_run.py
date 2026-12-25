@@ -39,6 +39,7 @@ from candle.core.bundle import (
     USER_DATA_MANIFEST_FILE,
     ArmRecord,
     ExperimentRecord,
+    GradeRecord,
     TrialBundle,
     arm_dir,
     iter_trials,
@@ -3266,6 +3267,7 @@ class _ToolResults(dict):
     def __init__(self):
         super().__init__()
         self.bundles: dict[str, TrialBundle] = {}
+        self.grades: dict[str, GradeRecord] = {}
 
 
 @pytest.fixture(scope="module")
@@ -3275,6 +3277,8 @@ def tool_results(tmp_path_factory):
     The control arm keeps the whole conversation. The treatment arm plays the
     same script and compacts, so its state lacks the early messages.
     """
+    from candle.adapters.deerflow import offline
+
     root = tmp_path_factory.mktemp("positions")
     outputs = "/mnt/user-data/outputs"
     note = f"{outputs}/note.txt"
@@ -3300,17 +3304,22 @@ def tool_results(tmp_path_factory):
         "clarification": call("ask_clarification", question="Which output?"),
     }
     summarization = {"trigger": {"type": "messages", "value": 12}, "keep": {"type": "messages", "value": 2}}
-    task = load_task(_write_task(root / "tasks", "positions", config={"summarization": summarization}))
+    check = {"id": "tool-result-seen", "kind": "python", "fn": "probe:tool_result_seen", "params": {"tool": "ls"}, "requires": ["model_requests.v1", "conversation_state.v1"]}
+    directory = _write_task(root / "tasks", "positions", config={"summarization": summarization}, checks=[check])
+    shutil.copyfile(load_tasks(["system-stable-tool-result"])[0].probe_path, directory / "probe.py")
+    task = load_task(directory)
     spec = _spec(declared_lever="summarization.enabled", arms={arm: {"config": {"summarization": {"enabled": enabled}}} for arm, enabled in [("control", False), ("treatment", True)]})
     # The compaction removes scripted ids from the conversation, so the script keeps its own position.
     script = {"position": "ledger", "summary": {"text": "SYNTHETIC SUMMARY"}, "turns": [[*steps.values(), {"text": "Done."}]]}
     (root / "scripts").mkdir()
     (root / "scripts/positions.yaml").write_text(yaml.safe_dump(script), encoding="utf-8", newline="\n")
-    records = run_experiment(spec, [task], out=root / "out", scripts_dir=root / "scripts")
+    with offline.approved():
+        records = run_experiment(spec, [task], out=root / "out", scripts_dir=root / "scripts")
     assert [record.status for record in records] == ["completed", "completed"]
     # The scripted model names a call by its turn, step and index.
     calls = {f"call_0_{index}_0": key for index, key in enumerate(steps)}
     results = _ToolResults()
+    results.grades = {grade.arm: grade for grade in grade_output(root / "out")}
     for bundle in iter_trials(root / "out"):
         results.bundles[bundle.record.arm] = bundle
         journal = [event["content"] for event in bundle.events if event["event_type"] == "llm.tool.result"]
@@ -3340,6 +3349,23 @@ def test_position_only_the_state_stamp_marks_a_missing_directory_from_ls(tool_re
     assert journal["content"].startswith("Error: Directory not found:")
     assert (journal["status"], _stamp(journal)) == ("success", None)
     assert (state["status"], _stamp(state)) == ("success", "error")
+
+
+def test_position_tool_errors_count_the_failed_ls_and_the_probe_rejects_it(tool_results):
+    failures = {key for key, (_, message) in tool_results["control"].items() if _stamp(message) == "error"}
+    assert {"error-text", "invalid-arguments"} <= failures
+    assert "read-error-data" not in failures
+    grade = tool_results.grades["control"]
+    assert grade.metrics.tool_errors == len(failures)
+    assert grade.passed is False
+    (check,) = grade.checks
+    assert check.error is None and check.passed is False
+    assert check.fields["results"] == 2 and check.fields["ok_results"] == 0
+    assert any(check.fields["envelopes"])
+    compacted = tool_results.grades["treatment"]
+    assert compacted.metrics.tool_errors is None
+    assert sum(compacted.metrics.tool_error_types.values()) == sum(journal["status"] == "error" for journal, _ in tool_results["treatment"].values())
+    assert "tool_errors" in compacted.flags
 
 
 def test_position_a_stamp_in_the_journal_can_come_from_the_tool_itself(tool_results):

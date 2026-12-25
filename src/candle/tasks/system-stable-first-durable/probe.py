@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from candle.core.metrics import tool_error_type
+from candle.core.metrics import tool_outcome
 
 EVIDENCE = "model_requests.v1"
 
@@ -62,7 +62,7 @@ def tool_result_seen(ctx: Any) -> dict[str, Any]:
     calls = [call for message in _messages(ctx) if message.get("type") == "ai" for call in message.get("tool_calls") or [] if call.get("name") == tool]
     results = [message for message in _messages(ctx) if message.get("type") == "tool" and message.get("name") == tool]
     ids = {call["id"] for call in calls if call.get("id")}
-    ok = [message for message in results if tool_error_type(message) is None and message.get("tool_call_id") in ids]
+    ok = [message for message in results if tool_outcome(message) in ("success", "partial_success") and message.get("tool_call_id") in ids]
     succeeded = {message["tool_call_id"] for message in ok}
     records = _requests(ctx)
     envelopes = _counts(records, "tool_result_envelope")
@@ -81,7 +81,7 @@ def tool_result_seen(ctx: Any) -> dict[str, Any]:
     return {
         "passed": passed,
         "fields": {"tool": tool, "calls": len(calls), "results": len(results), "ok_results": len(ok), "requests_with_result": carried, "envelopes": envelopes},
-        "detail": "" if passed else f"{tool} was not called, failed, or its result never reached a request",
+        "detail": "" if passed else f"No request showed a confirmed successful result for {tool}",
     }
 
 

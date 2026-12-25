@@ -48,7 +48,7 @@ from candle.core.checks import _fixture_evidence, _FixtureReader, run_check, val
 from candle.core.evidence import manifest as evidence_manifest
 from candle.core.evidence.contract import ObserverPlacement
 from candle.core.grade import grade_output, grade_trial
-from candle.core.metrics import extract_metrics, extract_metrics_from_data
+from candle.core.metrics import extract_metrics, extract_metrics_from_data, tool_error_type, tool_outcome
 from candle.core.report import build_report
 from candle.core.spec import TASKS_DIR, Budget, CheckSpec, TaskSpec, load_task, load_tasks, task_grader_digest, task_input_digest
 from candle.runtime import collector as collector_module
@@ -761,28 +761,108 @@ def test_timeout_outside_run_phase_or_without_runs_is_blocked_as_harness_timeout
     assert "harness_timeout" not in g_run.flags
 
 
+@pytest.mark.parametrize(
+    ("status", "stamp", "outcome", "count"),
+    [
+        ("success", "success", "success", 0),
+        ("error", "partial_success", "partial_success", 0),
+        ("success", "error", "error", 1),
+        ("error", None, "error", 1),
+        ("success", None, "unknown", None),
+    ],
+)
+def test_tool_errors_follow_the_stamp_even_without_state(status, stamp, outcome, count):
+    message = {"type": "tool", "status": status, "content": "Error: file data"}
+    if stamp:
+        message["additional_kwargs"] = {"deerflow_tool_meta": {"status": stamp}}
+    metrics = extract_metrics_from_data([{"event_type": "llm.tool.result", "content": message}], [])
+    assert tool_outcome(message) == outcome
+    assert metrics.tool_errors == count
+    assert metrics.tool_error_types == ({"unknown": 1} if count else {})
+    # Older staged probes import this function by name.
+    assert tool_error_type(message) == ("unknown" if count else None)
+
+
+def test_tool_errors_match_messages_when_turns_reuse_a_call_id():
+    events = []
+    ids = []
+    for turn in ("first", "second"):
+        log = synthetic.EventLog(run_id=turn)
+        log.start(turn)
+        (call,) = log.ai(tool_calls=[{"id": "call_0", "name": "ls"}])
+        ids.append(log.tool_result(call, "ls"))
+        log.finish()
+        events.extend(log.events)
+
+    assert ids[0] != ids[1]
+    state = synthetic.tool_state(events, errors={ids[1]: "missing"})
+    metrics = extract_metrics_from_data(events, [], state=state)
+    assert metrics.tool_errors == 1
+    assert metrics.tool_error_types == {"missing": 1}
+
+    # Only the second message survived compaction.
+    state["values"]["messages"] = [message for message in state["values"]["messages"] if message.get("id") == ids[1]]
+    metrics = extract_metrics_from_data(events, [], state=state)
+    assert metrics.tool_errors is None
+    assert metrics.tool_error_types == {"missing": 1}
+
+
+@pytest.mark.parametrize(
+    ("journal_ids", "state_ids", "expected"),
+    [
+        (["one"], [None], 1),
+        ([None], ["one"], 1),
+        ([None], [None], 1),
+        (["one"], ["two"], None),
+        (["one", "two"], [None], None),
+        ([None], ["one", "two"], None),
+    ],
+)
+def test_tool_errors_fall_back_only_for_a_unique_call_with_a_missing_id(journal_ids, state_ids, expected):
+    result = {"type": "tool", "name": None, "tool_call_id": "call_0", "status": "success"}
+    events = [{"event_type": "llm.tool.result", "content": result | {"id": key}} for key in journal_ids]
+    messages = [result | {"id": key, "name": "present_files"} for key in state_ids]
+    # Even an unstamped copy makes a call id ambiguous.
+    messages[-1]["additional_kwargs"] = {"deerflow_tool_meta": {"status": "error", "error_type": "missing"}}
+    metrics = extract_metrics_from_data(events, [], state=synthetic.thread_state(messages=messages))
+    assert metrics.tool_errors == expected
+    assert metrics.tool_error_types == ({"missing": 1} if expected else {})
+
+
+@pytest.mark.parametrize("state", [None, synthetic.thread_state()])
+def test_tool_errors_keep_known_failures_and_flag_when_a_result_is_unknown(tmp_path: Path, state):
+    log = synthetic.EventLog()
+    log.start("check tools")
+    log.tool_result("gone", "ls", "OK", stamped=False)
+    log.tool_result("blocked", "write_file", error_type="denied")
+    log.finish()
+    directory = synthetic.write_trial(tmp_path, task_id=SALES, events=log.events, state=state)
+    assert (directory / STATE_FILE).exists() == (state is not None)
+    (grade,) = grade_output(tmp_path)
+    assert grade.metrics.tool_errors is None
+    assert grade.metrics.tool_error_types == {"denied": 1}
+    assert "tool_errors" in grade.flags
+    assert read_grades(tmp_path) == [grade]
+
+
 def test_tool_errors_use_late_stamps_and_keep_compacted_results(tmp_path: Path):
     log = synthetic.EventLog()
     log.start("check tools")
     log.tool_result("gone", "ls", error_type="denied")
-    log.tool_result("late", "ls", "Error: missing directory", stamped=False)
-    log.tool_result("text", "read_file", "Error: a line in a file", stamped=False)
+    late = log.tool_result("late", "ls", "Error: missing directory")
+    log.tool_result("text", "read_file", "Error: a line in a file", stamped=True)
     log.finish(delivered=[])
 
     # The first result has been compacted away. Only the final state has the
     # middleware stamp for the second, whose journal status was success.
-    state = synthetic.thread_state(
-        messages=[
-            {
-                "type": "tool",
-                "name": "ls",
-                "tool_call_id": "late",
-                "status": "success",
-                "additional_kwargs": {"deerflow_tool_meta": {"status": "error", "error_type": "missing"}},
-            },
-            {"type": "tool", "name": "read_file", "tool_call_id": "text", "status": "success", "content": "Error: a line in a file"},
-        ]
-    )
+    state = synthetic.tool_state(log.events, errors={late: "missing"})
+    messages = state["values"]["messages"]
+    state["values"]["messages"] = [message for message in messages if message.get("tool_call_id") != "gone"]
+    journal = next(event["content"] for event in log.events if event["event_type"] == "llm.tool.result" and event["content"]["id"] == late)
+    final = next(message for message in messages if message.get("id") == late)
+    assert journal["status"] == final["status"] == "success"
+    assert journal["additional_kwargs"] == {}
+    assert final["additional_kwargs"]["deerflow_tool_meta"]["status"] == "error"
     (task,) = load_tasks([SALES])
     bundle = TrialBundle(synthetic.write_trial(tmp_path, task_id=task.id, events=log.events, state=state))
     for metrics in (extract_metrics(bundle), grade_trial(bundle, task).metrics):
@@ -947,7 +1027,7 @@ def test_metrics_extracts_tokens_cache_tool_errors_callers_and_handles_missing_k
 @pytest.mark.parametrize(
     "planned,expected_sha256",
     [
-        (True, "1b4f884c0ad49698b2dacd31b2327ca2d3ef4612ad730adba28a1c6f105d566c"),
+        (True, "ab3bae6bbfa7c701c5b296c33f04ba8d83b34d31b9ec08284251651606ebfc2a"),
         (False, "79cb5351595dac22e0d43053beb2a5558a25619b583545e82f9b7913b2265877"),
     ],
     ids=["planned", "without-plan"],
@@ -2459,7 +2539,6 @@ def _make_valid_planned_output(
                     events=ev,
                     runs=[synthetic.run_record(ev, status="success")],
                     files={rel_path: ref_text},
-                    state=synthetic.thread_state(task.turns[0]),
                 )
     return out
 
@@ -3387,7 +3466,7 @@ def test_base_environment_plans_and_grades_retain_their_bytes(tmp_path, monkeypa
     from candle.core import environment
 
     # The environment and plan digests come from bbed6641c6. Grade digests
-    # include the seals of the current Gateway event order and explicit cache zero.
+    # include seals over the journal, stamped tool state and explicit cache zero.
     monkeypatch.setattr(synthetic, "new_execution_id", lambda: "1" * 32)
     monkeypatch.setattr(environment, "PROFILES_DIR", tmp_path / "absent")
     historical = {
@@ -3406,8 +3485,8 @@ def test_base_environment_plans_and_grades_retain_their_bytes(tmp_path, monkeypa
     docker = tmp_path / "docker"
     _sealed_docker_pair(docker, historical=historical)
     for out, plan_sha, grades_sha in (
-        (legacy, "9fa1f44d8f9c604c1e62d270b8eb45b2bceb3c411417dc9d23e957093ea0f76d", "f5b2c3778fcb32b4e49f4d81faa412648412b222266d02201937be32edece9f1"),
-        (docker, "5a646375e48ea4593f136231796c7f66f98ca569292c50db906dc56e74f9ea05", "a5f22d511b585eb0049b8d481ba3de535b62b681f732ce1882ae9920f22cd1aa"),
+        (legacy, "9fa1f44d8f9c604c1e62d270b8eb45b2bceb3c411417dc9d23e957093ea0f76d", "3d0b05be86e40cb65187d6197b12b42cc9782f6e45dec8745b2c3c8d2bd87a76"),
+        (docker, "5a646375e48ea4593f136231796c7f66f98ca569292c50db906dc56e74f9ea05", "a85df60600d520fb3b406c525b3c763f7860d609210dcb9f29d00f6be27001f5"),
     ):
         assert hashlib.sha256((out / EXPERIMENT_FILE).read_bytes()).hexdigest() == plan_sha
         assert read_experiment(out).model_dump(mode="json") == read_json(out / EXPERIMENT_FILE)
