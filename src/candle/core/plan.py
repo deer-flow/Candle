@@ -95,6 +95,8 @@ _SECRET_WORDS = frozenset({"key", "token", "secret", "password", "passwd", "auth
 # patched by an experiment. ``header`` is not one of them: ``X-Auth-Header``
 # holds what it names.
 _DESCRIBING_LAST_WORDS = frozenset({"env", "name", "names", "url", "uri", "endpoint", "method", "type", "mode", "strategy", "counting", "count", "usage", "limit", "budget", "path", "file", "dir", "prefix", "ttl", "id", "enabled"})
+# Match the exact scalar type because bool is a subclass of int.
+_SETTING_TYPES = {"trim_tokens_to_summarize": int, "tokens_per_minute": int, "redact_api_key": bool}
 # A mapping under a key that ends in one of these holds HTTP headers. Any
 # header can carry a credential, so every string in it must be a reference.
 _HEADER_WORDS = frozenset({"header", "headers"})
@@ -164,14 +166,15 @@ def literal_secrets(value: Any, path: str = "", *, secret: bool = False, headers
     provider as written; the variable must hold the whole value. The value
     itself never appears in the result.
 
-    A false positive costs nothing but a variable: any value can be given by
-    reference.
+    The exact types in ``_SETTING_TYPES`` apply at the mapping entry, so
+    these exceptions cannot exempt list items or override a secret ancestor.
     """
     found: list[str] = []
     if isinstance(value, Mapping):
         for item_key, item in value.items():
             in_headers = headers or (_header_key(item_key) and isinstance(item, Mapping))
-            below = secret or in_headers or _secret_key(item_key)
+            setting = type(item) is _SETTING_TYPES.get(item_key)
+            below = secret or in_headers or (not setting and _secret_key(item_key))
             found += literal_secrets(item, f"{path}.{item_key}" if path else str(item_key), secret=below, headers=in_headers, key=item_key)
     elif isinstance(value, list):
         for index, item in enumerate(value):
