@@ -23,7 +23,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .contract import Caller, ObserverPlacement, canonical_sha256, parse_evidence_id
+from .contract import Caller, ObserverPlacement, parse_evidence_id
 
 RECORD_VERSION = 1
 
@@ -230,7 +230,7 @@ Label = Annotated[str, Field(pattern=r"^[A-Za-z0-9_.:-]{1,80}$")]
 
 
 class ToolStamp(BaseModel):
-    """The host's own verdict on a result, ``additional_kwargs.deerflow_tool_meta``."""
+    """The host's own verdict on a result."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -240,7 +240,7 @@ class ToolStamp(BaseModel):
 
 
 class ToolTransform(BaseModel):
-    """One entry of ``additional_kwargs.deerflow_tool_transforms``.
+    """One change the host says it made to a result.
 
     ``source_sha256`` is the host's own fingerprint of the content it replaced.
     It can differ from ``content_sha256`` of the same content, for example for
@@ -278,17 +278,14 @@ class ToolMessageFact(BaseModel):
 class ToolResultFacts(BaseModel):
     """``tool_raw_results.v1`` and ``tool_visible_results.v1``: how one tool call ended at a placement.
 
-    TOOL_RAW shows what came back before any middleware worked on it. It cannot
-    show the final status or the content the conversation kept, and it does not
-    prove that the tool ran: the agent's tool node answers invalid arguments
-    and unknown tools itself, inside this placement, and so does the
-    middleware that answers ``ask_clarification``. A call that a middleware
-    refused has no record here.
+    TOOL_RAW shows what came back before the host worked on it. It cannot show
+    the final status or the content the conversation kept, and it does not
+    prove that the tool ran: the host can answer a call itself inside this
+    placement. A call refused before this placement has no record here.
 
-    TOOL_VISIBLE shows the result after every middleware, on its way into the
-    conversation. It cannot show whether the tool ran, nor the text of a later
-    model request, which may wrap the result once more. An exception that a
-    middleware turned into a message is a returned message here.
+    TOOL_VISIBLE shows the result on its way into the conversation. It cannot
+    show whether the tool ran, nor the text of a later model request. An
+    exception that the host turned into a message is a returned message here.
 
     ``interrupted`` is a call without a result: the graph paused or left it,
     or the run was cancelled. No content, argument or exception text is kept.
@@ -405,7 +402,7 @@ def sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
 
 
-def _content_text(content: Any) -> str:
+def content_text(content: Any) -> str:
     return content if isinstance(content, str) else json.dumps(content, ensure_ascii=False, sort_keys=True, default=str)
 
 
@@ -415,7 +412,7 @@ def _blocks(content: Any) -> list[str]:
         return [content]
     if isinstance(content, Sequence):
         return [item.get("text", "") if isinstance(item, Mapping) else str(item) for item in content]
-    return [_content_text(content)]
+    return [content_text(content)]
 
 
 def system_digest(contents: Iterable[Any]) -> tuple[str | None, int]:
@@ -475,9 +472,9 @@ def model_request_facts(
     system_contents = [*system, *(_content(message) for message in messages if _role(message) == "system")]
     digest, blocks = system_digest(system_contents)
     facts = []
-    texts = [_content_text(content) for content in system_contents]
+    texts = [content_text(content) for content in system_contents]
     for index, message in enumerate(messages):
-        text = _content_text(_content(message))
+        text = content_text(_content(message))
         texts.append(text)
         facts.append(MessageFact(index=index, role=_role(message), chars=len(text), sha256=sha256_text(text), tool_call_ids=_call_ids(message)))
     names = []
@@ -489,73 +486,3 @@ def model_request_facts(
     counted = {name: sum(text.count(literal) for text in texts) for name, literal in sorted((markers or {}).items())}
     tokens = _token_split(messages, list(system_messages), token_counter) if token_counter is not None else None
     return ModelRequestFacts(messages=tuple(facts), system_sha256=digest, system_blocks=blocks, tools_sha256=sha256_text(json.dumps(sorted(names))), tool_names=tuple(sorted(names)), markers=counted, tokens=tokens)
-
-
-def _tool_message_fact(message: Any) -> ToolMessageFact:
-    if isinstance(message, Mapping):
-        # LangGraph accepts message dictionaries inside Command updates.
-        kwargs = {**message, **message.get("additional_kwargs", {})}
-        message_id, call_id, name = message.get("id"), message["tool_call_id"], message.get("name")
-        content, status = message["content"] or "", kwargs.get("status", "success")
-    else:
-        kwargs = message.additional_kwargs or {}
-        message_id, call_id, name = message.id, message.tool_call_id, message.name
-        content, status = message.content, message.status
-    # Read as they are: a stamp or a trail of another shape fails validation
-    # and becomes a gap. It must not read as a result without one.
-    stamp = kwargs.get("deerflow_tool_meta")
-    if stamp is not None:
-        stamp = ToolStamp(status=stamp["status"], error_type=stamp.get("error_type"), source=stamp.get("source"))
-    trail = kwargs.get("deerflow_tool_transforms", [])
-    # Never consume an iterator belonging to the caller.
-    if not isinstance(trail, list) or not all(isinstance(item, dict) for item in trail):
-        raise ValueError("a tool transform trail must be a list of objects")
-    transforms = tuple(ToolTransform(kind=item["kind"], by=item.get("by"), version=item.get("version"), source_sha256=item.get("source_sha256")) for item in trail)
-    return ToolMessageFact(
-        message_id=message_id,
-        tool_call_id=call_id,
-        name=name,
-        chars=len(_content_text(content)),
-        content_sha256=canonical_sha256(content),
-        status=status,
-        stamp=stamp,
-        transforms=transforms,
-    )
-
-
-def _command_messages(command: Any) -> list[Any] | None:
-    """The messages in a ``Command``'s update, or ``None`` when the update cannot be read."""
-    update = command.update
-    if update is None:
-        return []
-    if isinstance(update, Mapping):
-        found = [update["messages"]] if "messages" in update else []
-    elif isinstance(update, (list, tuple)) and all(isinstance(item, tuple) and len(item) == 2 for item in update):
-        found = [value for key, value in update if key == "messages"]
-    else:
-        return None
-    return [message for value in found for message in (value if isinstance(value, list) else [value])]
-
-
-def tool_result_facts(result: Any) -> ToolResultFacts:
-    """Digest what a tool call returned. No content leaves this function.
-
-    A tool returns a ``ToolMessage``, or a ``Command`` whose update can hold
-    several, or a list of both. Types are told apart by their shape, because
-    this module imports no model SDK.
-    """
-    listed = isinstance(result, list)
-    messages: list[Any] = []
-    for item in result if listed else [result]:
-        if _role(item) == "tool" and hasattr(item, "tool_call_id"):
-            messages.append(item)
-        elif hasattr(item, "update") and hasattr(item, "goto"):
-            held = _command_messages(item)
-            if held is None:
-                return ToolResultFacts(outcome="returned", result="other")
-            messages.extend(held)
-        else:
-            return ToolResultFacts(outcome="returned", result="other")
-    kind = "list" if listed else "message" if messages and messages[0] is result else "command"
-    tools = [message for message in messages if (message.get("role", message.get("type")) if isinstance(message, Mapping) else _role(message)) == "tool"]
-    return ToolResultFacts(outcome="returned", result=kind, messages=tuple(_tool_message_fact(message) for message in tools), other_messages=len(messages) - len(tools))

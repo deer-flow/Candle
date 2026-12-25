@@ -23,7 +23,8 @@ from langchain.agents.middleware import AgentMiddleware
 from langchain_core.messages import AIMessage
 from langgraph.errors import GraphBubbleUp
 
-from candle.core.evidence import ProviderDescriptor, ToolIdentity, ToolResultFacts, tool_result_facts
+from candle.adapters.deerflow import tool_facts
+from candle.core.evidence import ProviderDescriptor, ToolIdentity, ToolResultFacts
 from candle.runtime import collector
 
 RAW_EVIDENCE = "tool_raw_results.v1"
@@ -102,7 +103,7 @@ class ToolResultObserver(AgentMiddleware):
         active, tool = opened
         try:
             if error is None:
-                facts = tool_result_facts(result)
+                facts = tool_facts.tool_result_facts(result)
             elif isinstance(error, GraphBubbleUp) or not isinstance(error, Exception):
                 # The graph paused or left the call, or the run was cancelled.
                 facts = ToolResultFacts(outcome="interrupted")

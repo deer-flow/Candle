@@ -45,20 +45,17 @@ ObserverRegistration = Literal["context_compaction_observer"]
 # Evidence the trial already collects. They need no observer and add nothing
 # to the evidence plan's observer list. The text says where each is taken and
 # what it cannot prove; it is descriptive and enters no provider identity.
+# It holds for any host. How one host reaches a position belongs to its adapter.
 # The scope is what the file can show: the files any caller wrote, but only
 # the lead agent's own events and thread.
 NATIVE_EVIDENCE: dict[str, tuple[str, tuple[Caller, ...]]] = {
     "artifacts.v1": ("user-data/ and user-data.manifest.json, taken after the last run; not who wrote a file, when, or whether it was presented", ("lead", "subagent")),
-    # on_tool_end records the result before middleware processes it, including
-    # validation errors handled by str_replace. Without that callback, the
-    # journal can recover a visible lead result from a model request (ls with
-    # no path) or the root graph output (ask_clarification).
     "run_events.v1": (
-        "DeerFlow records events during execution. Candle exports events.jsonl and runs.json after all turns. Tool results from callbacks, requests or root graph output cannot establish final status or retained content.",
+        "events.jsonl and runs.json, recorded during execution and exported after all turns; a tool result here can predate its processing, so not its final status and not the content the conversation kept",
         ("lead",),
     ),
     "conversation_state.v1": (
-        "state.json, the thread after the last run, with tool results as middleware left them; a trial may lack it; not the raw return, and not a message a compaction removed",
+        "state.json, the thread after the last run, with tool results as the conversation kept them; a trial may lack it; not the raw return, and not a message a compaction removed",
         ("lead",),
     ),
 }
@@ -68,9 +65,8 @@ NATIVE_EVIDENCE: dict[str, tuple[str, tuple[Caller, ...]]] = {
 OBSERVED_EVIDENCE: dict[str, str] = {
     "model_requests.v1": "the model request after every request-transforming middleware (MODEL_PHYSICAL); not the serialized HTTP body",
     "context_budget.v1": "the budget a trimming middleware applied, as the observer recorded it; calibration is recorded apart",
-    "tool_raw_results.v1": "TOOL_RAW sees results before outer middleware processes them. It cannot establish final status or see calls blocked by outer middleware. "
-    "A record does not prove that the tool ran: invalid arguments, unknown tools and clarification can be answered inside it.",
-    "tool_visible_results.v1": "a tool result as it enters the conversation (TOOL_VISIBLE); not whether the tool ran, nor the request text, which may wrap it once more in a JSON envelope",
+    "tool_raw_results.v1": "a tool result before the host processes it (TOOL_RAW); not its final status, not a call refused before this position, and not whether the tool ran",
+    "tool_visible_results.v1": "a tool result as it enters the conversation (TOOL_VISIBLE); not whether the tool ran, nor the text of a later model request",
     "context_compaction.v1": "a completed compaction as the host reported it to a context-compaction observer: content hashes and counts; never the summary text or the summary model call",
 }
 

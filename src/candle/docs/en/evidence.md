@@ -20,6 +20,8 @@ The [contract](../../core/evidence/contract.py) also names `context_budget.v1`. 
 
 ## Know where a tool result was taken
 
+This section describes DeerFlow. The contract states only what each evidence shows on any host.
+
 DeerFlow records events during execution. Candle exports `events.jsonl` and `runs.json` after all turns. Without an `on_tool_end` callback, the journal can recover a result from a model request or the root graph output.
 
 | Source | Position | What it cannot prove |

@@ -50,7 +50,6 @@ from .records import (
     identity_kind,
     model_request_facts,
     system_digest,
-    tool_result_facts,
 )
 from .resolve import (
     EvidencePlan,
@@ -112,6 +111,5 @@ __all__ = [
     "resolve_evidence",
     "restamp_manifest",
     "system_digest",
-    "tool_result_facts",
     "verify_manifest",
 ]

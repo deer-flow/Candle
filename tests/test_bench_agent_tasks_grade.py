@@ -17,6 +17,7 @@ from uuid import uuid4
 import pytest
 
 from candle import cli
+from candle.adapters.deerflow import tool_facts
 from candle.core import evidence, grade_experiment, synthetic
 from candle.core import grade as grade_module
 from candle.core.bundle import (
@@ -5769,7 +5770,7 @@ def _compact_tool(directory: Path, *, message_id="m-1", gap=False, source="previ
     for identity in plan.observers:
         collector.register(identity)
     opened = collector.open_tool_call(_VISIBLE, _tool_identity(_VISIBLE, tool_call_id="other" if command else "call_0"))
-    facts = evidence.tool_result_facts(_tool_message("preview", id=message_id)).model_dump(mode="json")
+    facts = tool_facts.tool_result_facts(_tool_message("preview", id=message_id)).model_dump(mode="json")
     if command:
         facts["result"] = "command"
     collector.record_tool(_VISIBLE, plan.entry(_VISIBLE).provider, opened, facts)
@@ -5801,7 +5802,7 @@ def test_compaction_visible_tool_replays_from_its_own_journal_position(tmp_path,
 
 def _visible_result(seq, run, response, call, text, message_id=None, *, status="success"):
     tool = _tool_identity(_VISIBLE, run_id=run, turn=_RUNS.index(run) + 1, response_id=response, tool_call_id=call)
-    facts = evidence.tool_result_facts(_tool_message(text, id=message_id, tool_call_id=call, status=status))
+    facts = tool_facts.tool_result_facts(_tool_message(text, id=message_id, tool_call_id=call, status=status))
     return evidence.ObservationRecord(evidence=_VISIBLE, provider="fixture:tool-visible-results", seq=seq, trial=_TRIAL, tool=tool, facts=facts.model_dump(mode="json"))
 
 
@@ -6107,7 +6108,7 @@ def _collect_tools(directory: Path, plan: evidence.EvidencePlan, *, close: bool 
     for entry in plan.observed():
         for response in ("ai-1", "ai-2"):
             opened = collector.open_tool_call(entry.evidence, _tool_identity(entry.evidence, response_id=response))
-            collector.record_tool(entry.evidence, entry.provider, opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+            collector.record_tool(entry.evidence, entry.provider, opened, tool_facts.tool_result_facts(_tool_message()).model_dump(mode="json"))
     if close:
         collector.close(["run-01"])
     return collector
@@ -6159,7 +6160,7 @@ def test_tool_ids_are_bounded_and_opaque(bad):
             _tool_identity(**{field: bad})
     for field in ("id", "tool_call_id"):
         with pytest.raises(ValueError):
-            evidence.tool_result_facts(_tool_message(**{field: bad}))
+            tool_facts.tool_result_facts(_tool_message(**{field: bad}))
 
 
 @pytest.mark.parametrize(
@@ -6220,7 +6221,7 @@ def test_a_probe_fixture_of_tool_evidence_is_checked_like_a_record(tmp_path: Pat
 def test_collector_binds_tool_records_to_the_plan(tmp_path: Path):
     plan = _tool_plan(_RAW)
     collector = _collect_tools(tmp_path, plan, close=False)
-    facts = evidence.tool_result_facts(_tool_message()).model_dump(mode="json")
+    facts = tool_facts.tool_result_facts(_tool_message()).model_dump(mode="json")
     provider = plan.observed()[0].provider
     for item, name, identity, reason in (
         (_VISIBLE, "fixture:tool-visible-results", _tool_identity(_VISIBLE), "not observed"),
@@ -6239,7 +6240,7 @@ def test_tool_run_contradictions_are_gaps_and_refused_even_in_partial_files(tmp_
     plan = _tool_plan(_RAW)
     collector = _collect_tools(tmp_path, plan, close=False)
     opened = collector.open_tool_call(_RAW, _tool_identity(**wrong))
-    collector.record_tool(_RAW, plan.observed()[0].provider, opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+    collector.record_tool(_RAW, plan.observed()[0].provider, opened, tool_facts.tool_result_facts(_tool_message()).model_dump(mode="json"))
     assert collector.close(["run-01"]).entries[0].status == "partial"
     assert "run and turn" in evidence.verify_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
 
@@ -6248,7 +6249,7 @@ def test_tool_call_with_a_mismatched_direct_return_keeps_both_ids_as_partial(tmp
     plan = _tool_plan(_RAW)
     collector = _collect_tools(tmp_path, plan, close=False)
     opened = collector.open_tool_call(_RAW, _tool_identity())
-    facts = evidence.tool_result_facts(_tool_message(tool_call_id="other"))
+    facts = tool_facts.tool_result_facts(_tool_message(tool_call_id="other"))
     collector.record_tool(_RAW, plan.observed()[0].provider, opened, facts.model_dump(mode="json"))
     collector.close(["run-01"])
     (view,) = _tool_views(tmp_path, plan)
@@ -6262,7 +6263,7 @@ def test_tool_attempts_ignore_the_filled_turn_and_can_finish_out_of_order(tmp_pa
     first = collector.open_tool_call(_RAW, _tool_identity())
     second = collector.open_tool_call(_RAW, _tool_identity(turn=1))
     for opened in (second, first):
-        collector.record_tool(_RAW, plan.observed()[0].provider, opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+        collector.record_tool(_RAW, plan.observed()[0].provider, opened, tool_facts.tool_result_facts(_tool_message()).model_dump(mode="json"))
     collector.close(["run-01"])
     (view,) = _tool_views(tmp_path, plan)
     assert view.complete and [r.tool.attempt for r in view.records] == [1, 1, 3, 2]
@@ -6276,7 +6277,7 @@ def test_tool_jsonl_has_only_physical_line_breaks(tmp_path: Path, salvage):
     name = "a\u2028b\u2029c\u0085d"
     for _ in range(2):
         opened = collector.open_tool_call(_RAW, _tool_identity())
-        collector.record_tool(_RAW, plan.observed()[0].provider, opened, evidence.tool_result_facts(_tool_message(name=name)).model_dump(mode="json"))
+        collector.record_tool(_RAW, plan.observed()[0].provider, opened, tool_facts.tool_result_facts(_tool_message(name=name)).model_dump(mode="json"))
     if salvage:
         collector_module.salvage_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
     else:
@@ -6320,7 +6321,7 @@ def test_parent_salvages_the_run_order_with_only_tool_evidence(tmp_path: Path):
     trial = _TRIAL.model_copy(update={"execution_id": plan.execution_id, "task_id": SALES})
     collector = collector_module.ObservationCollector(directory, trial, plan.evidence_plan)
     opened = collector.open_tool_call(_RAW, _tool_identity(run_id=record.run_ids[0]))
-    collector.record_tool(_RAW, plan.evidence_plan.observed()[0].provider, opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+    collector.record_tool(_RAW, plan.evidence_plan.observed()[0].provider, opened, tool_facts.tool_result_facts(_tool_message()).model_dump(mode="json"))
     _finish(tmp_path, directory, {}, record)
     assert evidence.read_manifest(directory).run_ids == tuple(record.run_ids)
     assert verify_seal(tmp_path, directory, plan) is None
@@ -6339,7 +6340,7 @@ def test_parallel_tool_calls_keep_attempts_and_a_gapless_sequence(tmp_path: Path
         # Four calls of one response, each run twice.
         opened = collector.open_tool_call(_RAW, _tool_identity(response_id="ai-3", tool_call_id=f"call_{index % 4}"))
         message = _tool_message(tool_call_id=opened.tool_call_id)
-        collector.record_tool(_RAW, "fixture:tool-raw-results", opened, evidence.tool_result_facts(message).model_dump(mode="json"))
+        collector.record_tool(_RAW, "fixture:tool-raw-results", opened, tool_facts.tool_result_facts(message).model_dump(mode="json"))
         return opened.attempt
 
     with ThreadPoolExecutor(8) as pool:
@@ -6351,11 +6352,18 @@ def test_parallel_tool_calls_keep_attempts_and_a_gapless_sequence(tmp_path: Path
     assert sorted((r.tool.tool_call_id, r.tool.attempt) for r in view.records[2:]) == [(f"call_{index}", attempt) for index in range(4) for attempt in (1, 2)]
 
 
+def test_core_evidence_names_no_deerflow_detail():
+    # The adapter reads the host's fields and tools; the contract must hold without them.
+    for path in Path(evidence.__file__).parent.glob("*.py"):
+        found = re.findall(r"deerflow|str_replace|ask_clarification|on_tool_end", path.read_text(encoding="utf-8"), re.IGNORECASE)
+        assert not found, (path.name, found)
+
+
 def test_tool_labels_from_a_newer_host_are_preserved():
     stamp = {"status": "error", "error_type": "NewError", "source": "new.source"}
     trail = [{"kind": "new-kind", "by": "Future:Middleware"}]
     message = _tool_message(additional_kwargs={"deerflow_tool_meta": stamp, "deerflow_tool_transforms": trail})
-    (fact,) = evidence.tool_result_facts(message).messages
+    (fact,) = tool_facts.tool_result_facts(message).messages
     assert fact.stamp.model_dump() == stamp
     assert [item.model_dump(exclude_none=True) for item in fact.transforms] == trail
 
@@ -6372,28 +6380,28 @@ def test_tool_result_facts_describe_each_kind_of_return_without_its_content():
     message = ToolMessage(content=secret, id="m-1", tool_call_id="call_0", name="ls", additional_kwargs={"deerflow_tool_meta": meta, "deerflow_tool_transforms": trail, "note": secret})
     plain = ToolMessage(content=[{"type": "text", "text": secret}], tool_call_id="call_0")
 
-    facts = evidence.tool_result_facts(message)
+    facts = tool_facts.tool_result_facts(message)
     assert "quarterly" not in json.dumps(facts.model_dump(mode="json"))
     (fact,) = facts.messages
     assert (facts.result, fact.chars, fact.content_sha256) == ("message", len(secret), evidence.canonical_sha256(secret))
     assert fact.stamp.model_dump() == {"status": "error", "error_type": None, "source": "tool_return"}
     assert [(item.kind, item.source_sha256) for item in fact.transforms] == [("externalized", "a" * 64), ("sanitized", None)]
 
-    several = evidence.tool_result_facts(Command(update={"messages": [plain, message, HumanMessage(content=secret)], "artifacts": [secret]}))
+    several = tool_facts.tool_result_facts(Command(update={"messages": [plain, message, HumanMessage(content=secret)], "artifacts": [secret]}))
     assert (several.result, [item.message_id for item in several.messages], several.other_messages) == ("command", [None, "m-1"], 1)
     # An absent stamp is null, never a success.
     assert (several.messages[0].stamp, several.messages[0].name, several.messages[0].status) == (None, None, "success")
-    pairs = evidence.tool_result_facts(Command(update=[("messages", plain), ("artifacts", [secret])]))
+    pairs = tool_facts.tool_result_facts(Command(update=[("messages", plain), ("artifacts", [secret])]))
     assert (pairs.result, len(pairs.messages)) == ("command", 1)
-    listed = evidence.tool_result_facts([message, Command(update={"messages": [plain]})])
+    listed = tool_facts.tool_result_facts([message, Command(update={"messages": [plain]})])
     assert (listed.result, len(listed.messages)) == ("list", 2)
     # A command without a message and a value of another kind are each named, so neither reads as an empty result.
     for value, result in ((Command(goto="end"), "command"), (Command(update={"artifacts": []}), "command"), (secret, "other"), (None, "other"), ({"content": secret}, "other")):
-        assert evidence.tool_result_facts(value).model_dump() == {"outcome": "returned", "exception": None, "result": result, "messages": (), "other_messages": 0}
+        assert tool_facts.tool_result_facts(value).model_dump() == {"outcome": "returned", "exception": None, "result": result, "messages": (), "other_messages": 0}
     # A stamp or a trail of another shape is refused; it must not read as a result without one.
     for kwargs in ({"deerflow_tool_meta": "error"}, {"deerflow_tool_meta": {}}, {"deerflow_tool_meta": {"status": secret}}, {"deerflow_tool_transforms": [secret]}, {"deerflow_tool_transforms": "trail"}):
         with pytest.raises((ValueError, TypeError, KeyError)):
-            evidence.tool_result_facts(message.model_copy(update={"additional_kwargs": kwargs}))
+            tool_facts.tool_result_facts(message.model_copy(update={"additional_kwargs": kwargs}))
 
 
 @pytest.fixture
