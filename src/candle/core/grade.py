@@ -323,7 +323,7 @@ def _score_trial(
             grader_digest=resolved_grader_digest,
         )
 
-    metrics = extract_metrics_from_data(events, runs, record)
+    metrics = extract_metrics_from_data(events, runs, record, state=state)
 
     if metrics.cache_read_tokens is not None and not valid_cache_read(metrics):
         extra_flags = _merge_flags(extra_flags, ["invalid_cache_read"])

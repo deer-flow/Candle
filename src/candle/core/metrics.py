@@ -160,12 +160,47 @@ def _reconcile_run(run: Mapping[str, Any] | None, floor: _UsageCounts) -> tuple[
     return rec, True
 
 
+def _tool_meta(message: Mapping[str, Any]) -> Mapping[str, Any]:
+    additional = message.get("additional_kwargs")
+    meta = additional.get(TOOL_META_KEY) if isinstance(additional, Mapping) else None
+    return meta if isinstance(meta, Mapping) else {}
+
+
+def tool_error_type(message: Mapping[str, Any], *, final_meta: Mapping[str, Any] | None = None) -> str | None:
+    """Use the middleware verdict when available, never the tool's output text."""
+    meta = _tool_meta(message)
+    if "status" not in meta and final_meta:
+        meta = final_meta
+    if meta.get("status", message.get("status")) != "error":
+        return None
+    error_type = meta.get("error_type")
+    return error_type.strip() if isinstance(error_type, str) and error_type.strip() else "unknown"
+
+
+def _final_tool_metadata(state: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
+    """Middleware can stamp the state after the journal has recorded the result."""
+    values = state.get("values") if isinstance(state, Mapping) else None
+    messages = values.get("messages") if isinstance(values, Mapping) else None
+    stamps = {}
+    if isinstance(messages, list):
+        for message in messages:
+            if not isinstance(message, Mapping) or message.get("type") != "tool":
+                continue
+            call_id = message.get("tool_call_id")
+            if isinstance(call_id, str) and call_id and (meta := _tool_meta(message)):
+                stamps[call_id] = meta
+    return stamps
+
+
 def extract_metrics_from_data(
     events: Sequence[Any],
     runs: Sequence[Any],
     record: TrialRecord | None = None,
+    *,
+    state: Mapping[str, Any] | None = None,
 ) -> TrialMetrics:
-    """Compute ``TrialMetrics`` from raw events, run records, and trial record."""
+    """Compute metrics from the journal, supplementing tool results with final state."""
+    stamps = _final_tool_metadata(state)
     lead_turns = 0
     tool_calls = 0
     tool_errors = 0
@@ -217,17 +252,13 @@ def extract_metrics_from_data(
         elif event_type == "llm.tool.result":
             if not isinstance(content, Mapping):
                 continue
-            additional = content.get("additional_kwargs")
-            tool_meta = additional.get(TOOL_META_KEY) if isinstance(additional, Mapping) else None
-            if isinstance(tool_meta, Mapping):
-                if tool_meta.get("status") == "error":
-                    tool_errors += 1
-                    raw_type = tool_meta.get("error_type")
-                    err_type = raw_type.strip() if isinstance(raw_type, str) and raw_type.strip() else "unknown"
-                    tool_error_types[err_type] = tool_error_types.get(err_type, 0) + 1
-            elif content.get("status") == "error":
+            # Count journal entries once, including results compacted out of state.
+            call_id = content.get("tool_call_id")
+            final_meta = stamps.get(call_id) if isinstance(call_id, str) else None
+            err_type = tool_error_type(content, final_meta=final_meta)
+            if err_type is not None:
                 tool_errors += 1
-                tool_error_types["unknown"] = tool_error_types.get("unknown", 0) + 1
+                tool_error_types[err_type] = tool_error_types.get(err_type, 0) + 1
 
     totals = _UsageCounts()
     usage_complete = True
@@ -349,4 +380,4 @@ def valid_cache_read(metrics: TrialMetrics) -> bool:
 
 def extract_metrics(bundle: TrialBundle) -> TrialMetrics:
     """Compute ``TrialMetrics`` for one trial directory."""
-    return extract_metrics_from_data(bundle.events, bundle.runs, bundle.record)
+    return extract_metrics_from_data(bundle.events, bundle.runs, bundle.record, state=bundle.state)

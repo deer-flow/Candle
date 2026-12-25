@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from candle.core.metrics import tool_error_type
+
 EVIDENCE = "model_requests.v1"
 
 
@@ -60,7 +62,7 @@ def tool_result_seen(ctx: Any) -> dict[str, Any]:
     calls = [call for message in _messages(ctx) if message.get("type") == "ai" for call in message.get("tool_calls") or [] if call.get("name") == tool]
     results = [message for message in _messages(ctx) if message.get("type") == "tool" and message.get("name") == tool]
     ids = {call["id"] for call in calls if call.get("id")}
-    ok = [message for message in results if message.get("status", "success") != "error" and message.get("tool_call_id") in ids]
+    ok = [message for message in results if tool_error_type(message) is None and message.get("tool_call_id") in ids]
     succeeded = {message["tool_call_id"] for message in ok}
     records = _requests(ctx)
     envelopes = _counts(records, "tool_result_envelope")

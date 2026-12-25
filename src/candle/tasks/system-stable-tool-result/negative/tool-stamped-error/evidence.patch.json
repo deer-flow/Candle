@@ -1,0 +1,3 @@
+[
+  {"op": "add", "path": "/conversation_state.v1/values/messages/2/additional_kwargs", "value": {"deerflow_tool_meta": {"status": "error"}}}
+]

@@ -761,6 +761,35 @@ def test_timeout_outside_run_phase_or_without_runs_is_blocked_as_harness_timeout
     assert "harness_timeout" not in g_run.flags
 
 
+def test_tool_errors_use_late_stamps_and_keep_compacted_results(tmp_path: Path):
+    log = synthetic.EventLog()
+    log.start("check tools")
+    log.tool_result("gone", "ls", error_type="denied")
+    log.tool_result("late", "ls", "Error: missing directory", stamped=False)
+    log.tool_result("text", "read_file", "Error: a line in a file", stamped=False)
+    log.finish(delivered=[])
+
+    # The first result has been compacted away. Only the final state has the
+    # middleware stamp for the second, whose journal status was success.
+    state = synthetic.thread_state(
+        messages=[
+            {
+                "type": "tool",
+                "name": "ls",
+                "tool_call_id": "late",
+                "status": "success",
+                "additional_kwargs": {"deerflow_tool_meta": {"status": "error", "error_type": "missing"}},
+            },
+            {"type": "tool", "name": "read_file", "tool_call_id": "text", "status": "success", "content": "Error: a line in a file"},
+        ]
+    )
+    (task,) = load_tasks([SALES])
+    bundle = TrialBundle(synthetic.write_trial(tmp_path, task_id=task.id, events=log.events, state=state))
+    for metrics in (extract_metrics(bundle), grade_trial(bundle, task).metrics):
+        assert metrics.tool_errors == 2
+        assert metrics.tool_error_types == {"denied": 1, "missing": 1}
+
+
 @pytest.mark.deerflow
 def test_metrics_extracts_tokens_cache_tool_errors_callers_and_handles_missing_keys(tmp_path: Path):
     # 1. Event fallback when run records omit token totals, including a malformed event with missing keys.
