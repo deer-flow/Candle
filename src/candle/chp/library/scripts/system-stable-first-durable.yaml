@@ -1,0 +1,3 @@
+turns:
+  - - tools: [{intent: file.list, args: {path: "{inputs}"}}]
+    - text: Done.

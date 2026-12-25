@@ -1,0 +1,22 @@
+{
+  "key": "g15",
+  "ids": [
+    "R-122"
+  ],
+  "node": "tests/chp/test_library.py::test_retry_observed_including_failed_attempt",
+  "src": "src/candle/chp/library/tasks/system-stable-tool-result/probe.py",
+  "line": 99,
+  "old": "any(n >= 2 for _, n in attempts)",
+  "new": "bool(attempts)",
+  "change": "Accept a single attempt as proof of retry",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.25s",
+    "output": ".                                                                        [100%]\n1 passed in 0.25s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.33s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_retry_observed_including_failed_attempt _________________\ntests/chp/test_library.py:315: in test_retry_observed_including_failed_attempt\n    assert not scenario(retry=False).passed(\"retry-observed\")\nE   AssertionError: assert not True\nE    +  where True = passed('retry-observed')\nE    +    where passed = <test_library.Capture object at 0x108b8b500>.passed\nE    +      where <test_library.Capture object at 0x108b8b500> = scenario(retry=False)\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_retry_observed_including_failed_attempt\n1 failed in 0.33s\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "d06",
+  "ids": [
+    "C-40"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/hosts/reference/agent.py",
+  "line": 283,
+  "old": "self.history.append(user)",
+  "new": "self.history = [user]",
+  "change": "Reset conversation history each turn",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.51s",
+    "output": ".                                                                        [100%]\n1 passed in 1.51s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 2.34s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_preview_loop_and_exact_journal_replay __________________\ntests/chp/test_reference.py:90: in test_preview_loop_and_exact_journal_replay\n    assert [entry[\"actor\"] for entry in ledger] == [\"main\", \"main\", \"main\", \"system:compaction\", \"main\"]\nE   AssertionError: assert ['main', 'mai...main', 'main'] == ['main', 'mai...tion', 'main']\nE     \nE     At index 3 diff: 'main' != 'system:compaction'\nE     Right contains one more item: 'main'\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay\n1 failed in 2.34s\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "c09",
+  "ids": [
+    "C-52"
+  ],
+  "node": "tests/chp/test_progress.py::test_progress_is_durable_and_never_grades",
+  "src": "src/candle/chp/progress.py",
+  "line": 75,
+  "old": "os.fsync(stream.fileno())",
+  "new": "pass",
+  "change": "Drop the progress sync",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.36s",
+    "output": ".                                                                        [100%]\n1 passed in 0.36s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.32s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_progress_is_durable_and_never_grades ___________________\ntests/chp/test_progress.py:36: in test_progress_is_durable_and_never_grades\n    assert len(calls) == 3 and 0 < calls[0] < calls[1] < calls[2] == journal.stat().st_size\nE   assert (0 == 3)\nE    +  where 0 = len([])\n=========================== short test summary info ============================\nFAILED tests/chp/test_progress.py::test_progress_is_durable_and_never_grades\n1 failed in 0.32s\n"
+  }
+}

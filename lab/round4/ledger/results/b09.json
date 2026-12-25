@@ -1,0 +1,22 @@
+{
+  "key": "b09",
+  "ids": [
+    "R-80"
+  ],
+  "node": "tests/chp/test_measure.py::test_component_floors_are_per_run",
+  "src": "src/candle/chp/measure.py",
+  "line": 135,
+  "old": "\"calls\", \"main\", \"sub\", \"system\", \"cache_read\"",
+  "new": "\"calls\", \"main\", \"cache_read\"",
+  "change": "Omit auxiliary and delegate charges from actor totals",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.23s",
+    "output": ".                                                                        [100%]\n1 passed in 0.23s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.21s",
+    "output": ".                                                                        [100%]\n1 passed in 0.21s\n"
+  }
+}

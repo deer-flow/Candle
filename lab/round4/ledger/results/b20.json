@@ -1,0 +1,23 @@
+{
+  "key": "b20",
+  "ids": [
+    "C-98",
+    "R-84"
+  ],
+  "node": "tests/chp/test_evidence.py::test_wire_observation_and_failed_retry",
+  "src": "src/candle/chp/evidence.py",
+  "line": 70,
+  "old": "messages=messages,",
+  "new": "messages=(),",
+  "change": "Discard ordered request messages after counting markers",
+  "clean": {
+    "status": 0,
+    "summary": "2 passed in 0.23s",
+    "output": "..                                                                       [100%]\n2 passed in 0.23s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "2 passed in 0.24s",
+    "output": "..                                                                       [100%]\n2 passed in 0.24s\n"
+  }
+}

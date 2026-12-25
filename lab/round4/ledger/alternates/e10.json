@@ -1,0 +1,14 @@
+{
+  "case": "e10",
+  "node": "tests/chp/test_relay.py::test_short_and_unsafe_values_fail_at_launch",
+  "clean": {
+    "status": 0,
+    "summary": "6 passed in 0.29s",
+    "output": "......                                                                   [100%]\n6 passed in 0.29s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "2 failed, 4 passed in 0.30s",
+    "output": ".F..F.                                                                   [100%]\n=================================== FAILURES ===================================\n_____________ test_short_and_unsafe_values_fail_at_launch[1234567] _____________\ntests/chp/test_relay.py:404: in test_short_and_unsafe_values_fail_at_launch\n    with pytest.raises(ValueError) as refused:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'ValueError'>\n__ test_short_and_unsafe_values_fail_at_launch[https://user:tiny@localhost/] ___\ntests/chp/test_relay.py:404: in test_short_and_unsafe_values_fail_at_launch\n    with pytest.raises(ValueError) as refused:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'ValueError'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_relay.py::test_short_and_unsafe_values_fail_at_launch[1234567]\nFAILED tests/chp/test_relay.py::test_short_and_unsafe_values_fail_at_launch[https://user:tiny@localhost/]\n2 failed, 4 passed in 0.30s\n"
+  }
+}

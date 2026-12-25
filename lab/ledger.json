@@ -1,0 +1,2605 @@
+[
+  {
+    "id": "C-01",
+    "need": "Select a trusted execution target independently of the experiment and archive.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §3",
+    "check": [
+      "tests/chp/test_run.py::test_cli_and_translation_refusal",
+      "tests/chp/test_proof_run.py::test_unpinned_host_gets_no_job"
+    ],
+    "note": "The CLI takes a separate host command. A different peer manifest stops execution before open. The tests do not try to select the executable through an untrusted definition or archive."
+  },
+  {
+    "id": "C-02",
+    "need": "Bind the selected implementation before importing any subject or extension.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.build",
+    "check": "none",
+    "note": "The adapter must order imports and bind its own checkout before answering hello."
+  },
+  {
+    "id": "C-03",
+    "need": "Keep static task checks and offline consumers usable without a target. Expose the limits of static validation.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/define.py",
+    "check": "tests/chp/test_grade.py::test_offline_import_and_io_guard",
+    "note": "Definitions and frozen probes can run without a host. Construction and capability checks still require preview. The tests do not run static task validation or explain its limits."
+  },
+  {
+    "id": "C-04",
+    "need": "Advertise which top-level settings can be applied.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.levers",
+    "check": "none",
+    "note": "Advertised semantic names are portable. The adapter owns validation of any additional native path."
+  },
+  {
+    "id": "C-05",
+    "need": "Keep persistent configuration separate from per-request context and define deterministic override precedence.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Lever.section",
+    "check": "tests/chp/test_define.py::test_lever_alternatives_and_overlap",
+    "note": "Conditions resolve once by section. Overlap with the arm path is refused instead of silently overwriting a common value."
+  },
+  {
+    "id": "C-06",
+    "need": "Reserve isolation, lifecycle, evidence, authorization, tool safety and budget controls against overrides.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Job",
+    "check": "none",
+    "note": "The adapter must reject native settings that replace its own isolation or instrumentation."
+  },
+  {
+    "id": "C-07",
+    "need": "Restrict privileged extensions and disable unplanned actions, background model calls and external stores.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.capabilities",
+    "check": "none",
+    "note": "Each adapter controls its plugin registry, stores and background jobs. The wire only sees calls routed to it."
+  },
+  {
+    "id": "C-08",
+    "need": "Give every preview and attempt a fresh private workspace, state stores, caches, temp space and extension configuration.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Grant",
+    "check": [
+      "tests/chp/test_session.py::test_private_group_environment_and_journal",
+      "tests/chp/test_proof_run.py::test_private_stores_and_native_output"
+    ],
+    "note": "Two sessions start with distinct homes, temporary directories and paths for data, cache and configuration. The tests do not verify where an adapter persists its external stores or extension configuration."
+  },
+  {
+    "id": "C-09",
+    "need": "Bound inherited process inputs and prevent requested variables from taking over runner controls.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/session.py",
+    "check": "tests/chp/test_session.py::test_private_group_environment_and_journal",
+    "note": "The process launcher allowlists inherited variables before starting the peer. The tests do not try to override HOME or another runner control."
+  },
+  {
+    "id": "C-10",
+    "need": "Enumerate every possible configured model after all overrides. Require explicit consent for external calls.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/relay.py",
+    "check": "tests/chp/test_relay.py::test_live_plan_and_run_leave_only_trial_access_in_the_host",
+    "note": "The runner authorizes one pinned provider per launch. Unapproved routes and dialects are refused at the relay. A plain process cannot exclude independent clients. The tests do not enumerate other clients after conflicting overrides."
+  },
+  {
+    "id": "C-11",
+    "need": "Identify the requested and effective primary model without exposing secret values.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/relay.py",
+    "check": "tests/chp/test_relay.py::test_live_receipt_replays_provider_counts_and_identity",
+    "note": "The receipt retains the host selector and the upstream model sent by the relay. Private routing and keys stay outside the public plan."
+  },
+  {
+    "id": "C-12",
+    "need": "Support a deterministic, staged model substitute wherever an offline task can invoke one.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/endpoint.py",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "Separate main and auxiliary tracks drive an actual HTTP client and reject undeclared actors. The tests do not load the substitute from a staged script."
+  },
+  {
+    "id": "C-13",
+    "need": "Resolve secret references only at the trusted execution boundary with consistent value semantics.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/relay.py",
+    "check": "tests/chp/test_relay.py::test_only_named_credentials_are_read_and_missing_is_refused",
+    "note": "The runner resolves only declared names at launch and refuses missing values. The tests do not observe when the runner resolves credentials."
+  },
+  {
+    "id": "C-14",
+    "need": "Provide a redaction inventory including credential fragments and reject ambiguous short values before launch.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/seal.py",
+    "check": [
+      "tests/chp/test_relay.py::test_redaction_inventory_covers_quoted_binary_url_and_member_paths",
+      "tests/chp/test_relay.py::test_short_and_unsafe_values_fail_at_launch"
+    ],
+    "note": "The relay rejects short or ambiguous fragments and sanitizes literal, JSON and URL spellings in names and bytes."
+  },
+  {
+    "id": "C-15",
+    "need": "Sanitize private values before publishing, comparing or sealing evidence. Preserve immutable inputs.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.TrialRecord.redacted",
+    "check": "tests/chp/test_seal.py::test_byte_hashes_and_redaction_before_seal",
+    "note": "The seal test checks that a sanitized archive contains no generated endpoint credential and authenticates the changed bytes. The tests do not check sanitization during comparison or preservation of immutable inputs."
+  },
+  {
+    "id": "C-16",
+    "need": "Fail early on unsupported interaction modes and capability requirements.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.Task.requires",
+    "check": [
+      "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+      "tests/chp/test_proof_plan.py::test_interactive_mode_is_required"
+    ],
+    "note": "Planning refuses an unsupported interaction, a missing capability or extension, and an incompatible tap scope."
+  },
+  {
+    "id": "C-17",
+    "need": "Freeze one reviewed capability and resource profile across both arms.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Plan.place",
+    "check": "tests/chp/test_run.py::test_weaker_place_and_uncertain_release_halt",
+    "note": "Both previews must agree. Execution compares attestation with the frozen place and stops on drift or uncertain release. The tests do not vary resource limits or compare conflicting previews across arms."
+  },
+  {
+    "id": "C-18",
+    "need": "Enforce the agreed tool surface and projection of installed resources.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Experiment.tools",
+    "check": "tests/chp/test_rules.py::test_access_reads_each_wire_offer",
+    "note": "Every offer including retries and auxiliary calls must be within the allowlist. A missing list gives unknown. Skill installation is checked separately at preview and execution. The tests do not change the installed resources behind an offer."
+  },
+  {
+    "id": "C-19",
+    "need": "Bind execution to the selected code, local changes and dependencies separately from input data.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.build",
+    "check": "none",
+    "note": "The adapter pins its checkout, interpreter and dependencies, including local changes. The runner compares those pins."
+  },
+  {
+    "id": "C-20",
+    "need": "Preserve ordered task selection and isolate graded information from delivered inputs.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Plan.tasks",
+    "check": "tests/chp/test_ledger.py::test_private_grader_change_does_not_change_the_stimulus",
+    "note": "Selection is ordered and only scheduled files and turn texts are released. Hidden references stay with the grader. The tests do not inspect every delivery for hidden inputs."
+  },
+  {
+    "id": "C-21",
+    "need": "Freeze input bytes separately from evaluator identity so a fixed trial can be regraded.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.Plan.grader_sha256",
+    "check": "tests/chp/test_ledger.py::test_private_grader_change_does_not_change_the_stimulus",
+    "note": "Staged checks, markers and private references are hashed separately from turns, files, budget and script."
+  },
+  {
+    "id": "C-22",
+    "need": "Admit exactly one declared intervention per comparison.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.Experiment.change",
+    "check": "tests/chp/test_ledger.py::test_typed_change_and_single_intervention",
+    "note": "The definition loader validates one change with matching arm shapes."
+  },
+  {
+    "id": "C-23",
+    "need": "Compare settings by typed leaf paths and distinguish absence, null and literal dots.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Setting.present",
+    "check": "tests/chp/test_ledger.py::test_typed_change_and_single_intervention",
+    "note": "Canonical JSON preserves boolean versus number and null. A path tuple separates literal dots from component boundaries."
+  },
+  {
+    "id": "C-24",
+    "need": "The changed leaves must be nonempty and entirely within one declared subtree in one settings namespace.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §8",
+    "check": "tests/chp/test_ledger.py::test_typed_change_and_single_intervention",
+    "note": "An empty typed difference fails planning. The experiment selects a single subtree and section for both arms. The tests do not challenge differences across sections or outside the declared path."
+  },
+  {
+    "id": "C-25",
+    "need": "Preview the actual request assembly without a model call, once per task and arm, before execution.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §3",
+    "check": "tests/chp/test_plan.py::test_refused_before_trials",
+    "note": "Preview uses a counting endpoint and refuses model traffic before a trial starts. The adapter owns fidelity to its execution path. The tests do not count previews or compare construction with a trial."
+  },
+  {
+    "id": "C-26",
+    "need": "Produce a stable, comparable identity of the effective primary assembly, insensitive to incidental build metadata.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Assembly.fingerprint",
+    "check": "tests/chp/test_ledger.py::test_effective_assembly_and_primary_gate",
+    "note": "The runner sorts tools and excludes native diagnostics from the hash. Layer order remains significant."
+  },
+  {
+    "id": "C-27",
+    "need": "Detect aliases that compare differently as references but resolve to the same effective assembly.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "SPEC §8",
+    "check": "tests/chp/test_plan.py::test_refused_before_trials",
+    "note": "Distinct setting references that build the same assembly must fail preview."
+  },
+  {
+    "id": "C-28",
+    "need": "Explain assembly differences in a stable vocabulary with defined ordering and name uniqueness.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.Plan.changed",
+    "check": "tests/chp/test_plan.py::test_assembly_diff_is_canonical_and_names_are_unique",
+    "note": "The plan records added, removed and changed paths by task. Tool order is immaterial, layer order is explicit and duplicate names are refused."
+  },
+  {
+    "id": "C-29",
+    "need": "Keep a distinguishable primary role and check every observed primary assembly against its own task and arm.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "rule.assembly",
+    "check": "tests/chp/test_run.py::test_gate_refuses_before_serving",
+    "note": "The first main request must wait for that turn's matching assembly. Later claims are checked offline. The tests do not distinguish competing tasks or callers."
+  },
+  {
+    "id": "C-30",
+    "need": "Resolve pinned material from local immutable bytes with safe relative paths and reproducible inventories.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Staged",
+    "check": "tests/chp/test_plan.py::test_verified_materials",
+    "note": "The runner inventories local exports without following links and compares the bytes copied for both arms. The tests do not try escaping paths, linked files, divergent copies or changed pins."
+  },
+  {
+    "id": "C-31",
+    "need": "For implementation comparisons, vary only reviewed existing modules on one exact baseline and identify differences by resulting bytes.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §8",
+    "check": "tests/chp/test_plan.py::test_refused_before_trials",
+    "note": "Replaying exact hunks against one common base checks the exported change. The adapter controls which modules may be exported. The tests do not vary the common baseline or the approval of edited modules."
+  },
+  {
+    "id": "C-32",
+    "need": "Attest the actual loaded implementation, distinguish unloaded targets, and recheck before reuse.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Loaded",
+    "check": "tests/chp/test_ledger.py::test_unloaded_files_and_settings_receipt",
+    "note": "The loaded receipt distinguishes the arm tree, reached files and untouched targets. It cannot establish execution of a changed line. The tests do not verify actual imports, file origins or reuse."
+  },
+  {
+    "id": "C-33",
+    "need": "Prove identical effective input settings across source arms and consistency with each trial, including fields omitted by assembly.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Loaded.settings_sha256",
+    "check": "tests/chp/test_ledger.py::test_unloaded_files_and_settings_receipt",
+    "note": "Compare the settings receipt separately from the fingerprint and require the preview value during execution."
+  },
+  {
+    "id": "C-34",
+    "need": "Install and attest an exact controlled catalog before startup, including supporting files.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/plan.py",
+    "check": [
+      "tests/chp/test_plan.py::test_catalog_compares_all_installed_bytes",
+      "tests/chp/test_conformance.py::test_fault[extra-skill]"
+    ],
+    "note": "The planner refuses an extra installed skill. The catalog comparison covers missing skills and changes to supporting files. The tests do not observe physical installation order inside the host."
+  },
+  {
+    "id": "C-35",
+    "need": "For instruction-content comparisons, permit only one body change while keeping discovery metadata and support files fixed.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §8",
+    "check": "tests/chp/test_plan.py::test_refused_before_trials",
+    "note": "The two exports must have identical discovery headers and helpers. Only the selected instruction body may differ. The tests do not change a sibling file or second skill, or accept a valid body-only change."
+  },
+  {
+    "id": "C-36",
+    "need": "Bind activation to the actual instruction content, separately from catalog availability.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.ActivationBody.sha256",
+    "check": [
+      "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+      "tests/chp/test_proof_plan.py::test_activation_must_match_the_selected_revision"
+    ],
+    "note": "A real activation matches the staged text and the HTTP request. The runner rejects a missing digest and the other arm’s digest."
+  },
+  {
+    "id": "C-37",
+    "need": "Reuse the same prepared assignments for preview, execution and offline verification without reapplying interventions.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Plan.cells",
+    "check": [
+      "tests/chp/test_run.py::test_staged_drift_never_launches",
+      "tests/chp/test_proof_run.py::test_changed_input_stops_before_launch"
+    ],
+    "note": "Changing a staged script or a later input prevents the first host call. The tests do not verify reuse of every assignment offline or count intervention applications."
+  },
+  {
+    "id": "C-38",
+    "need": "Allocate one unambiguous execution and trial namespace with a single writer.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Slot",
+    "check": [
+      "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+      "tests/chp/test_proof_run.py::test_archive_excludes_a_second_writer"
+    ],
+    "note": "A second writer cannot enter while the first holds the archive. Starting a finished schedule again fails. The tests do not attempt a namespace collision between two independent executions."
+  },
+  {
+    "id": "C-39",
+    "need": "Run one trial at a time in the frozen paired order.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Plan.schedule",
+    "check": "tests/chp/test_plan.py::test_plan_negotiates_and_freezes",
+    "note": "One slot runs at a time. The order within each pair alternates by repetition. The tests do not observe actual serial execution in schedule order."
+  },
+  {
+    "id": "C-40",
+    "need": "Accept a nonempty ordered sequence of user texts in one persistent, isolated conversation per trial.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Opened.thread",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "Successive turns share one opened conversation and run identifiers stay distinct. The tests do not reject empty messages or check for state carried between sessions."
+  },
+  {
+    "id": "C-41",
+    "need": "Agree on admissible upload names before planning, and store the exact bytes under those names.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/define.py",
+    "check": "tests/chp/test_define.py::test_upload_names_are_portable_across_turns",
+    "note": "Task inputs use NFC names of at most 200 bytes without control characters or case-fold collisions across turns. The runner checks accepted names and seals the bytes. The tests do not inspect stored bytes under accepted names."
+  },
+  {
+    "id": "C-42",
+    "need": "Release new input only at the assigned turn, with an inventory of what is visible before the request.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.cuts",
+    "check": "tests/chp/test_proof_run.py::test_each_message_waits_for_its_own_files",
+    "note": "The recipient lists its grant at open, upload and turn start. Both inventories and release hashes match the files due at that turn."
+  },
+  {
+    "id": "C-43",
+    "need": "Capture requested intermediate files after a turn settles and before subsequent writes. Explicitly record absence.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.TurnRecord.snapshots",
+    "check": "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+    "note": "Capture before the next turn and distinguish a missing file from an omitted observation."
+  },
+  {
+    "id": "C-44",
+    "need": "Relate turn receipts to started runs, including interrupted prefixes.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.TurnRecord.run",
+    "check": [
+      "tests/chp/test_proof_run.py::test_cancelled_run_matches_terminal_and_reply",
+      "tests/chp/test_proof_run.py::test_each_message_waits_for_its_own_files"
+    ],
+    "note": "On cancellation the sole recorded turn must match the peer’s run ID, terminal fact and turn reply."
+  },
+  {
+    "id": "C-45",
+    "need": "Apply equal quantitative limits with distinct scopes and enforcement points.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Budget",
+    "check": "tests/chp/test_verdict.py::test_strict_cap_includes_lower_bound",
+    "note": "Work units bind per run, wall time bounds the trial, and the token cap is scored after measurement. The tests do not compare arm budgets or exercise work and wall limits."
+  },
+  {
+    "id": "C-46",
+    "need": "Use a common monotonic time base for deadlines and elapsed seconds. Keep wall-clock labels separate.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Arrival.at_ms",
+    "check": [
+      "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+      "tests/chp/test_proof_run.py::test_calls_spend_one_trial_budget"
+    ],
+    "note": "The UTC label falls within the launch interval. Every call spends the same elapsed budget and wire timestamps fall within turn bounds. The tests do not change the civil clock during a trial."
+  },
+  {
+    "id": "C-47",
+    "need": "Distinguish accepted, active, terminal, evidence-ready and ready-for-next-turn states.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "SPEC §3",
+    "check": "none",
+    "note": "The adapter maps acceptance and readiness onto synchronous calls. It must wait until another turn can safely start."
+  },
+  {
+    "id": "C-48",
+    "need": "Provide a durable finality signal after run totals and delivery become readable, even on cancellation.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Finished",
+    "check": "none",
+    "note": "The adapter drains outstanding persistence and declares quiescence. Native commit ordering is internal."
+  },
+  {
+    "id": "C-49",
+    "need": "Cancel outstanding work at the deadline and distinguish cancellation from a concurrent finish.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §3",
+    "check": "tests/chp/test_run.py::test_deadline_cancels_and_drains_both_replies",
+    "note": "Cancellation is allowed only while a turn is active. A terminal reply is still required for cooperative shutdown. The tests do not race cancellation against a concurrent finish."
+  },
+  {
+    "id": "C-50",
+    "need": "Bound hangs and reclaim the whole worker even if cooperative shutdown fails.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/session.py",
+    "check": [
+      "tests/chp/test_session.py::test_child_is_reclaimed",
+      "tests/chp/test_session.py::test_clock_bounds_write_to_host_that_stops_reading"
+    ],
+    "note": "A blocked writer times out and is killed. A separate child cleanup case verifies that its process disappears. The tests do not exercise a hung peer and an escaping descendant together."
+  },
+  {
+    "id": "C-51",
+    "need": "Report execution status independently of task success, child exit and errors by phase.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.TrialRecord",
+    "check": [
+      "tests/chp/test_run.py::test_host_faults_are_sealed",
+      "tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots"
+    ],
+    "note": "A worker that exits during a turn leaves an infrastructure fault, the turn phase and its actual exit status. The tests do not compare a successful worker exit with a failing task score."
+  },
+  {
+    "id": "C-52",
+    "need": "Make progress observable independently of authoritative evidence.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/progress.py",
+    "check": "tests/chp/test_progress.py::test_progress_is_durable_and_never_grades",
+    "note": "Each progress entry is synced. A malformed journal cannot change a grade."
+  },
+  {
+    "id": "C-53",
+    "need": "Supply a fresh execution-scoped isolation identity and positive cleanup receipt.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/place.py",
+    "check": "tests/chp/test_place.py::test_a_detached_child_is_found_ended_and_reported",
+    "note": "Each session has a fresh generation and a release receipt. Process cleanup depends on retained marks. The macOS sandbox can identify children even after marks are lost. The tests do not compare identities across generations."
+  },
+  {
+    "id": "C-54",
+    "need": "For containers, bind physical resources and limits to the selected environment and attempt.",
+    "verdict": "open",
+    "proof": "none",
+    "element": "src/candle/chp/place.py",
+    "check": "tests/chp/test_place.py::test_a_container_without_a_driver_is_refused",
+    "note": "The container place is refused. There is no driver or engine to verify per-attempt mounts, identity and limits."
+  },
+  {
+    "id": "C-55",
+    "need": "Supply one final run record per started run and reject foreign records.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.runs",
+    "check": [
+      "tests/chp/test_rules.py::test_single_mutation",
+      "tests/chp/test_proof_rules.py::test_one_primary_terminal_per_run"
+    ],
+    "note": "Missing, duplicate, delegated and foreign terminal records or a reordered finish list block grading."
+  },
+  {
+    "id": "C-56",
+    "need": "Preserve authoritative event order and lossless pagination per run, then concatenate in turn order.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Fact.k",
+    "check": "none",
+    "note": "The adapter drains its native journal and handles pagination. A continuous fact stream does not prove the upstream query was complete."
+  },
+  {
+    "id": "C-57",
+    "need": "Preserve typed native records and distinguish optional absence from malformed data.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Src",
+    "check": "none",
+    "note": "The adapter interprets native data and attaches locations. The generic verifier can compare replayed typed facts."
+  },
+  {
+    "id": "C-58",
+    "need": "Emit one authoritative terminal receipt per run with mutually consistent status.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.runs",
+    "check": "tests/chp/test_rules.py::test_single_mutation",
+    "note": "Require agreement about each terminal status across independently framed records."
+  },
+  {
+    "id": "C-59",
+    "need": "Distinguish delivered paths, produced paths and no delivery with a positive receipt.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.DeliveryBody",
+    "check": [
+      "tests/chp/test_deerflow_translate.py::test_native_delivery_activation_and_state",
+      "tests/chp/test_proof_hosts.py::test_produced_file_without_presentation"
+    ],
+    "note": "A receipt can list produced files with an empty presentation. A second case names different nonempty sets."
+  },
+  {
+    "id": "C-60",
+    "need": "Map agent-visible paths and local evidence to the same confined logical filenames.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/define.py",
+    "check": [
+      "tests/chp/test_define.py::test_script_lowering_and_placeholders",
+      "tests/chp/test_evidence.py::test_access_states_and_absence"
+    ],
+    "note": "Text and script placeholders use manifest roots. Evidence uses confined logical paths. The tests do not compare the mapped name with bytes harvested under a different host root."
+  },
+  {
+    "id": "C-61",
+    "need": "Collect a final inspectable artifact tree even if no files were delivered.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "SPEC §10",
+    "check": "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+    "note": "The runner inventories the data directories independently of presentation."
+  },
+  {
+    "id": "C-62",
+    "need": "Keep bytes and type distinctions needed by output checks.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/deliver-csv-summary/probe.py",
+    "check": "tests/chp/test_library.py::test_exact_totals_and_private_reference",
+    "note": "The grader reads bytes, rejects invalid encodings and compares exact numeric values without float rounding."
+  },
+  {
+    "id": "C-63",
+    "need": "Mark any changes caused by redaction, even when a replacement manifest validates.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.TrialRecord.redacted",
+    "check": "tests/chp/test_grade.py::test_redaction_of_log_and_graded_bytes",
+    "note": "Retain changed member names and exclude trials whose graded bytes were changed. The tests do not verify that the producer records every redaction."
+  },
+  {
+    "id": "C-64",
+    "need": "Publish an unambiguous completion marker after all trial files have settled, even on failure.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Seal",
+    "check": "tests/chp/test_run.py::test_host_faults_are_sealed",
+    "note": "Seal membership is written last, including for recorded host failures. The tests do not observe whether the marker appears last."
+  },
+  {
+    "id": "C-65",
+    "need": "Separate integrity of the capture from truth of its source.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "SPEC §6",
+    "check": "tests/chp/test_rules.py::test_hidden_rewrite_with_consistent_host_counts",
+    "note": "Closing a stream supports counts of reported facts. Independent rules challenge claims even after coherent resealing."
+  },
+  {
+    "id": "C-66",
+    "need": "Retain a final conversation snapshot with a verifiable binding to the session and final run.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.ThreadBody.state_id",
+    "check": "tests/chp/test_rules.py::test_final_identity_is_optional_and_matches_only_the_last_run",
+    "note": "The main snapshot must belong to the last run. Its store identity must match that run when both are present. Absence gives unknown. The tests do not try a foreign session or a snapshot from an earlier run."
+  },
+  {
+    "id": "C-67",
+    "need": "Preserve ordered typed conversation entries and identify the last primary reply, including synthetic fallbacks.",
+    "verdict": "moved",
+    "proof": "partial",
+    "element": "schema.ThreadBody",
+    "check": [
+      "tests/chp/test_deerflow_translate.py::test_stop_and_fallback_from_structured_fields",
+      "tests/chp/test_proof_hosts.py::test_last_reply_supplies_the_fallback"
+    ],
+    "note": "The DeerFlow adapter preserves ordered user and assistant messages and identifies a final synthetic fallback. The tests do not try a delegate reply after the last primary message."
+  },
+  {
+    "id": "C-68",
+    "need": "Recognize an unattended external input pause separately from an agent asking a question.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.RunEndBody.status",
+    "check": "tests/chp/test_verdict.py::test_stop_even_on_success",
+    "note": "Waiting is a distinct state that blocks scoring. An ordinary final question is still a reply. The tests do not contrast an ordinary question with a pause for input."
+  },
+  {
+    "id": "C-69",
+    "need": "Classify infrastructure stops and limit stops across all turns, independently of provider finish codes.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Stop",
+    "check": "tests/chp/test_verdict.py::test_stop_even_on_success",
+    "note": "A limit still governs a run that says completed. Infrastructure blocks scoring. The tests do not vary provider finish codes or combine stops across turns."
+  },
+  {
+    "id": "C-70",
+    "need": "Attribute terminal failure only to unresolved errors in the governing run.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/verdict.py",
+    "check": "tests/chp/test_verdict.py::test_pending_issue_followed_by_a_success_cannot_block_later_wall",
+    "note": "Recovery on the same run and actor clears a pending service failure. The tests do not introduce competing errors from another actor or run."
+  },
+  {
+    "id": "C-71",
+    "need": "Distinguish a broken deterministic script from model, agent and provider failures.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.script",
+    "check": "tests/chp/test_rules.py::test_script_ledger_rechecked",
+    "note": "Unplayed steps and playback faults invalidate the experiment independently of host success."
+  },
+  {
+    "id": "C-72",
+    "need": "Supply structured fallback reasons and provider status with explicit precedence.",
+    "verdict": "moved",
+    "proof": "direct",
+    "element": "schema.Issue",
+    "check": [
+      "tests/chp/test_deerflow_translate.py::test_stop_and_fallback_from_structured_fields",
+      "tests/chp/test_proof_hosts.py::test_last_reply_supplies_the_fallback"
+    ],
+    "note": "The DeerFlow adapter retains the HTTP status and gives a context overflow priority over a provider status."
+  },
+  {
+    "id": "C-73",
+    "need": "Preserve typed terminal errors and status context when final fallback state is absent.",
+    "verdict": "moved",
+    "proof": "partial",
+    "element": "schema.RunEndBody.issue",
+    "check": "tests/chp/test_reference.py::test_provider_failure_is_bounded",
+    "note": "The final receipt carries an optional structured issue even without a conversation snapshot. The tests do not remove the final snapshot."
+  },
+  {
+    "id": "C-74",
+    "need": "Make pending provider retry or fallback work observable at timeout.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Issue.retry",
+    "check": "tests/chp/test_verdict.py::test_provider_precedence",
+    "note": "A pending provider retry at timeout blocks rather than consuming the quality budget."
+  },
+  {
+    "id": "C-75",
+    "need": "Distinguish agent-owned errors from unattributable failures and generic model errors.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Issue.cause",
+    "check": "tests/chp/test_verdict.py::test_provider_precedence",
+    "note": "Structured causes distinguish provider and transport failures from agent errors. The tests do not exercise an unknown cause."
+  },
+  {
+    "id": "C-76",
+    "need": "Give the evaluator separate evidence of scenario occurrence, check execution and behavioral outcome.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.Check.precondition",
+    "check": "tests/chp/test_grade.py::test_probe_boundary",
+    "note": "A missed precondition or raised check invalidates a trial. A failed behavior check is scored."
+  },
+  {
+    "id": "C-77",
+    "need": "Provide run-wide billable calls and tokens for every caller, including work absent from the visible conversation.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.RunEndBody.by_actor",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "Per-run totals include system work independently of the main conversation. The tests do not check the main and delegate split for each run."
+  },
+  {
+    "id": "C-78",
+    "need": "Preserve numeric validity and explicit missing-usage indicators.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Usage",
+    "check": "tests/chp/test_ledger.py::test_tool_exit_variants_and_omitted_measurements",
+    "note": "Strict optional nonnegative counts keep missing values separate from zero."
+  },
+  {
+    "id": "C-79",
+    "need": "Supply per-response usage and caller attribution for an independent lower bound.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.AnswerBody.usage",
+    "check": [
+      "tests/chp/test_proof_hosts.py::test_requests_and_charges_match_each_exchange",
+      "tests/chp/test_proof_evidence.py::test_only_primary_replies_contribute_to_primary_metrics"
+    ],
+    "note": "Each answer matches one served request by run, caller and decision. Its input, output and total match the endpoint. Separate caller charges survive a missing run receipt."
+  },
+  {
+    "id": "C-80",
+    "need": "Reconcile usage independently for every run before summing a trial.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.usage",
+    "check": "tests/chp/test_measure.py::test_component_floors_are_per_run",
+    "note": "A surplus on a later run cannot cancel a deficit on an earlier one."
+  },
+  {
+    "id": "C-81",
+    "need": "Report primary cache reads with a matched input denominator and independent coverage.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/measure.py",
+    "check": [
+      "tests/chp/test_measure.py::test_unknown_costs",
+      "tests/chp/test_proof_evidence.py::test_only_primary_replies_contribute_to_primary_metrics"
+    ],
+    "note": "The primary input denominator and cache total exclude system and delegate charges. An absent cache reading differs from zero. The tests do not challenge missing primary input when the cache count is known."
+  },
+  {
+    "id": "C-82",
+    "need": "Distinguish elapsed trial time, cumulative model latency, primary replies and user turns.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/measure.py",
+    "check": "tests/chp/test_measure.py::test_unknown_costs",
+    "note": "Elapsed time comes from the runner. Primary latency, answers and user requests have separate sources. The tests do not compare user turns with primary responses or isolate auxiliary latency."
+  },
+  {
+    "id": "C-83",
+    "need": "Keep proposed tool invocations separate from executed results, with recoverable names and arguments.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.CallRef",
+    "check": [
+      "tests/chp/test_rules.py::test_single_mutation",
+      "tests/chp/test_proof_rules.py::test_issued_arguments_match_the_served_call"
+    ],
+    "note": "Issued arguments must match the endpoint digest. Separate tool and journal checks detect orphaned and duplicate results. The tests do not recover arguments from a real proposed but unexecuted call."
+  },
+  {
+    "id": "C-84",
+    "need": "Correlate final corrections to journaled tool results without ambiguous matches.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/measure.py",
+    "check": "tests/chp/test_measure.py::test_reused_tool_ids_do_not_transfer_stamps",
+    "note": "Only unique message or call matches can supply a later result stamp."
+  },
+  {
+    "id": "C-85",
+    "need": "Preserve authoritative tool outcome, error type and uncertainty separately from message transport status.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Stamp",
+    "check": "tests/chp/test_measure.py::test_reused_tool_ids_do_not_transfer_stamps",
+    "note": "Transport success and text that resembles an error cannot establish tool success. The tests do not pit a failure stamp against successful transport or misleading text."
+  },
+  {
+    "id": "C-86",
+    "need": "Identify evidence by semantics and major version independently of implementation.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Manifest.protocol",
+    "check": "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+    "note": "The closed tap vocabulary is versioned with the protocol. Additional observations use namespaced extensions. The tests do not vary the implementation or challenge a malformed extension version."
+  },
+  {
+    "id": "C-87",
+    "need": "Negotiate one evidence selection across all tasks and both arms before assembly.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Plan.selected",
+    "check": "tests/chp/test_plan.py::test_plan_negotiates_and_freezes",
+    "note": "Merge all tasks' required evidence and freeze one selection before preview. The tests do not merge disjoint requirements from two tasks."
+  },
+  {
+    "id": "C-88",
+    "need": "Resolve providers deterministically against version, trust, scope and availability.",
+    "verdict": "dropped",
+    "proof": "none",
+    "element": "schema.Manifest.taps",
+    "check": "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+    "note": "The former in-process provider registry disappears. Each peer may advertise a tap only once, with scope and a digest."
+  },
+  {
+    "id": "C-89",
+    "need": "Bind the exact instrumentation implementation, configuration and position across arms.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Tap.digest",
+    "check": [
+      "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+      "tests/chp/test_proof_plan.py::test_observer_change_between_previews_is_drift"
+    ],
+    "note": "Changing an observer digest between previews stops planning. Observer parameters and position also affect the manifest digest."
+  },
+  {
+    "id": "C-90",
+    "need": "Restrict privileged observer loading to trusted invocation-local bindings.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Tap",
+    "check": "none",
+    "note": "The adapter installs observers. The runner never imports a host plugin selected by task data."
+  },
+  {
+    "id": "C-91",
+    "need": "Prove the selected observers were actually active exactly once at the right boundary before work.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Tap.position",
+    "check": "none",
+    "note": "The adapter has to verify its subscriptions and placement. A declared position alone cannot prove activity."
+  },
+  {
+    "id": "C-92",
+    "need": "Bind each observation to a trusted trial, provider, evidence stream, caller and position.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Fact",
+    "check": "tests/chp/test_rules.py::test_single_mutation",
+    "note": "Session membership, turn, run, actor, tap and sequence locate observations. They do not prove an actor stamp is honest. The tests do not challenge attribution to a foreign trial, provider or caller position."
+  },
+  {
+    "id": "C-93",
+    "need": "Serialize observations in an independently verifiable order per evidence stream.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.stream",
+    "check": "tests/chp/test_rules.py::test_single_mutation",
+    "note": "Consecutive sequence numbers and the fact digest protect arrival order. Source ordering across buffered taps requires separate evidence."
+  },
+  {
+    "id": "C-94",
+    "need": "Commit the complete inventory of selected observer streams, including empty or failed captures.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Finished.taps",
+    "check": [
+      "tests/chp/test_rules.py::test_single_mutation",
+      "tests/chp/test_proof_rules.py::test_empty_taps_still_need_a_receipt",
+      "tests/chp/test_evidence.py::test_loss_never_means_zero"
+    ],
+    "note": "The verifier requires the empty selected tap’s receipt and checks nonempty counts, losses and fact totals."
+  },
+  {
+    "id": "C-95",
+    "need": "Close collection after pending work settles, surface faults and salvage partial results conservatively.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Finished.quiescent",
+    "check": "tests/chp/test_ledger.py::test_quiescence_and_optional_snapshot",
+    "note": "Unsettled work blocks scoring. Incomplete taps cannot provide exact counts. The tests do not inject delayed callbacks or recover partial content after a flush failure."
+  },
+  {
+    "id": "C-96",
+    "need": "Give each evaluator only its declared observation views and distinguish unknown from verified zero.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/evidence.py",
+    "check": "tests/chp/test_evidence.py::test_access_states_and_absence",
+    "note": "A check has its own declared needs. Missing evidence or insufficient level raises Missing."
+  },
+  {
+    "id": "C-97",
+    "need": "Distinguish a logical model decision from every physical attempt and retry, by caller.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/evidence.py",
+    "check": [
+      "tests/chp/test_evidence.py::test_wire_observation_and_failed_retry",
+      "tests/chp/test_proof_evidence.py::test_retries_keep_each_callers_messages"
+    ],
+    "note": "A caller reusing a stamp between another caller’s attempts starts its own decision. Inferred retries also stay on the caller’s track."
+  },
+  {
+    "id": "C-98",
+    "need": "Observe the model-facing request after all transformations, including retry-specific changes, without retaining content in the fact stream.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §5",
+    "check": [
+      "tests/chp/test_evidence.py::test_wire_observation_and_failed_retry",
+      "tests/chp/test_proof_evidence.py::test_retries_keep_each_callers_messages"
+    ],
+    "note": "Retry views retain changed messages, tool offers and markers. The reference request facts omit the literal user question. The tests do not inspect every fact body for retained tool or prompt content."
+  },
+  {
+    "id": "C-99",
+    "need": "Preserve exact per-message order, role, length, content identity and tool links.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Message",
+    "check": "tests/chp/test_proof_hosts.py::test_requests_and_charges_match_each_exchange",
+    "note": "Request facts match each HTTP message in order by role, length, digest, tool name, arguments and call links."
+  },
+  {
+    "id": "C-100",
+    "need": "Compare ordered system instructions while ignoring designated volatile identifiers.",
+    "verdict": "dropped",
+    "proof": "none",
+    "element": "SPEC §5",
+    "check": "none",
+    "note": "Replacing generated identifiers was an in-process observer convention. The experiment now compares actual transmitted system text byte for byte."
+  },
+  {
+    "id": "C-101",
+    "need": "Capture comparable tool exposure and marker occurrence counts without raw prompts.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/evidence.py",
+    "check": "tests/chp/test_evidence.py::test_wire_observation_and_failed_retry",
+    "note": "Compute tool schema digests and literal counts per physical request. Probes publish counts and digests. The tests do not inspect published output for leaked prompts."
+  },
+  {
+    "id": "C-102",
+    "need": "Reproduce the budgeting counter's actual partitions and distinguish estimates from usage.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.RequestBody.tokens",
+    "check": "tests/chp/test_deerflow_catalog.py::test_deerflow_budget_partitions_use_the_named_counter",
+    "note": "The conditional DeerFlow test compares token partitions with the installed budgeting counter. The tests do not test whether the verifier keeps counter estimates separate from billed usage."
+  },
+  {
+    "id": "C-103",
+    "need": "Distinguish observed context limits from calibrated targets and unknown components.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.BudgetBody",
+    "check": "tests/chp/test_ledger.py::test_budget_calibration_is_distinct_from_request_estimates",
+    "note": "Distinguish observed from calibrated bounds. Omitted components are unknown."
+  },
+  {
+    "id": "C-104",
+    "need": "Observe tool results separately near the operation and at entry to the conversation.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.ToolBody",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "The raw and visible taps can show different digests for one invocation."
+  },
+  {
+    "id": "C-105",
+    "need": "Identify a tool call by issuer and scope even when provider call IDs repeat.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.ToolBody.response",
+    "check": "tests/chp/test_rules.py::test_tool_id_reused_by_a_later_response",
+    "note": "Scope a repeated provider call id by issuing response, run, actor and attempt. The tests do not vary caller, run or attempt number."
+  },
+  {
+    "id": "C-106",
+    "need": "Count retries or resumptions independently at each tool boundary and tolerate out-of-order completion.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "rule.tools",
+    "check": [
+      "tests/chp/test_rules.py::test_raw_retry_does_not_duplicate_visible_result",
+      "tests/chp/test_proof_rules.py::test_each_tool_tap_accounts_for_its_attempts"
+    ],
+    "note": "A raw retry need not repeat the visible result. Each tap rejects a gap in its own numbering. The tests do not exercise concurrent completion within the reconciliation rule."
+  },
+  {
+    "id": "C-107",
+    "need": "Record returned, raised and interrupted tool outcomes without altering control flow.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.ToolBody.outcome",
+    "check": "tests/chp/test_ledger.py::test_tool_exit_variants_and_omitted_measurements",
+    "note": "Validate returned, raised and interrupted exits. Propagating native exceptions is the adapter's job. The tests do not check whether a wrapper preserves exception propagation."
+  },
+  {
+    "id": "C-108",
+    "need": "Keep per-result content identity, outcome stamps and ordered transform provenance in comparable units.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Message.edits",
+    "check": [
+      "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+      "tests/chp/test_reference.py::test_failed_tools_and_step_limit"
+    ],
+    "note": "The reference peer preserves the raw digest across truncation and stamps failed tool messages. The tests do not check the order of multiple transformations on one result."
+  },
+  {
+    "id": "C-109",
+    "need": "Identify a completed history reduction independently of a model call, with trustworthy host ownership.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.rewrites",
+    "check": [
+      "tests/chp/test_rules.py::test_single_mutation",
+      "tests/chp/test_proof_rules.py::test_pass_belongs_to_the_run_that_rewrote_history"
+    ],
+    "note": "The pass must belong to the same run and turn as the rewrite, including when a cached pass makes no model call."
+  },
+  {
+    "id": "C-110",
+    "need": "Provide ordered content hashes and counts for each completed reduction, with transform identity.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.RewriteBody",
+    "check": "tests/chp/test_library.py::test_sources_order_count_actor_and_kind",
+    "note": "Preserve ordered content hashes, retained count, transform version and output digest. The tests do not compare the output digest emitted by a real reduction."
+  },
+  {
+    "id": "C-111",
+    "need": "Settle asynchronous notifications before closing, preserving evidence of cancellation and failed transformations.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Finished.quiescent",
+    "check": "none",
+    "note": "Draining delayed callbacks before finish belongs to the adapter. Lost observations must be declared."
+  },
+  {
+    "id": "C-112",
+    "need": "Confirm event counts including zero from sources independent of the callback.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.rewrites",
+    "check": "tests/chp/test_evidence.py::test_reconciled_zero_requires_every_witness",
+    "note": "A confirmed zero also needs intact wire history, clean runs, a known empty summary and a closed pass count."
+  },
+  {
+    "id": "C-113",
+    "need": "Reconcile removed message content against time-eligible journal entries and surviving conversation state.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "rule.rewrites",
+    "check": "tests/chp/test_rules.py::test_single_mutation",
+    "note": "Compare removed hashes with eligible conversation entries and the remaining messages. The tests do not try a source that appears only after the reduction."
+  },
+  {
+    "id": "C-114",
+    "need": "Resolve transformed parallel results to one underlying message position without double spending it.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.rewrites",
+    "check": "tests/chp/test_ledger.py::test_transformed_results_share_one_source_occurrence",
+    "note": "Match alternative transformed digests without spending a single source occurrence twice."
+  },
+  {
+    "id": "C-115",
+    "need": "Keep event and tool vocabulary consumed by offline check fixtures consistent with actual observations.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.NoteBody",
+    "check": "none",
+    "note": "Translating native event names is private to an adapter. Only explicitly required extensions can expose them to a probe."
+  },
+  {
+    "id": "C-116",
+    "need": "Make portable offline examples capable of exercising successful and failing evidence shapes.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-single/probe.py",
+    "check": "tests/chp/test_library.py::test_sources_order_count_actor_and_kind",
+    "note": "Exercise a complete rewrite and adverse examples with reordered sources and an incorrect retained count."
+  },
+  {
+    "id": "C-117",
+    "need": "Expose replayable artifacts and native records alongside restricted observations to one trusted evaluator per task.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/evidence.py",
+    "check": "tests/chp/test_evidence.py::test_native_needs_sealed_observations",
+    "note": "A probe with an observed native need reads sealed bytes. A list of paths can restrict access further. Undeclared access fails. The tests do not read artifacts and observations together or count evaluators."
+  },
+  {
+    "id": "C-118",
+    "need": "Preserve a distinct evidence slot even for a broken, missing or ungraded trial.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/grade.py",
+    "check": "tests/chp/test_grade.py::test_grade_all_checks_and_digests",
+    "note": "The plan schedule preserves an evaluation slot even for a missing or broken trial. The tests do not supply a present but corrupt trial or a wrong repetition."
+  },
+  {
+    "id": "C-119",
+    "need": "Preserve the execution, seal and evaluator identity of every usable grade.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/grade.py",
+    "check": "tests/chp/test_proof_grade.py::test_usable_grades_name_their_inputs",
+    "note": "Grades for both arms carry the expected execution, plan, trial seal, slot and evaluator identity."
+  },
+  {
+    "id": "C-120",
+    "need": "Compare both arms on one common eligible population, including genuine behavioral and budget failures.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/report.py",
+    "check": "tests/chp/test_report.py::test_text_and_json_scores_and_costs",
+    "note": "Require both arms to be scored. Include budget and behavior failures in the paired denominator. The tests do not exclude a trial on just one side of a pair."
+  },
+  {
+    "id": "C-121",
+    "need": "Retain per-trial usage completeness so cross-arm cost figures have a common denominator.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/report.py",
+    "check": "tests/chp/test_report.py::test_usage_changes_the_cost_denominator_only",
+    "note": "Missing usage or conflicting floors remove a cost pair without removing a quality pair."
+  },
+  {
+    "id": "C-122",
+    "need": "Preserve measurement coverage and within-pair position for cache comparisons.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/report.py",
+    "check": "tests/chp/test_report.py::test_cache_position_coverage_and_ratio_of_sums",
+    "note": "Cost pairs are grouped by position with an unknown bucket. The report preserves coverage and computes ratios of sums."
+  },
+  {
+    "id": "C-123",
+    "need": "Keep the evidence type, units and uncertainty visible through publication.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/report.py",
+    "check": [
+      "tests/chp/test_report.py::test_text_and_json_scores_and_costs",
+      "tests/chp/test_report.py::test_operations_include_unscored_attempts_and_separate_sources"
+    ],
+    "note": "The published coverage level and cost delta accompany distinct scripted and provider units. Unknown usage qualifies the displayed amount."
+  },
+  {
+    "id": "C-124",
+    "need": "Preserve reviewable failure attribution and selected quantitative check facts without exposing raw check text.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/report.py",
+    "check": "tests/chp/test_report.py::test_probe_projection_publishes_only_selected_numeric_leaves",
+    "note": "Reports expose check IDs, field counts and approved numeric, boolean or null leaves. Raw probe text stays private."
+  },
+  {
+    "id": "C-125",
+    "need": "Expose a separate operational accounting of attempts, usage floors, assignments and issues.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/report.py",
+    "check": "tests/chp/test_report.py::test_operations_include_unscored_attempts_and_separate_sources",
+    "note": "Operational totals cover unscored work, issues, assignments and usage floors separately by source."
+  },
+  {
+    "id": "C-126",
+    "need": "Preserve display-safe labels, frozen resources and the distinction between scripted estimates and live use.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/report.py",
+    "check": "tests/chp/test_run.py::test_run_live_loopback_labels_usage_and_hides_provider",
+    "note": "A loopback launch checks frozen place, public labels, distinct usage sources and absence of private provider data. The tests do not compare scripted estimates or different limits."
+  },
+  {
+    "id": "C-127",
+    "need": "Keep host logs, progress and credentials out of machine result streams and reproducible command summaries.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/session.py",
+    "check": "tests/chp/test_proof_grade.py::test_public_failure_summary_omits_private_details",
+    "note": "The CLI omits private thread, problem detail and log text. The progress journal also excludes those values. The tests do not challenge credential disclosure in command output."
+  },
+  {
+    "id": "C-128",
+    "need": "Expose safe, recognizable failure categories with private, locatable evidence.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Problem",
+    "check": [
+      "tests/chp/test_run.py::test_host_faults_are_sealed",
+      "tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots",
+      "tests/chp/test_proof_grade.py::test_public_failure_summary_omits_private_details"
+    ],
+    "note": "The CLI shows a slot and failure code. The corresponding private trial names the phase, detail and exit status."
+  },
+  {
+    "id": "C-129",
+    "need": "Keep stage completion independent of outcome, and permit offline recovery from partial execution.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/grade.py",
+    "check": "tests/chp/test_grade.py::test_grade_all_checks_and_digests",
+    "note": "Offline grading walks the saved schedule without requiring all trials to have finished."
+  },
+  {
+    "id": "C-130",
+    "need": "Freeze a design once and detect changes before a separately authorized execution.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Plan.sha256",
+    "check": [
+      "tests/chp/test_run.py::test_staged_drift_never_launches",
+      "tests/chp/test_proof_run.py::test_changed_input_stops_before_launch",
+      "tests/chp/test_proof_run.py::test_unpinned_host_gets_no_job"
+    ],
+    "note": "Script or input drift prevents launch, and a changed host receives no job. The tests do not substitute new design bytes with a recomputed local plan digest."
+  },
+  {
+    "id": "C-131",
+    "need": "Retain independent version identities and byte-stable evidence through immutable archive stages.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/grade.py",
+    "check": "tests/chp/test_grade.py::test_regrade_preserves_prior_bytes_and_links_trial_seals",
+    "note": "Versioned grade and report seals bind the prior stages. Regrading preserves earlier bytes."
+  },
+  {
+    "id": "C-132",
+    "need": "Allow independent verification that a report belongs to this invocation and evaluator version.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/report.py",
+    "check": [
+      "tests/chp/test_report.py::test_verify_invocation_and_regrade_chain",
+      "tests/chp/test_report.py::test_verify_rejects_substitutions",
+      "tests/chp/test_proof_grade.py::test_verification_requires_the_expected_plan"
+    ],
+    "note": "Verification rejects substituted report bytes, changed history and unexpected execution, plan or report identity."
+  },
+  {
+    "id": "C-133",
+    "need": "Read supported historical records without rewriting sealed bytes or inventing modern evidence.",
+    "verdict": "moved",
+    "proof": "partial",
+    "element": "rule.translation",
+    "check": "tests/chp/test_deerflow_translate.py::test_old_observations_and_summary",
+    "note": "The adapter translates historical observations into notes without inventing HTTP requests. The tests do not compare historical bytes before and after translation."
+  },
+  {
+    "id": "C-134",
+    "need": "Apply the frozen comparison rules and historical source identity convention, independent of current defaults.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "src/candle/chp/legacy.py",
+    "check": "tests/chp/test_legacy.py::test_diagnosis_preserves_old_records_without_a_grade",
+    "note": "The original archive reader owns historical comparisons. The named diagnostic test preserves old bytes but never executes the frozen comparison rules."
+  },
+  {
+    "id": "C-135",
+    "need": "Preserve historical environment, provider and measurement conventions when reading archived evidence.",
+    "verdict": "moved",
+    "proof": "partial",
+    "element": "src/candle/chp/legacy.py",
+    "check": "tests/chp/test_legacy.py::test_diagnosis_preserves_old_records_without_a_grade",
+    "note": "Historical conventions remain with the original reader. Diagnosis preserves supplied records and missing usage without recasting them as a current experiment. The tests do not apply historical measurement policies."
+  },
+  {
+    "id": "C-136",
+    "need": "Distinguish genuinely unplanned historical data from evidence stripped of its plan.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/legacy.py",
+    "check": [
+      "tests/chp/test_legacy.py::test_stripped_protocol_trials_never_become_legacy",
+      "tests/chp/test_proof_grade.py::test_historical_seal_needs_experiment_identity"
+    ],
+    "note": "Modern evidence without its plan cannot pass as a historical capture. A historical seal must name an experiment."
+  },
+  {
+    "id": "C-137",
+    "need": "Establish an authorized trial principal before creating the session and keep its privileges stable through collection.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Opened.thread",
+    "check": "none",
+    "note": "Authentication and a stable principal belong to an adapter with a user-session API."
+  },
+  {
+    "id": "C-138",
+    "need": "Keep the meaning of indirect settings stable from preview to every execution, including across separate invocations.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/relay.py",
+    "check": [
+      "tests/chp/test_relay.py::test_aliases_never_enter_settings_or_overrides",
+      "tests/chp/test_proof_plan.py::test_indirect_treatment_is_refused_before_preview"
+    ],
+    "note": "The planner rejects nested environment references in the treatment. The settings validator also checks overrides. The tests do not try a separately modified override at execution."
+  },
+  {
+    "id": "C-139",
+    "need": "Establish coverage of model and tool calls independently of whether an observer emitted anything.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "rule.tools",
+    "check": [
+      "tests/chp/test_proof_rules.py::test_each_tool_tap_accounts_for_its_attempts",
+      "tests/chp/test_proof_rules.py::test_an_observed_call_cannot_earn_a_zero_count"
+    ],
+    "note": "A probe counting zero conflicts with a recorded call even if all model requests, all answers or both tool streams vanish. The tests do not remove the conversation journal and both tool streams together."
+  },
+  {
+    "id": "R-01",
+    "need": "Select the trusted target and prepared runtime independently of input data.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.host",
+    "check": "none",
+    "note": "The launcher chooses the executable. An adapter must verify the requested installation before loading it."
+  },
+  {
+    "id": "R-02",
+    "need": "Pin revision, local changes, executable components and dependencies across preview and replay.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.build",
+    "check": "none",
+    "note": "Revision, interpreter and dependency inventories belong to the adapter. The runner compares the pins it declares."
+  },
+  {
+    "id": "R-03",
+    "need": "Resolve code before competing installations and working-directory imports. Verify what actually loaded.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Loaded",
+    "check": "none",
+    "note": "The adapter controls module resolution and collects file origins. Runner comparisons use only the receipt."
+  },
+  {
+    "id": "R-04",
+    "need": "Start an independent runtime for each preview and trial. Retain private state across turns only within that trial.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §3",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "Independent preview and trial processes start with separate homes. A trial opens once and reuses its thread. The tests do not compare process identity or try to reuse state across trials."
+  },
+  {
+    "id": "R-05",
+    "need": "Provide a fresh home, temporary space and private stores before startup.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Grant",
+    "check": "tests/chp/test_proof_run.py::test_private_stores_and_native_output",
+    "note": "Two sessions use distinct private home, temp, cache, data and configuration paths, then remove their homes. The tests do not verify that a native store honors its assigned data directory."
+  },
+  {
+    "id": "R-06",
+    "need": "Restrict inherited settings and pass only needed secret references alongside runner controls.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/session.py",
+    "check": "tests/chp/test_session.py::test_private_group_environment_and_journal",
+    "note": "The allowlist excludes ambient variables. The local model credential is delivered as part of the session. The tests do not exercise a credential allowlist or a reserved variable override."
+  },
+  {
+    "id": "R-07",
+    "need": "Resolve credentials privately and make their values removable from retained output.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/relay.py",
+    "check": "tests/chp/test_relay.py::test_no_private_echo_even_in_http_success",
+    "note": "The relay keeps upstream credentials out of the host and rejects known secret echoes. Sealing records literal, JSON and URL redactions. The tests do not exercise credential lookup or substitution after capture."
+  },
+  {
+    "id": "R-08",
+    "need": "Use the frozen inputs, order, budget and treatment for the intended attempt.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Plan.schedule",
+    "check": [
+      "tests/chp/test_run.py::test_staged_drift_never_launches",
+      "tests/chp/test_proof_run.py::test_changed_input_stops_before_launch"
+    ],
+    "note": "Changes to a script or a later input prevent the first host call. The tests do not observe the applied treatment, order and budget on every attempt."
+  },
+  {
+    "id": "R-09",
+    "need": "Expose supported settings and resolve layered overrides consistently.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/define.py",
+    "check": "tests/chp/test_define.py::test_lever_alternatives_and_overlap",
+    "note": "The first supported alternative wins and overlapping assignments fail. Native option validation belongs to the adapter."
+  },
+  {
+    "id": "R-10",
+    "need": "Keep storage, lifecycle, extension loading, tool access and background work under supervisor control.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Job",
+    "check": "none",
+    "note": "Each adapter restricts its own configuration surface and must prevent background work outside the job."
+  },
+  {
+    "id": "R-11",
+    "need": "Read back effective safety, recording and resource settings before admission.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Assembly.policies",
+    "check": "none",
+    "note": "The adapter reads back its native safety and recording controls. The runner checks fingerprint consistency."
+  },
+  {
+    "id": "R-12",
+    "need": "Determine every reachable model mode before running. Require explicit permission for provider execution.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/relay.py",
+    "check": "tests/chp/test_relay.py::test_launch_requires_fresh_consent_and_the_pinned_address",
+    "note": "Every live launch requires fresh consent and the pinned route. Process mode cannot police clients that ignore the proxy. The tests do not enumerate all reachable clients."
+  },
+  {
+    "id": "R-13",
+    "need": "Start a scripted run from a cold cache without an undeclared model or dependency download.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.build",
+    "check": "none",
+    "note": "The adapter is responsible for offline startup and preventing lazy dependency downloads."
+  },
+  {
+    "id": "R-14",
+    "need": "Preview the effective primary agent through the execution construction path before inference.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §3",
+    "check": "tests/chp/test_plan.py::test_refused_before_trials",
+    "note": "Count preview connections before admitting either arm. Each peer is responsible for constructing the same agent. The tests do not compare preview construction with an actual trial."
+  },
+  {
+    "id": "R-15",
+    "need": "Separate primary and delegated constructions.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Fact.actor",
+    "check": "tests/chp/test_ledger.py::test_effective_assembly_and_primary_gate",
+    "note": "With time left, an identical delegate build still leaves the main assembly missing. The primary build admits the request."
+  },
+  {
+    "id": "R-16",
+    "need": "Expose stable, comparable construction details across processes and show the effective difference.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Assembly.fingerprint",
+    "check": "tests/chp/test_ledger.py::test_effective_assembly_and_primary_gate",
+    "note": "Sort named tools, retain layer order and compare construction across preview and runtime. The tests do not compare separate builds or their displayed differences."
+  },
+  {
+    "id": "R-17",
+    "need": "Distinguish real resolved differences from aliases without publishing resolved credentials.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/relay.py",
+    "check": [
+      "tests/chp/test_relay.py::test_aliases_never_enter_settings_or_overrides",
+      "tests/chp/test_proof_plan.py::test_indirect_treatment_is_refused_before_preview"
+    ],
+    "note": "An indirect treatment is refused before preview without echoing the reference name. The tests do not compare equivalent resolved settings across aliases."
+  },
+  {
+    "id": "R-18",
+    "need": "Match actual primary builds to their own preview under the intervention’s comparison policy.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "rule.assembly",
+    "check": "tests/chp/test_run.py::test_gate_refuses_before_serving",
+    "note": "The gate binds every main turn to its own task and arm fingerprint. The tests do not exercise the other intervention policies."
+  },
+  {
+    "id": "R-19",
+    "need": "Report the model actually selected for the primary agent.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Assembly.model",
+    "check": "none",
+    "note": "The adapter reads the selected primary model from the native construction or launch settings."
+  },
+  {
+    "id": "R-20",
+    "need": "For implementation comparisons, isolate two approved variants against one fixed baseline before any subject code runs.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.SourcePatch",
+    "check": "tests/chp/test_plan.py::test_refused_before_trials",
+    "note": "The runner replays the patch against the common base and copies distinct variants into private grants. The tests do not vary baseline, approval or import order."
+  },
+  {
+    "id": "R-21",
+    "need": "For those comparisons, report actual loaded code and distinguish untouched targets without forcing activation.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Loaded.unloaded",
+    "check": "tests/chp/test_ledger.py::test_unloaded_files_and_settings_receipt",
+    "note": "Unreached patch targets must be distinguishable from modules actually loaded. The tests do not independently witness the imports behind the receipt."
+  },
+  {
+    "id": "R-22",
+    "need": "For implementation comparisons, bind settings outside the construction description too.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Loaded.settings_sha256",
+    "check": "tests/chp/test_ledger.py::test_unloaded_files_and_settings_receipt",
+    "note": "A separate settings hash can expose drift hidden by equal descriptors."
+  },
+  {
+    "id": "R-23",
+    "need": "Install exactly the planned instruction catalog and supporting files before preview and execution.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/hosts/deerflow/materials.py",
+    "check": "tests/chp/test_deerflow_catalog.py::test_deerflow_installed_catalog",
+    "note": "A real installation with one extra skill or changed helper is refused before the first request. Clean runs replay the same names and tree digests. The reference host has an extra-skill fault. The tests do not exercise preview installation."
+  },
+  {
+    "id": "R-24",
+    "need": "Expose actual instruction activation separately from availability or later use.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.ActivationBody",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "A named activation includes a digest separately from the set of available skills."
+  },
+  {
+    "id": "R-25",
+    "need": "Advertise evidence by meaning, version and caller scope. Resolve the same capabilities before either arm starts.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Manifest.taps",
+    "check": "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+    "note": "Check required taps and scope before preview. The plan records unavailable optional taps. The tests do not compare evidence admitted in actual sessions across arms."
+  },
+  {
+    "id": "R-26",
+    "need": "Bind only reviewed, invocation-specific observers, including their implementation and parameters.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Tap",
+    "check": "none",
+    "note": "The adapter installs reviewed hooks and reports their digests and parameters."
+  },
+  {
+    "id": "R-27",
+    "need": "Verify lifecycle event subscriptions on the serving instance once, before any run.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Tap.position",
+    "check": "none",
+    "note": "The serving instance and its subscription count are internal to the adapter."
+  },
+  {
+    "id": "R-28",
+    "need": "Confirm the planned observation positions on every primary construction before its first model attempt.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Assembly.layers",
+    "check": "none",
+    "note": "The adapter must verify placement in the live chain. An identical declaration cannot prove a callback ran."
+  },
+  {
+    "id": "R-29",
+    "need": "Keep observation passive, including on failure, cancellation and preview.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Closure",
+    "check": "none",
+    "note": "Observation must preserve host control flow. The adapter reports occasions it missed."
+  },
+  {
+    "id": "R-30",
+    "need": "Bind each observation to a trial, provider, caller and precise occurrence, even if it arrives before the start response.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Fact",
+    "check": [
+      "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+      "tests/chp/test_proof_hosts.py::test_requests_and_charges_match_each_exchange"
+    ],
+    "note": "Each reference request and answer matches the wire caller, decision and run. Native source locations survive replay. The tests do not exercise buffered observations arriving before the start reply."
+  },
+  {
+    "id": "R-31",
+    "need": "Represent observation coverage, corruption and provenance separately from record count.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §6",
+    "check": "tests/chp/test_evidence.py::test_loss_never_means_zero",
+    "note": "Evidence states distinguish absence, loss and contradictory measurements at each requested level. The tests do not distinguish corrupt bytes from loss or vary provenance."
+  },
+  {
+    "id": "R-32",
+    "need": "Open a private authorized user session with durable conversation identity and unattended turn control.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Opened.thread",
+    "check": "none",
+    "note": "Only the adapter can authorize its native principal and maintain a private conversation."
+  },
+  {
+    "id": "R-33",
+    "need": "Validate upload names and scheduled paths against the target’s actual storage rules before launch.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Put",
+    "check": "none",
+    "note": "The adapter knows the filesystem's admission rules. Storage discrepancies can also be detected at release."
+  },
+  {
+    "id": "R-34",
+    "need": "Stage the exact initial and turn-specific bytes and confirm storage before handing over the message.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.cuts",
+    "check": "tests/chp/test_proof_run.py::test_each_message_waits_for_its_own_files",
+    "note": "Both uploads have the prescribed names and bytes. The peer confirms storage before each message and inventories its inputs on entry."
+  },
+  {
+    "id": "R-35",
+    "need": "Release each new message and its materials only on its turn. Keep private references and future inputs outside the agent’s view.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/run.py",
+    "check": "tests/chp/test_proof_run.py::test_each_message_waits_for_its_own_files",
+    "note": "The live peer gets no second question or later file before turn two. Its grant and call arguments exclude the private answer. This covers the granted workspace."
+  },
+  {
+    "id": "R-36",
+    "need": "Start exactly one independently addressable run per admitted turn with its text and resolved context.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "rule.runs",
+    "check": [
+      "tests/chp/test_rules.py::test_single_mutation",
+      "tests/chp/test_proof_rules.py::test_one_primary_terminal_per_run",
+      "tests/chp/test_proof_run.py::test_each_message_waits_for_its_own_files"
+    ],
+    "note": "A primary terminal is required for each run. The recipient also checks the order of uploads, messages and distinct run IDs. The tests do not observe the resolved host context at admission."
+  },
+  {
+    "id": "R-37",
+    "need": "Apply and report the agreed work limit separately to each run in defined units.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Job.steps",
+    "check": "tests/chp/test_reference.py::test_failed_tools_and_step_limit",
+    "note": "Manifest units govern admission. A limit stop can occur independently on each turn. The tests do not verify a fresh allowance per run or refuse an invalid unit."
+  },
+  {
+    "id": "R-38",
+    "need": "Share a single elapsed-time budget across startup, seeding, all turns and admission retries.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §11",
+    "check": [
+      "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+      "tests/chp/test_proof_run.py::test_calls_spend_one_trial_budget"
+    ],
+    "note": "Setup and uploads consume time before each turn. The allowance on each call plus elapsed time matches the same trial deadline. The tests do not exercise an admission retry."
+  },
+  {
+    "id": "R-39",
+    "need": "Observe current activity and a definitive end state independently of the command that launched work.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/progress.py",
+    "check": "tests/chp/test_progress.py::test_sigint_group_preserves_trial_and_second_kills",
+    "note": "An independent progress reader distinguishes active and ended slots, including interrupted runs. It does not query remote agent internals."
+  },
+  {
+    "id": "R-40",
+    "need": "Distinguish normal completion from early stops, even when the host reports success.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.RunEndBody.stop",
+    "check": "tests/chp/test_verdict.py::test_stop_even_on_success",
+    "note": "Completion does not override a reported work limit or infrastructure stop."
+  },
+  {
+    "id": "R-41",
+    "need": "Stop the specific still-active run at wall expiry and retain its final evidence.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §3",
+    "check": "tests/chp/test_run.py::test_deadline_cancels_and_drains_both_replies",
+    "note": "A soft cancel interrupts the current turn. An unresponsive peer is killed and its observed prefix retained. The tests do not compare the run ID with the terminal fact."
+  },
+  {
+    "id": "R-42",
+    "need": "Resolve a race between natural completion and cancellation without inventing a timeout.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/run.py",
+    "check": "tests/chp/test_run.py::test_deadline_race_uses_read_order",
+    "note": "The runner uses reply read time, allowing a reply exactly at the deadline and retaining evidence from a late reply."
+  },
+  {
+    "id": "R-43",
+    "need": "Signal when final accounting and delivery are durable and readable for each ended run.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Finished.quiescent",
+    "check": "none",
+    "note": "The adapter must wait for accounting and delivery commits before returning settled evidence."
+  },
+  {
+    "id": "R-44",
+    "need": "Distinguish a temporarily busy session from failed or already accepted admission.",
+    "verdict": "dropped",
+    "proof": "none",
+    "element": "SPEC §3",
+    "check": "none",
+    "note": "Busy retries arose from asynchronous Gateway admission. A private sequential session has only one open turn."
+  },
+  {
+    "id": "R-45",
+    "need": "Freeze selected intermediate files after confirmed termination and before any next release.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.TurnRecord.snapshots",
+    "check": "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+    "note": "Freeze requested paths before admitting the following turn and retain explicit misses. The tests do not delay settlement or compare snapshot timing to the next upload."
+  },
+  {
+    "id": "R-46",
+    "need": "Bind every scheduled release and capture to the frozen turn and actual run.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.TurnRecord",
+    "check": [
+      "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+      "tests/chp/test_proof_run.py::test_each_message_waits_for_its_own_files"
+    ],
+    "note": "Each turn’s names, file hashes and run ID match the task and peer. Distinct snapshots preserve earlier work after an overwrite."
+  },
+  {
+    "id": "R-47",
+    "need": "Expose the effects and reasons of editing safeguards across repeated tool calls and turns.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.NoteBody",
+    "check": "none",
+    "note": "The adapter owns editing safeguards and maps the native reasons for refusal."
+  },
+  {
+    "id": "R-48",
+    "need": "Export all final user files, including retained inputs and intermediate work, even on an abnormal result.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "SPEC §10",
+    "check": "tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots",
+    "note": "The final harvest covers the three logical directories independently of the delivery tap."
+  },
+  {
+    "id": "R-49",
+    "need": "Export final run records and the entire ordered journal across page boundaries.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Src",
+    "check": "none",
+    "note": "The adapter retrieves the complete native log, including pagination and terminal records."
+  },
+  {
+    "id": "R-50",
+    "need": "Preserve structured lifecycle, messages, responses, tool activity and errors in that journal.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Fact.body",
+    "check": "none",
+    "note": "The adapter decodes a native journal into typed messages, tools, issues and run receipts."
+  },
+  {
+    "id": "R-51",
+    "need": "Prove exact ownership, uniqueness and consistency of required run evidence.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.runs",
+    "check": [
+      "tests/chp/test_rules.py::test_single_mutation",
+      "tests/chp/test_proof_rules.py::test_one_primary_terminal_per_run"
+    ],
+    "note": "Terminal ownership, uniqueness, status and finish order are checked against the turn replies even with valid stream counts."
+  },
+  {
+    "id": "R-52",
+    "need": "Record what was actually presented to the user, separately from files created.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.DeliveryBody",
+    "check": [
+      "tests/chp/test_deerflow_translate.py::test_native_delivery_activation_and_state",
+      "tests/chp/test_proof_hosts.py::test_produced_file_without_presentation"
+    ],
+    "note": "The delivery receipt preserves a produced file when no path was presented, and distinguishes unequal nonempty lists."
+  },
+  {
+    "id": "R-53",
+    "need": "Read the final conversation and residual host state without making unrelated evidence depend on its availability.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.ThreadBody",
+    "check": "tests/chp/test_ledger.py::test_quiescence_and_optional_snapshot",
+    "note": "A final snapshot is optional for unrelated checks and may declare summary state unknown. The tests do not recover a present residual state."
+  },
+  {
+    "id": "R-54",
+    "need": "Bind checkpoint-based failure attribution to the correct session and latest run.",
+    "verdict": "moved",
+    "proof": "partial",
+    "element": "schema.ThreadBody.state_id",
+    "check": [
+      "tests/chp/test_deerflow_translate.py::test_stop_and_fallback_from_structured_fields",
+      "tests/chp/test_deerflow_translate.py::test_final_checkpoint_matches_last_run"
+    ],
+    "note": "The DeerFlow adapter rejects a foreign thread and a stale checkpoint and carries the last checkpoint into the final state. The tests do not check fallback attribution and checkpoint ownership together."
+  },
+  {
+    "id": "R-55",
+    "need": "Give an execution exclusive ownership of its evidence destination.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.Plan.execution_id",
+    "check": "tests/chp/test_proof_run.py::test_archive_excludes_a_second_writer",
+    "note": "A second archive writer is refused while the first holds the lock. A later writer can enter after release."
+  },
+  {
+    "id": "R-56",
+    "need": "Publish recoverable progress independently of logs and normal return.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/progress.py",
+    "check": "tests/chp/test_progress.py::test_sigkill_and_resume_never_repeat_a_started_slot",
+    "note": "Durable start and completion records survive supervisor death. Resume repairs a torn tail and the gap after sealing. The tests do not exercise a torn tail or an interruption after sealing but before recording."
+  },
+  {
+    "id": "R-57",
+    "need": "Enforce an independent outer timeout, stop residual workers and reap the child.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/session.py",
+    "check": [
+      "tests/chp/test_session.py::test_child_is_reclaimed",
+      "tests/chp/test_session.py::test_clock_bounds_write_to_host_that_stops_reading"
+    ],
+    "note": "The independent timeout kills a host that stops reading. Another case checks for a surviving child after shutdown. The tests do not combine a blocked writer and surviving descendants in one session."
+  },
+  {
+    "id": "R-58",
+    "need": "Defer user interruption through safe termination, cleanup and preservation of the current trial.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/progress.py",
+    "check": "tests/chp/test_progress.py::test_sigint_group_preserves_trial_and_second_kills",
+    "note": "One interrupt drains and preserves the current trial through release. A second forces termination."
+  },
+  {
+    "id": "R-59",
+    "need": "Accept only an attributable worker record and preserve independent process outcome.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.TrialRecord.exit_code",
+    "check": [
+      "tests/chp/test_run.py::test_host_faults_are_sealed",
+      "tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots"
+    ],
+    "note": "A real worker exit of 5 remains in a sealed trial with its phase and infrastructure error. The tests do not try to substitute a different worker’s trial record."
+  },
+  {
+    "id": "R-60",
+    "need": "Distinguish infrastructure failure from agent outcome and preserve the first relevant cause.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.TrialRecord.problem",
+    "check": [
+      "tests/chp/test_run.py::test_host_faults_are_sealed",
+      "tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots"
+    ],
+    "note": "A worker dying during a turn produces an infrastructure fault with the correct phase. The tests do not race two failures to check which cause survives."
+  },
+  {
+    "id": "R-61",
+    "need": "Recover only a verifiable prefix of unfinished observation streams.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §6",
+    "check": "tests/chp/test_evidence.py::test_loss_never_means_zero",
+    "note": "A partial capture can support observations but cannot certify exact counts when closure is lost. The tests do not challenge a malformed or spliced prefix."
+  },
+  {
+    "id": "R-62",
+    "need": "Finalize safe, redacted evidence and expose every redaction that could change a check.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.TrialRecord.redacted",
+    "check": "tests/chp/test_grade.py::test_redaction_of_log_and_graded_bytes",
+    "note": "Redaction is recorded before sealing and changed graded bytes invalidate scoring. The tests do not exercise redaction detection or sanitization."
+  },
+  {
+    "id": "R-63",
+    "need": "Hand off immutable, independently checkable evidence for offline grade, replay analysis and archive.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "records.Seal",
+    "check": "tests/chp/test_archive.py::test_broken_archive",
+    "note": "Recompute membership and digests offline. The trial must match a slot in the saved plan."
+  },
+  {
+    "id": "R-64",
+    "need": "Separate private host diagnostics from machine-readable results and public progress.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/peer.py",
+    "check": [
+      "tests/chp/test_session.py::test_private_group_environment_and_journal",
+      "tests/chp/test_proof_run.py::test_private_stores_and_native_output",
+      "tests/chp/test_proof_grade.py::test_public_failure_summary_omits_private_details"
+    ],
+    "note": "A native write to stdout lands in the host log. The protocol, CLI summary and public progress exclude private diagnostics."
+  },
+  {
+    "id": "R-65",
+    "need": "Distinguish planned, started, recorded and never-started trials, including when feedback or recording fails.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/progress.py",
+    "check": "tests/chp/test_progress.py::test_seal_failure_leaves_started_and_unstarted_apart",
+    "note": "A reservation precedes launch and a completion follows sealing. A failed seal leaves a started slot distinct from unstarted work."
+  },
+  {
+    "id": "R-66",
+    "need": "Keep partial executions auditable with stable versions and isolate damage to the affected comparisons.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/grade.py",
+    "check": "tests/chp/test_grade.py::test_grade_all_checks_and_digests",
+    "note": "A missing or corrupted trial gets its own error row without discarding sound sibling trials. The tests do not isolate a second intact pair or mix versions."
+  },
+  {
+    "id": "R-67",
+    "need": "Substitute deterministic responses at the actual model boundary while exercising the rest of the agent.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/endpoint.py",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "Script the HTTP boundary while leaving the agent loop and tool execution intact."
+  },
+  {
+    "id": "R-68",
+    "need": "Validate selected fixtures before launch and distinguish playback defects from host behavior.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "rule.script",
+    "check": "tests/chp/test_endpoint.py::test_a_call_the_script_cannot_answer_is_a_fault_of_the_script",
+    "note": "Invalid definitions are rejected and playback faults invalidate a trial. The tests do not exercise definition loading, launch refusal or grading."
+  },
+  {
+    "id": "R-69",
+    "need": "Continue a history-driven script from the latest identifiable answer that survived in the request.",
+    "verdict": "dropped",
+    "proof": "none",
+    "element": "src/candle/chp/endpoint.py",
+    "check": "none",
+    "note": "Recovering position from embedded scripted message ids was an in-process model convention. The endpoint owns playback position."
+  },
+  {
+    "id": "R-70",
+    "need": "Support deterministic progress through trimmed or rewritten history with a retry identity independent of message IDs.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/endpoint.py",
+    "check": "tests/chp/test_endpoint.py::test_a_repeated_request_is_the_same_step_and_a_new_one_is_the_next",
+    "note": "Track progress by turn and decision or message shape. Generated message ids are excluded from the fallback key. The tests do not change message IDs or rewrite history."
+  },
+  {
+    "id": "R-71",
+    "need": "Retain a per-attempt model-side trace, including blocked and failed scripted calls.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/endpoint.py",
+    "check": "tests/chp/test_endpoint.py::test_a_dropped_call_gets_no_answer_and_is_recorded",
+    "note": "Log attempts and bodies even for a dropped connection, a blocked request or a scripted failure. The tests do not inspect persisted bodies or the ledger for failed and blocked calls."
+  },
+  {
+    "id": "R-72",
+    "need": "Inject permanent, recoverable and indefinitely waiting model behavior under real retry and cancellation control.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/endpoint.py",
+    "check": "tests/chp/test_reference.py::test_cancel_interrupts_a_blocked_model_without_endpoint_release",
+    "note": "Exercise a blocked response under cancellation. The same player supports fixed failures and recovery after N attempts. The tests do not inject permanent or recovered errors."
+  },
+  {
+    "id": "R-73",
+    "need": "Route auxiliary model requests independently from the primary script.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/endpoint.py",
+    "check": "tests/chp/test_endpoint.py::test_declared_rules_name_the_actor_and_keep_it_off_the_main_track",
+    "note": "Auxiliary requests use a distinct track and cannot advance main playback."
+  },
+  {
+    "id": "R-74",
+    "need": "Prove which summary instruction was rendered and what summary it produced.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-single/probe.py",
+    "check": "tests/chp/test_library.py::test_summary_instruction_excludes_quoted_heading",
+    "note": "Identify the rendered instructions before quoted history and bind the served text digest to the rewrite."
+  },
+  {
+    "id": "R-75",
+    "need": "Report reproducible scripted cost that responds to actual input, schema and output changes.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/dialects.py",
+    "check": "tests/chp/test_ledger.py::test_budget_calibration_is_distinct_from_request_estimates",
+    "note": "Character-based estimates depend on real requests, offered tool schemas and reply text or calls."
+  },
+  {
+    "id": "R-76",
+    "need": "Expose each failed attempt, subsequent recovery and exhausted retry disposition for a single decision.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Issue.retry",
+    "check": "tests/chp/test_reference.py::test_provider_failure_is_bounded",
+    "note": "The agent reports pending, recovered and exhausted states while the endpoint retains each attempt. The tests do not check individual pending events or recovery."
+  },
+  {
+    "id": "R-77",
+    "need": "Classify stops by cause across all runs and identify a real pause for human input.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "SPEC §9",
+    "check": "tests/chp/test_verdict.py::test_stop_even_on_success",
+    "note": "Waiting blocks a trial and a limit stop takes effect even on a nominally completed run. The tests do not combine conflicting stops across runs."
+  },
+  {
+    "id": "R-78",
+    "need": "Separate service unavailability from an agent-caused request rejection and unattributable failure.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Issue.cause",
+    "check": "none",
+    "note": "Only the adapter can classify native provider codes, invalid requests and unknown failures in context."
+  },
+  {
+    "id": "R-79",
+    "need": "Know if the wall timer interrupted unresolved provider recovery.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "SPEC §9",
+    "check": "tests/chp/test_verdict.py::test_provider_precedence",
+    "note": "At wall expiry a pending provider failure takes precedence over a budget outcome."
+  },
+  {
+    "id": "R-80",
+    "need": "Account for model usage across all callers and report missing usage explicitly.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "rule.usage",
+    "check": [
+      "tests/chp/test_measure.py::test_component_floors_are_per_run",
+      "tests/chp/test_proof_evidence.py::test_only_primary_replies_contribute_to_primary_metrics",
+      "tests/chp/test_measure.py::test_unknown_costs"
+    ],
+    "note": "Per-run floors and primary, delegate and system charges survive incomplete reporting. Missing usage makes costs incomplete. The tests do not omit a delegate’s usage while preserving the other callers’ charges."
+  },
+  {
+    "id": "R-81",
+    "need": "Distinguish initiating agent, delegates and internal services for response counts, latency and tool demand.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/measure.py",
+    "check": "tests/chp/test_proof_evidence.py::test_only_primary_replies_contribute_to_primary_metrics",
+    "note": "Primary response count, latency, input and cache totals exclude delegate and system replies. Tool demand includes all three callers. The tests do not separate delegate and system latency or tool demand by caller."
+  },
+  {
+    "id": "R-82",
+    "need": "Distinguish known cache reads, including zero, from unavailable or incoherent measurements.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Usage.cache_read",
+    "check": "tests/chp/test_measure.py::test_unknown_costs",
+    "note": "Treat known zero reads differently from absent or incoherent measurements. The tests do not challenge an incoherent cache count or a mismatched denominator."
+  },
+  {
+    "id": "R-83",
+    "need": "Group model attempts by caller and decision, observing the final request after host transformations on every retry.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/evidence.py",
+    "check": [
+      "tests/chp/test_evidence.py::test_wire_observation_and_failed_retry",
+      "tests/chp/test_proof_evidence.py::test_retries_keep_each_callers_messages"
+    ],
+    "note": "Interleaved callers keep distinct decision and attempt numbers. Each retry retains its own transformed messages and offers."
+  },
+  {
+    "id": "R-84",
+    "need": "Expose comparable system instructions separately from the ordered request messages.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/view.py",
+    "check": "tests/chp/test_proof_evidence.py::test_retries_keep_each_callers_messages",
+    "note": "Each attempt preserves the transmitted system text and digest separately from every ordered non-system message."
+  },
+  {
+    "id": "R-85",
+    "need": "Report actual tool availability and literal occurrence counts per model attempt.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/evidence.py",
+    "check": "tests/chp/test_evidence.py::test_wire_observation_and_failed_retry",
+    "note": "Extract tool names and schema digests and count literal markers on each attempt, including failed requests. The tests do not compare each failed attempt’s own tool offer."
+  },
+  {
+    "id": "R-86",
+    "need": "Distinguish estimated request size from the actual trimming decision.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.BudgetBody",
+    "check": "tests/chp/test_ledger.py::test_budget_calibration_is_distinct_from_request_estimates",
+    "note": "A calibrated context budget has a distinct basis from the observed trimming decision and endpoint estimate."
+  },
+  {
+    "id": "R-87",
+    "need": "Give each tool result an authoritative classification, including unknown, and join it to later state.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Stamp",
+    "check": "tests/chp/test_measure.py::test_reused_tool_ids_do_not_transfer_stamps",
+    "note": "A tool's structured status is separate from the message flag. Final-state corrections require a unique match."
+  },
+  {
+    "id": "R-88",
+    "need": "Sample the result nearest tool execution before outer policy or in-place transformation.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.ToolBody",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "The reference tool reports the original result before applying its output limit. The tests do not compare against independently computed raw bytes."
+  },
+  {
+    "id": "R-89",
+    "need": "Sample exactly what enters conversation after result processing and distinguish later model rendering.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.tools",
+    "check": [
+      "tests/chp/test_rules.py::test_single_mutation",
+      "tests/chp/test_proof_rules.py::test_rendered_tool_text_needs_a_matching_source"
+    ],
+    "note": "A changed rendering on the next request needs provenance linking it to the visible result. The journal is checked separately."
+  },
+  {
+    "id": "R-90",
+    "need": "Identify each execution attempt unambiguously despite reused call IDs and parallel completion.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.ToolBody.response",
+    "check": [
+      "tests/chp/test_deerflow_translate.py::test_tool_join_preserves_response_and_checks_edit_source",
+      "tests/chp/test_proof_hosts.py::test_parallel_completions_keep_their_attempt"
+    ],
+    "note": "The adapter preserves response, call and attempt on entry and exit through reversed completion, retry and reuse of a call ID."
+  },
+  {
+    "id": "R-91",
+    "need": "Represent all tool exit paths without leaking arguments, content or exception text into observations.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.ToolBody",
+    "check": "tests/chp/test_ledger.py::test_tool_exit_variants_and_omitted_measurements",
+    "note": "The typed exit carries disposition and optional exception class. Result content is represented by hashes and counts. The tests do not check emitted facts for argument, content or exception text leaks."
+  },
+  {
+    "id": "R-92",
+    "need": "Attribute delayed history-removal notifications to the installing trial and the actual primary run.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Fact.run",
+    "check": "none",
+    "note": "The adapter has to retain the original run and installing session for delayed native callbacks."
+  },
+  {
+    "id": "R-93",
+    "need": "Establish a shutdown boundary before declaring observation coverage.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.Finished.quiescent",
+    "check": "tests/chp/test_ledger.py::test_quiescence_and_optional_snapshot",
+    "note": "A non-quiescent finish must not support a scored trial."
+  },
+  {
+    "id": "R-94",
+    "need": "Record each completed history transformation with ordered sources and result identity.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "schema.RewriteBody",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "The translator or observer reports ordered source digests and the inserted digest for each completed transformation."
+  },
+  {
+    "id": "R-95",
+    "need": "Count committed passes separately from model calls, chunks and reused summaries.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.PassBody.cached",
+    "check": [
+      "tests/chp/test_rules.py::test_single_mutation",
+      "tests/chp/test_rules.py::test_summary_calls_reconcile_only_within_their_turn"
+    ],
+    "note": "A cached pass requires no model call. Two summary calls can belong to one pass and must be counted on the correct turn. The tests do not compare independent chunk counts within a multi-call pass."
+  },
+  {
+    "id": "R-96",
+    "need": "Corroborate count, including zero, and final summary independently of callbacks.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.rewrites",
+    "check": "tests/chp/test_evidence.py::test_reconciled_zero_requires_every_witness",
+    "note": "Combine pass counts, known final summary, clean completion and wire history to authorize zero."
+  },
+  {
+    "id": "R-97",
+    "need": "Show removed content existed in order and cannot also have been retained or consumed twice.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.rewrites",
+    "check": "tests/chp/test_rules.py::test_single_mutation",
+    "note": "Match ordered occurrences while reserving retained messages and denying duplicate consumption."
+  },
+  {
+    "id": "R-98",
+    "need": "Reconcile transformed tool content with the same source occurrence during compaction.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "rule.rewrites",
+    "check": "tests/chp/test_ledger.py::test_transformed_results_share_one_source_occurrence",
+    "note": "An edit source and a transformed result may identify the same original occurrence."
+  },
+  {
+    "id": "R-99",
+    "need": "Select a common capability and resource profile satisfying all tasks before either arm runs.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "records.Experiment.place",
+    "check": "tests/chp/test_place.py::test_a_limit_nobody_enforces_is_refused",
+    "note": "All tasks share one selected place and its limits. Limits that the place cannot enforce cause refusal. The tests do not combine requirements across tasks or compare the two arm profiles."
+  },
+  {
+    "id": "R-100",
+    "need": "Provide a files-only environment without external runtime dependencies or host shell access.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.sandbox",
+    "check": "none",
+    "note": "The adapter chooses the implementation of a restricted files-only environment. An intent list is not isolation."
+  },
+  {
+    "id": "R-101",
+    "need": "Offer the selected file operations and preserve their actual inputs and side effects.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "schema.Intent",
+    "check": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+    "note": "Preview lowers file calls and the integration check reads actual effects from private directories. The tests do not check every argument and side effect."
+  },
+  {
+    "id": "R-102",
+    "need": "Resolve an isolated execution engine and immutable runtime dependencies again on replay before running any probe.",
+    "verdict": "open",
+    "proof": "none",
+    "element": "src/candle/chp/place.py",
+    "check": "none",
+    "note": "The place of every session is compared with the planned one before the host starts, and the host build is compared at each hello. That covers the macOS sandbox. Container engines and images have no driver, so nothing pins them."
+  },
+  {
+    "id": "R-103",
+    "need": "Demonstrate selected capabilities in the prepared environment under intended limits without modifying it.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/rehearse.py",
+    "check": [
+      "tests/chp/test_rehearse.py::test_what_the_agent_lacks_refuses_the_plan_by_name",
+      "tests/chp/test_rehearse.py::test_a_host_without_a_shell_cannot_show_anything"
+    ],
+    "note": "Rehearsal rejects a host without a shell. A conditional Codex check rejects a missing command or package by name. The tests do not compare the prepared environment before and after rehearsal or verify all intended limits."
+  },
+  {
+    "id": "R-104",
+    "need": "Clean up a preflight instance even when its client times out or is interrupted.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/plan.py",
+    "check": "tests/chp/test_plan.py::test_preview_timeout_or_interruption_has_a_durable_release",
+    "note": "Planner sessions now persist ownership at the archive root for reclaim. Timeout and interruption both release the preview and remove its home."
+  },
+  {
+    "id": "R-105",
+    "need": "Allocate exactly one fresh sandbox generation per attempt, with recoverable ownership established before creation.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/place.py",
+    "check": "tests/chp/test_proof_run.py::test_each_generation_is_owned_before_creation",
+    "note": "Two launches require distinct generations, one durable ownership entry before each marker and matching cleanup. Process mode ran here. Seatbelt is conditional. The tests do not exercise a failed creation followed by a retry."
+  },
+  {
+    "id": "R-106",
+    "need": "Expose exactly the permitted data mounts with independently checked sources and access modes.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/place.py",
+    "check": "tests/chp/test_place.py::test_the_sandbox_keeps_the_archive_the_library_and_the_users_home",
+    "note": "The macOS sandbox denies the archive, library and user home and restricts writes. Process mode claims no enforcing mounts. The tests do not verify the exact mount set, sources and access modes."
+  },
+  {
+    "id": "R-107",
+    "need": "Verify the running isolation, resource limits and authenticated control channel against the plan.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/place.py",
+    "check": "tests/chp/test_place.py::test_a_place_that_does_not_hold_is_not_attested",
+    "note": "The conditional macOS test challenges network enforcement during the running place probe. The tests do not challenge control channel authentication or resource identity."
+  },
+  {
+    "id": "R-108",
+    "need": "Recover owned resources independently after normal exit, partial creation or a killed worker.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/place.py",
+    "check": "tests/chp/test_place.py::test_what_a_killed_runner_left_is_reclaimed_by_generation",
+    "note": "Recovery reads durable ownership by generation and reclaims only marked, abandoned resources. The tests do not interrupt construction or substitute a generation marker."
+  },
+  {
+    "id": "R-109",
+    "need": "Provide an offline-verifiable attempt and cleanup receipt and halt on uncertain cleanup.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/run.py",
+    "check": [
+      "tests/chp/test_run.py::test_weaker_place_and_uncertain_release_halt",
+      "tests/chp/test_grade.py::test_regrade_cannot_score_unverified_place",
+      "tests/chp/test_proof_grade.py::test_translation_receipt_cannot_release_the_trial"
+    ],
+    "note": "Uncertain release stops scheduling. Replay rejects a weaker place, an unknown release and a clean translation receipt substituted for live cleanup."
+  },
+  {
+    "id": "R-110",
+    "need": "Bind the declared shell to one private, persistent environment shared with the file tools.",
+    "verdict": "moved",
+    "proof": "none",
+    "element": "schema.Manifest.intents",
+    "check": "none",
+    "note": "The adapter owns shell persistence and file sharing with other tools."
+  },
+  {
+    "id": "R-111",
+    "need": "Make recorded evidence usable by frozen, arm-blind task checks and synthetic validation fixtures.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/evidence.py",
+    "check": "tests/chp/test_grade.py::test_probe_boundary",
+    "note": "Frozen checks use a per-check view. Missing evidence and probe errors are separate from scored failures. The tests do not vary the arm while holding evaluator inputs fixed."
+  },
+  {
+    "id": "R-112",
+    "need": "Let a task verify exact delivered structured content against a private reference.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/deliver-csv-summary/probe.py",
+    "check": "tests/chp/test_library.py::test_exact_totals_and_private_reference",
+    "note": "Evaluate presentation, bounded strict JSON and exact totals independently against the original positive and negative fixtures."
+  },
+  {
+    "id": "R-113",
+    "need": "Exercise automatic history reduction under controlled triggers and summary instructions.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/library/experiments/compaction-observation.yaml",
+    "check": "tests/chp/test_library.py::test_original_interventions",
+    "note": "The same turns and summary use thresholds five and one hundred. Only the prompt changes from an explicit older template to the built-in default. The tests do not run compaction."
+  },
+  {
+    "id": "R-114",
+    "need": "Identify the exact source sequence and retained count for the single-pass case.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-single/probe.py",
+    "check": "tests/chp/test_library.py::test_sources_order_count_actor_and_kind",
+    "note": "Require one primary rewrite on turn three, the original source sequence and retained count, and the expected transformation."
+  },
+  {
+    "id": "R-115",
+    "need": "Show the committed summary matches both the transformation output and the task’s expected answer.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-single/probe.py",
+    "check": "tests/chp/test_library.py::test_committed_output_and_expected_summary",
+    "note": "Independently compare the committed digest and the private answer digest to the actual rewrite output."
+  },
+  {
+    "id": "R-116",
+    "need": "Show the current request survived exactly once and removed messages left active history.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-single/probe.py",
+    "check": "tests/chp/test_library.py::test_current_survives_once_without_removed_sources",
+    "note": "Count the current user digest once and reject any surviving removed source."
+  },
+  {
+    "id": "R-117",
+    "need": "Link the single pass to the appropriate auxiliary response and report treatment exposure without grading arm direction.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-single/probe.py",
+    "check": "tests/chp/test_library.py::test_summary_instruction_excludes_quoted_heading",
+    "note": "Count the heading only before history, reject other runs, and verify the output digest without using arm labels."
+  },
+  {
+    "id": "R-118",
+    "need": "Prove the negative control retained no summary.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-none/probe.py",
+    "check": "tests/chp/test_library.py::test_zero_needs_known_thread_and_reconciled_count",
+    "note": "Require a reconciled zero and known summary absence. A digest of the empty string still denotes a summary."
+  },
+  {
+    "id": "R-119",
+    "need": "Prove the negative control retained the original requests in order.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-none/probe.py",
+    "check": "tests/chp/test_library.py::test_history_retains_each_request_in_order",
+    "note": "Compare the ordered subsequence of user digests to the private three-turn reference."
+  },
+  {
+    "id": "R-120",
+    "need": "Exclude even an abandoned auxiliary attempt in the negative control.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/compaction-none/probe.py",
+    "check": "tests/chp/test_library.py::test_abandoned_summary_attempt_and_pass",
+    "note": "Count all auxiliary attempts on the wire, including failed ones, separately from committed passes."
+  },
+  {
+    "id": "R-121",
+    "need": "Show a successful invocation actually reached a subsequent model request in both prompt tasks.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/system-stable-tool-result/probe.py",
+    "check": [
+      "tests/chp/test_library.py::test_result_needs_stamp_and_ordered_call_ids",
+      "tests/chp/test_proof_library.py::test_listing_requires_a_successful_result_in_order"
+    ],
+    "note": "Both read and listing require a stamped success, a matching call ID and the ordered result on a later request."
+  },
+  {
+    "id": "R-122",
+    "need": "Demonstrate that an ordinary read scenario actually exercises retry.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/library/scripts/system-stable-tool-result.yaml",
+    "check": "tests/chp/test_library.py::test_retry_observed_including_failed_attempt",
+    "note": "Fail the answer once with 429 and inspect the wire's decision and attempt sequence. The tests do not check the configured failure count or play back the scenario."
+  },
+  {
+    "id": "R-123",
+    "need": "Establish absence of persistent tool references across all attempts of the ordinary read scenario.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/system-stable-tool-result/probe.py",
+    "check": [
+      "tests/chp/test_library.py::test_no_durable_field_in_state_or_retry",
+      "tests/chp/test_proof_library.py::test_ordinary_reads_never_acquire_durable_data"
+    ],
+    "note": "Neither durable marker may appear on the first request, failed attempt or retry. The final handle list must be known and empty."
+  },
+  {
+    "id": "R-124",
+    "need": "Establish first appearance of persistent reference data after a listing.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/system-stable-first-durable/probe.py",
+    "check": [
+      "tests/chp/test_library.py::test_first_handle_after_listing_only",
+      "tests/chp/test_proof_library.py::test_listing_requires_both_durable_markers"
+    ],
+    "note": "Listing must introduce both markers after the initial request and leave a handle for the expected input path."
+  },
+  {
+    "id": "R-125",
+    "need": "Compare a nonempty instruction sequence across distinct decisions and every retry.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/system-stable-tool-result/probe.py",
+    "check": "tests/chp/test_library.py::test_prompt_requires_distinct_decisions_and_real_system_text",
+    "note": "Compare nonempty system instructions and required headings across decisions and retries."
+  },
+  {
+    "id": "R-126",
+    "need": "Detect duplicated instructions even when their presence is optional.",
+    "verdict": "covered",
+    "proof": "direct",
+    "element": "src/candle/chp/library/tasks/system-stable-tool-result/probe.py",
+    "check": "tests/chp/test_library.py::test_optional_contract_duplicated_only_on_retry",
+    "note": "The optional authority heading also cannot repeat, even on a retry."
+  },
+  {
+    "id": "R-127",
+    "need": "Reproduce the bundled delivery comparison through real tool execution with comparable costs.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/library/experiments/smoke.yaml",
+    "check": "tests/chp/test_library.py::test_captured_smoke",
+    "note": "Offline parity test regrades a captured real-tool pair, checks the four model calls and three tools, and requires complete equal costs. The tests do not run a fresh comparison or independently recover historical costs."
+  },
+  {
+    "id": "R-128",
+    "need": "Reproduce both sides of the history-reduction comparison, including instruction exposure.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/library/experiments/compaction-observation.yaml",
+    "check": "tests/chp/test_library.py::test_captured_compaction",
+    "note": "The captured four-cell comparison verifies one turn-three pass per active arm, heading counts zero and one, and confirmed zeros for the neighbour. The tests do not run a fresh comparison."
+  },
+  {
+    "id": "R-129",
+    "need": "Reproduce the historical prompt change and its intentional control failures.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/library/experiments/system-prompt-stability.yaml",
+    "check": "tests/chp/test_library.py::test_captured_stability",
+    "note": "A trusted source-comparison archive must reproduce three and two physical requests respectively, both intentional control failures, and a 100 point treatment gain. The tests do not execute a fresh source comparison."
+  },
+  {
+    "id": "R-130",
+    "need": "Return sufficient trial identity, evidence and metrics to verify the comparison independently of command success.",
+    "verdict": "covered",
+    "proof": "partial",
+    "element": "src/candle/chp/report.py",
+    "check": [
+      "tests/chp/test_report.py::test_verify_five_pairs_and_expected_execution",
+      "tests/chp/test_proof_grade.py::test_verification_requires_the_expected_plan"
+    ],
+    "note": "Verification checks expected execution, plan and report identity, ten trial slots and five quality and cost pairs. The tests do not independently recompute every reported metric."
+  }
+]

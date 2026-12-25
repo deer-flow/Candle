@@ -1,0 +1,22 @@
+{
+  "key": "a19",
+  "ids": [
+    "R-75"
+  ],
+  "node": "tests/chp/test_ledger.py::test_budget_calibration_is_distinct_from_request_estimates",
+  "src": "src/candle/chp/dialects.py",
+  "line": 177,
+  "old": "+ _tokens(sum(len(json.dumps(tool, ensure_ascii=False)) for tool in request.tools))",
+  "new": "+ 0",
+  "change": "Ignore tool schemas in estimated cost",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.28s",
+    "output": ".                                                                        [100%]\n1 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.28s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________ test_budget_calibration_is_distinct_from_request_estimates __________\ntests/chp/test_ledger.py:205: in test_budget_calibration_is_distinct_from_request_estimates\n    assert base[\"input_tokens\"] < min(dialects.estimate(r, \"\", ())[\"input_tokens\"] for r in (large, tools))\nE   assert 1 < 1\nE    +  where 1 = min(<generator object test_budget_calibration_is_distinct_from_request_estimates.<locals>.<genexpr> at 0x10be382e0>)\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_budget_calibration_is_distinct_from_request_estimates\n1 failed in 0.28s\n"
+  }
+}

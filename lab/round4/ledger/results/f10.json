@@ -1,0 +1,22 @@
+{
+  "key": "f10",
+  "ids": [
+    "C-01"
+  ],
+  "node": "tests/chp/test_run.py::test_cli_and_translation_refusal",
+  "src": "src/candle/chp/run.py",
+  "line": 346,
+  "old": "_expect(manifest.sha256 == self.plan.manifest.sha256, \"drift\", \"manifest changed\")",
+  "new": "pass",
+  "change": "Stop enforcing host identity at launch",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 3.00s",
+    "output": ".                                                                        [100%]\n1 passed in 3.00s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 3.37s",
+    "output": ".                                                                        [100%]\n1 passed in 3.37s\n"
+  }
+}

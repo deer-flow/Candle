@@ -1,0 +1,8 @@
+chp: 1
+name: any-tool-output-limit
+description: Lowering the output limit should hide some of the long record sequence. The short sequence should remain complete.
+tasks: [output-long, output-short]
+change: {kind: setting, lever: tools.output_limit}
+arms:
+  control: {value: 16384}
+  treatment: {value: 256}

@@ -1,0 +1,22 @@
+{
+  "key": "d04",
+  "ids": [
+    "R-30"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/hosts/reference/__main__.py",
+  "line": 299,
+  "old": "actor=row[\"actor\"], src=",
+  "new": "actor=\"main\", src=",
+  "change": "Misattribute every auxiliary fact to main",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.51s",
+    "output": ".                                                                        [100%]\n1 passed in 1.51s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 1.25s",
+    "output": ".                                                                        [100%]\n1 passed in 1.25s\n"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "key": "b02",
+  "ids": [
+    "C-68",
+    "R-77"
+  ],
+  "node": "tests/chp/test_verdict.py::test_stop_even_on_success",
+  "src": "src/candle/chp/verdict.py",
+  "line": 89,
+  "old": "f.body.status == \"waiting\"",
+  "new": "f.body.status == \"paused\"",
+  "change": "Score waiting as behavior",
+  "clean": {
+    "status": 0,
+    "summary": "5 passed in 0.28s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 4 passed in 0.33s",
+    "output": "..F..                                                                    [100%]\n=================================== FAILURES ===================================\n_______________ test_stop_even_on_success[waiting-None-blocked] ________________\ntests/chp/test_verdict.py:65: in test_stop_even_on_success\n    assert row[\"triage\"] == expected and row[\"metrics\"][\"stop_reason\"] == (\"code\" if kind else None)\nE   AssertionError: assert ('behavior' == 'blocked'\nE     \nE     - blocked\nE     + behavior)\n=========================== short test summary info ============================\nFAILED tests/chp/test_verdict.py::test_stop_even_on_success[waiting-None-blocked]\n1 failed, 4 passed in 0.33s\n"
+  }
+}

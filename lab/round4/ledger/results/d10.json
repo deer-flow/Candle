@@ -1,0 +1,22 @@
+{
+  "key": "d10",
+  "ids": [
+    "R-42"
+  ],
+  "node": "tests/chp/test_run.py::test_deadline_race_uses_read_order",
+  "src": "src/candle/chp/session.py",
+  "line": 279,
+  "old": "self._arrived[q] > self.deadline",
+  "new": "self._arrived[q] >= self.deadline",
+  "change": "Call a reply exactly at the deadline a timeout",
+  "clean": {
+    "status": 0,
+    "summary": "3 passed in 0.34s",
+    "output": "...                                                                      [100%]\n3 passed in 0.34s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 2 passed in 0.31s",
+    "output": "F..                                                                      [100%]\n=================================== FAILURES ===================================\n_______________ test_deadline_race_uses_read_order[reply-False] ________________\ntests/chp/test_run.py:157: in test_deadline_race_uses_read_order\n    assert reply.status == \"completed\" and session.timed_out is expired\nE   AssertionError: assert ('completed' == 'completed'\nE     \nE       completed and True is False)\nE    +  where True = <candle.chp.session.Session object at 0x106fc6210>.timed_out\n=========================== short test summary info ============================\nFAILED tests/chp/test_run.py::test_deadline_race_uses_read_order[reply-False]\n1 failed, 2 passed in 0.31s\n"
+  }
+}

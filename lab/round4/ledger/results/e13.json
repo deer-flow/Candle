@@ -1,0 +1,22 @@
+{
+  "key": "e13",
+  "ids": [
+    "C-16"
+  ],
+  "node": "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+  "src": "src/candle/chp/plan.py",
+  "line": 418,
+  "old": "require(\"interactive\" in manifest.interactions",
+  "new": "require(True",
+  "change": "Admit a host with no interactive mode",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.28s",
+    "output": ".                                                                        [100%]\n1 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.34s",
+    "output": ".                                                                        [100%]\n1 passed in 0.34s\n"
+  }
+}

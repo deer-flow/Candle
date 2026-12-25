@@ -1,0 +1,8 @@
+chp: 1
+name: any-compaction-prompt
+description: Only the summary request should carry the changed instruction. History should be replaced once above threshold and stay intact below it.
+tasks: [compact-once, compact-never]
+change: {kind: setting, lever: context.compaction.prompt}
+arms:
+  control: {value: "Summarize the case concisely. Instruction COPPER-37. {messages}"}
+  treatment: {value: "Summarize the case concisely. Instruction SILVER-92. {messages}"}

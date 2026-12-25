@@ -1,0 +1,22 @@
+{
+  "key": "g07",
+  "ids": [
+    "R-119"
+  ],
+  "node": "tests/chp/test_library.py::test_history_retains_each_request_in_order",
+  "src": "src/candle/chp/library/tasks/compaction-none/probe.py",
+  "line": 33,
+  "old": "[sha for sha in humans if sha in expected] == expected",
+  "new": "set(humans) == set(expected)",
+  "change": "Ignore repetition and order of retained requests",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.29s",
+    "output": ".                                                                        [100%]\n1 passed in 0.29s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.28s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_history_retains_each_request_in_order __________________\ntests/chp/test_library.py:255: in test_history_retains_each_request_in_order\n    assert not Capture(NONE, thread(*wrong)).passed(\"history-intact\")\nE   AssertionError: assert not True\nE    +  where True = passed('history-intact')\nE    +    where passed = <test_library.Capture object at 0x10adb4170>.passed\nE    +      where <test_library.Capture object at 0x10adb4170> = Capture('compaction-none', Fact(k=1, tap='thread.final', turn=3, run='r3', actor='main', body=ThreadBody(messages=(Message(role='user', sha256='f...its=(), hidden=False)), summary_sha256=None, summary_known=True, handles=None, fallback=None, state_id=None), src=None))\nE    +        where Fact(k=1, tap='thread.final', turn=3, run='r3', actor='main', body=ThreadBody(messages=(Message(role='user', sha256='f...its=(), hidden=False)), summary_sha256=None, summary_known=True, handles=None, fallback=None, state_id=None), src=None) = thread(*[Message(role='user', sha256='f5476408cff6b08d5dfe254cd0dc4e1cd0534527e78f917547b4f48a76c1f2d8', chars=93, id=None, ca...b8a94679f4b1', chars=304, id=None, calls=(), call_id=None, name=None, failed=None, stamp=None, edits=(), hidden=False)])\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_history_retains_each_request_in_order\n1 failed in 0.28s\n"
+  }
+}

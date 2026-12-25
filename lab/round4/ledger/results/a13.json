@@ -1,0 +1,22 @@
+{
+  "key": "a13",
+  "ids": [
+    "R-15"
+  ],
+  "node": "tests/chp/test_ledger.py::test_effective_assembly_and_primary_gate",
+  "src": "src/candle/chp/run.py",
+  "line": 131,
+  "old": "if fact.tap != \"assembly\" or fact.actor != MAIN:",
+  "new": "if fact.tap != \"assembly\":",
+  "change": "Let a delegate satisfy the primary assembly gate",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.26s",
+    "output": ".                                                                        [100%]\n1 passed in 0.26s\n"
+  }
+}

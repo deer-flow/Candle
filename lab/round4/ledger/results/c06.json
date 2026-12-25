@@ -1,0 +1,22 @@
+{
+  "key": "c06",
+  "ids": [
+    "C-122"
+  ],
+  "node": "tests/chp/test_report.py::test_cache_position_coverage_and_ratio_of_sums",
+  "src": "src/candle/chp/report.py",
+  "line": 66,
+  "old": "bucket[\"cache_read_tokens\"] / bucket[\"lead_input_tokens\"]",
+  "new": "read / total",
+  "change": "Use only the last cache ratio",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.28s",
+    "output": ".                                                                        [100%]\n1 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.32s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________ test_cache_position_coverage_and_ratio_of_sums ________________\ntests/chp/test_report.py:107: in test_cache_position_coverage_and_ratio_of_sums\n    assert cache[\"control\"][\"first\"] == cache[\"treatment\"][\"second\"] == dict(measured=2, unreported=0, invalid=0, cache_read_tokens=9, lead_input_tokens=60, ratio=0.15)\nE   AssertionError: assert {'cache_read_...ured': 2, ...} == {'cache_read_...ured': 2, ...}\nE     \nE     Omitting 5 identical items, use -vv to show\nE     Differing items:\nE     {'ratio': 0.12} != {'ratio': 0.15}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/chp/test_report.py::test_cache_position_coverage_and_ratio_of_sums\n1 failed in 0.32s\n"
+  }
+}

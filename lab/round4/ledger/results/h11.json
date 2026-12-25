@@ -1,0 +1,22 @@
+{
+  "key": "h11",
+  "ids": [
+    "C-60"
+  ],
+  "node": "tests/chp/test_define.py::test_script_lowering_and_placeholders",
+  "src": "src/candle/chp/schema.py",
+  "line": 565,
+  "old": "or any(part in (\"\", \".\", \"..\") for part in parts)",
+  "new": "or False",
+  "change": "Accept dot segments in logical paths",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.23s",
+    "output": ".                                                                        [100%]\n1 passed in 0.23s\n"
+  }
+}

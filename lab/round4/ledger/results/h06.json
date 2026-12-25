@@ -1,0 +1,23 @@
+{
+  "key": "h06",
+  "ids": [
+    "C-36",
+    "R-24"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/hosts/reference/__main__.py",
+  "line": 128,
+  "old": "sha256=sha(data[\"text\"])",
+  "new": "sha256=\"0\"*64",
+  "change": "Emit the wrong activation digest",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.55s",
+    "output": ".                                                                        [100%]\n1 passed in 1.55s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 1.45s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_preview_loop_and_exact_journal_replay __________________\ntests/chp/test_reference.py:94: in test_preview_loop_and_exact_journal_replay\n    assert tap(\"skill.activation\")[0].sha256 == preview.assembly.skills[\"notes\"]\nE   AssertionError: assert '000000000000...0000000000000' == '289347954387...aa9d6142c5eba'\nE     \nE     - 289347954387e8271f9e3af0e0d8b5b1f340f73e55374d5df8faa9d6142c5eba\nE     + 0000000000000000000000000000000000000000000000000000000000000000\n=========================== short test summary info ============================\nFAILED tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay\n1 failed in 1.45s\n"
+  }
+}

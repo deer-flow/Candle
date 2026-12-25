@@ -1,0 +1,3 @@
+turns:
+  - - tools: [{intent: file.read, args: {path: "{inputs}/note.txt"}}]
+    - {fail: {status: 429, times: 1}, text: lantern}

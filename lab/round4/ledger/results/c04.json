@@ -1,0 +1,22 @@
+{
+  "key": "c04",
+  "ids": [
+    "C-120"
+  ],
+  "node": "tests/chp/test_report.py::test_text_and_json_scores_and_costs",
+  "src": "src/candle/chp/report.py",
+  "line": 21,
+  "old": "if record[\"triage\"] not in SCORED:",
+  "new": "if record[\"triage\"] != \"behavior\":",
+  "change": "Exclude budget outcomes from comparisons",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.28s",
+    "output": ".                                                                        [100%]\n1 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.32s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_text_and_json_scores_and_costs ______________________\ntests/chp/test_report.py:32: in test_text_and_json_scores_and_costs\n    assert report.compare(rows)[\"delta_pp\"] == 100\nE   assert None == 100\n=========================== short test summary info ============================\nFAILED tests/chp/test_report.py::test_text_and_json_scores_and_costs - assert...\n1 failed in 0.32s\n"
+  }
+}

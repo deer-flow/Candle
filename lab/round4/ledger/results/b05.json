@@ -1,0 +1,23 @@
+{
+  "key": "b05",
+  "ids": [
+    "C-74",
+    "R-79"
+  ],
+  "node": "tests/chp/test_verdict.py::test_provider_precedence",
+  "src": "src/candle/chp/verdict.py",
+  "line": 47,
+  "old": "if issue.retry == \"recovered\":",
+  "new": "if issue.retry in (\"recovered\",\"pending\"):",
+  "change": "Ignore pending provider recovery when wall expires",
+  "clean": {
+    "status": 0,
+    "summary": "8 passed in 0.36s",
+    "output": "........                                                                 [100%]\n8 passed in 0.36s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 7 passed in 0.34s",
+    "output": "..F.....                                                                 [100%]\n=================================== FAILURES ===================================\n___________ test_provider_precedence[provider-pending-True-blocked] ____________\ntests/chp/test_verdict.py:31: in test_provider_precedence\n    assert row[\"triage\"] == expected\nE   AssertionError: assert 'budget' == 'blocked'\nE     \nE     - blocked\nE     + budget\n=========================== short test summary info ============================\nFAILED tests/chp/test_verdict.py::test_provider_precedence[provider-pending-True-blocked]\n1 failed, 7 passed in 0.34s\n"
+  }
+}

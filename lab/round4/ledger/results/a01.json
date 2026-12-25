@@ -1,0 +1,23 @@
+{
+  "key": "a01",
+  "ids": [
+    "C-05",
+    "R-09"
+  ],
+  "node": "tests/chp/test_define.py::test_lever_alternatives_and_overlap",
+  "src": "src/candle/chp/define.py",
+  "line": 205,
+  "old": "if any(key[: len(other)]",
+  "new": "if False and any(key[: len(other)]",
+  "change": "Allow a shared setting to overwrite the intervention subtree",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.02s",
+    "output": ".                                                                        [100%]\n1 passed in 1.02s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.24s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_lever_alternatives_and_overlap ______________________\ntests/chp/test_define.py:30: in test_lever_alternatives_and_overlap\n    with pytest.raises(ValueError, match=\"overlap\"):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'ValueError'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_define.py::test_lever_alternatives_and_overlap - Failed...\n1 failed in 0.24s\n"
+  }
+}

@@ -1,0 +1,20 @@
+a01	C-05 R-09	define	if any(key[: len(other)]	if False and any(key[: len(other)]	Allow a shared setting to overwrite the intervention subtree
+a02	C-41	define	return name.casefold()	return name.lower()	Miss Unicode casefold collisions
+a03	C-60	define	lambda m: roots[m[1]]	lambda m: m[0]	Leave logical roots unexpanded
+a04	C-22	define	set(design) == {"kind", "lever"}	set(design) >= {"kind", "lever"}	Accept extra change keys
+a05	C-23	plan	return {path: canonical(value)}	return {path: value}	Compare booleans as numbers
+a06	C-24	plan	require(paths, "unchanged"	require(True, "unchanged"	Accept an empty typed difference
+a07	C-16	plan	require(name in (*manifest.extensions, *manifest.capabilities)	require(True	Admit an unmet task requirement
+a08	C-86	schema	protocol: Literal["chp/1"]	protocol: str	Accept an incompatible major version
+a09	C-88	schema	if len(names) != len(set(names)):	if False:	Accept duplicate advertised taps
+a10	R-25	plan	require("main" in tap.scope	require(True	Accept a sub-only tap for main
+a11	C-89	plan	require(not manifest or hello.sha256 == manifest.sha256	require(True	Stop enforcing the manifest pin between planning sessions
+a12	C-26 R-16	schema	exclude={"native"}, exclude_defaults=True	exclude={"native","layers"}, exclude_defaults=True	Drop layer order from the assembly fingerprint
+a13	R-15	run	if fact.tap != "assembly" or fact.actor != MAIN:	if fact.tap != "assembly":	Let a delegate satisfy the primary assembly gate
+a14	C-32 R-21	plan	require(sorted(loaded.unloaded) == sorted(targets - loaded.files.keys())	require(True	Accept a missing unloaded target
+a15	C-33 R-22	run	_expect(receipt.settings_sha256 == self.cell.preview.loaded.settings_sha256	_expect(True	Forget trial-to-preview settings consistency
+a16	C-78	schema	Count = Annotated[int, Field(ge=0	Count = Annotated[int, Field(ge=-1	Allow negative usage
+a17	C-107 R-91	schema	if (self.exception is not None) != (self.outcome == "raised"):	if False:	Accept a raised tool with no exception class
+a18	C-103 R-86	schema	basis: Literal["observed", "calibrated"]	basis: str	Admit an estimated budget as an observation basis
+a19	R-75	dialects	+ _tokens(sum(len(json.dumps(tool, ensure_ascii=False)) for tool in request.tools))	+ 0	Ignore tool schemas in estimated cost
+a20	C-89	schema	return digest(self.model_dump(mode="json", exclude_defaults=True))	return digest(self.model_dump(mode="json", exclude={"taps"}, exclude_defaults=True))	Omit advertised tap pins from the manifest digest

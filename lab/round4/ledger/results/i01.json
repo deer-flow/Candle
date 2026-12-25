@@ -1,0 +1,22 @@
+{
+  "key": "i01",
+  "ids": [
+    "R-54"
+  ],
+  "node": "tests/chp/test_deerflow_translate.py::test_stop_and_fallback_from_structured_fields",
+  "src": "src/candle/hosts/deerflow/translate.py",
+  "line": 434,
+  "old": "actual = checkpoint(snapshot, last)",
+  "new": "actual = snapshot.get(\"checkpoint_id\")",
+  "change": "Accept unrelated thread or checkpoint ancestry",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.24s",
+    "output": ".                                                                        [100%]\n1 passed in 0.24s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.20s",
+    "output": ".                                                                        [100%]\n1 passed in 0.20s\n"
+  }
+}

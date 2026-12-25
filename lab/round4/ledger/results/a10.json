@@ -1,0 +1,22 @@
+{
+  "key": "a10",
+  "ids": [
+    "R-25"
+  ],
+  "node": "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+  "src": "src/candle/chp/plan.py",
+  "line": 87,
+  "old": "require(\"main\" in tap.scope",
+  "new": "require(True",
+  "change": "Accept a sub-only tap for main",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.24s",
+    "output": ".                                                                        [100%]\n1 passed in 0.24s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.25s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_version_scope_and_observer_pins _____________________\ntests/chp/test_ledger.py:176: in test_version_scope_and_observer_pins\n    with pytest.raises(plan.PlanRefused, match=\"scope\"):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'candle.chp.plan.PlanRefused'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_version_scope_and_observer_pins - Faile...\n1 failed in 0.25s\n"
+  }
+}

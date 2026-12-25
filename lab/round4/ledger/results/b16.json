@@ -1,0 +1,22 @@
+{
+  "key": "b16",
+  "ids": [
+    "R-53"
+  ],
+  "node": "tests/chp/test_ledger.py::test_quiescence_and_optional_snapshot",
+  "src": "src/candle/chp/verdict.py",
+  "line": 85,
+  "old": "elif not ends or \"runs\" in conflicts:",
+  "new": "elif not ends or \"runs\" in conflicts or not t.tap(\"thread.final\"):",
+  "change": "Block unrelated checks without a final snapshot",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.28s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_quiescence_and_optional_snapshot _____________________\ntests/chp/test_ledger.py:270: in test_quiescence_and_optional_snapshot\n    assert row[\"levels\"][\"thread.final\"][\"state\"] == \"lost\" and row[\"passed\"]\nE   AssertionError: assert ('lost' == 'lost'\nE     \nE       lost and None)\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_quiescence_and_optional_snapshot - Asse...\n1 failed in 0.28s\n"
+  }
+}

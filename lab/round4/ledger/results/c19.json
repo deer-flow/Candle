@@ -1,0 +1,22 @@
+{
+  "key": "c19",
+  "ids": [
+    "C-106"
+  ],
+  "node": "tests/chp/test_rules.py::test_raw_retry_does_not_duplicate_visible_result",
+  "src": "src/candle/chp/rules.py",
+  "line": 262,
+  "old": "numbers[key] += 1",
+  "new": "numbers[key] = b.attempt",
+  "change": "Allow attempt gaps at each tap",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.26s",
+    "output": ".                                                                        [100%]\n1 passed in 0.26s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.24s",
+    "output": ".                                                                        [100%]\n1 passed in 0.24s\n"
+  }
+}

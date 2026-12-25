@@ -1,0 +1,22 @@
+{
+  "key": "c18",
+  "ids": [
+    "C-105"
+  ],
+  "node": "tests/chp/test_rules.py::test_tool_id_reused_by_a_later_response",
+  "src": "src/candle/chp/rules.py",
+  "line": 226,
+  "old": "key = (f.run, f.actor, msg.id, call.id)",
+  "new": "key = (f.run, f.actor, None, call.id)",
+  "change": "Collapse repeated IDs across issuing answers",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.28s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_tool_id_reused_by_a_later_response ____________________\ntests/chp/test_rules.py:337: in test_tool_id_reused_by_a_later_response\n    assert len(issued) == len(journal) == 2\nE   AssertionError: assert 1 == 2\nE    +  where 1 = len(defaultdict(<class 'list'>, {('r1', 'main', None, 'call_0_0_0'): [Fact(k=9, tap='conversation', turn=1, run='r1', acto...=None, failed=None, stamp=Stamp(status='success', error_type=None, source=None), edits=(), hidden=False)), src=None)]}))\n=========================== short test summary info ============================\nFAILED tests/chp/test_rules.py::test_tool_id_reused_by_a_later_response - Ass...\n1 failed in 0.28s\n"
+  }
+}

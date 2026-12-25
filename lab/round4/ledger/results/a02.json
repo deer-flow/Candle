@@ -1,0 +1,22 @@
+{
+  "key": "a02",
+  "ids": [
+    "C-41"
+  ],
+  "node": "tests/chp/test_define.py::test_upload_names_are_portable_across_turns",
+  "src": "src/candle/chp/define.py",
+  "line": 97,
+  "old": "return name.casefold()",
+  "new": "return name.lower()",
+  "change": "Miss Unicode casefold collisions",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.22s",
+    "output": ".                                                                        [100%]\n1 passed in 0.22s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.22s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_upload_names_are_portable_across_turns __________________\ntests/chp/test_define.py:70: in test_upload_names_are_portable_across_turns\n    with pytest.raises(ValueError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'ValueError'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_define.py::test_upload_names_are_portable_across_turns\n1 failed in 0.22s\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "b12",
+  "ids": [
+    "R-82"
+  ],
+  "node": "tests/chp/test_measure.py::test_unknown_costs",
+  "src": "src/candle/chp/measure.py",
+  "line": 171,
+  "old": "sum(cache) if cache and None not in cache else None",
+  "new": "sum(cache) if cache and None not in cache else 0",
+  "change": "Publish missing cache as zero",
+  "clean": {
+    "status": 0,
+    "summary": "5 passed in 0.31s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.31s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 4 passed in 0.35s",
+    "output": "F....                                                                    [100%]\n=================================== FAILURES ===================================\n__________________________ test_unknown_costs[cache] ___________________________\ntests/chp/test_measure.py:46: in test_unknown_costs\n    assert (m.cache_read_tokens is None) == (problem == \"cache\")\nE   AssertionError: assert (0 is None) == ('cache' == 'cache'\nE    +  where 0 = TrialMetrics(llm_calls=3, lead_turns=3, tool_calls=1, tool_errors=0, tool_error_types={}, input_tokens=57, output_toke... wall_seconds=0.2, stop_reason=None, lead_agent_tokens=77, subagent_tokens=0, middleware_tokens=0, usage_complete=True).cache_read_tokens\nE     \nE       cache)\n=========================== short test summary info ============================\nFAILED tests/chp/test_measure.py::test_unknown_costs[cache] - AssertionError:...\n1 failed, 4 passed in 0.35s\n"
+  }
+}

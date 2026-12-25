@@ -1,0 +1,22 @@
+{
+  "key": "a04",
+  "ids": [
+    "C-22"
+  ],
+  "node": "tests/chp/test_ledger.py::test_typed_change_and_single_intervention",
+  "src": "src/candle/chp/define.py",
+  "line": 169,
+  "old": "set(design) == {\"kind\", \"lever\"}",
+  "new": "set(design) >= {\"kind\", \"lever\"}",
+  "change": "Accept extra change keys",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.28s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_typed_change_and_single_intervention ___________________\ntests/chp/test_ledger.py:119: in test_typed_change_and_single_intervention\n    with pytest.raises(ValueError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'ValueError'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_typed_change_and_single_intervention - ...\n1 failed in 0.28s\n"
+  }
+}

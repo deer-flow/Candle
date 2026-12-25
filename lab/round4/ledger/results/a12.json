@@ -1,0 +1,23 @@
+{
+  "key": "a12",
+  "ids": [
+    "C-26",
+    "R-16"
+  ],
+  "node": "tests/chp/test_ledger.py::test_effective_assembly_and_primary_gate",
+  "src": "src/candle/chp/schema.py",
+  "line": 247,
+  "old": "exclude={\"native\"}, exclude_defaults=True",
+  "new": "exclude={\"native\",\"layers\"}, exclude_defaults=True",
+  "change": "Drop layer order from the assembly fingerprint",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.26s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_effective_assembly_and_primary_gate ___________________\ntests/chp/test_ledger.py:135: in test_effective_assembly_and_primary_gate\n    assert build.fingerprint == other.fingerprint != build.model_copy(update={\"layers\": (b, a)}).fingerprint\nE   AssertionError: assert '133268e6877fddfdd707c985ea8277bb04bc571235964a56d3c0632527665faa' != '133268e6877fddfdd707c985ea8277bb04bc571235964a56d3c0632527665faa'\nE    +  where '133268e6877fddfdd707c985ea8277bb04bc571235964a56d3c0632527665faa' = Assembly(level='effective', model='agent', prompt_sha256=None, tools=(ToolDef(name='two', sha256=None, origin=None), T...None, params={}), Layer(name='b', origin=None, params={})), skills=None, settings={}, policies={}, native={'debug': 1}).fingerprint\nE    +  and   '133268e6877fddfdd707c985ea8277bb04bc571235964a56d3c0632527665faa' = Assembly(level='effective', model='agent', prompt_sha256=None, tools=(ToolDef(name='one', sha256=None, origin=None), T...', origin=None, params={}), Layer(name='a', origin=None, params={})), skills=None, settings={}, policies={}, native={}).fingerprint\nE    +    where Assembly(level='effective', model='agent', prompt_sha256=None, tools=(ToolDef(name='one', sha256=None, origin=None), T...', origin=None, params={}), Layer(name='a', origin=None, params={})), skills=None, settings={}, policies={}, native={}) = model_copy(update={'layers': (Layer(name='b', origin=None, params={}), Layer(name='a', origin=None, params={}))})\nE    +      where model_copy = Assembly(level='effective', model='agent', prompt_sha256=None, tools=(ToolDef(name='one', sha256=None, origin=None), T...', origin=None, params={}), Layer(name='b', origin=None, params={})), skills=None, settings={}, policies={}, native={}).model_copy\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_effective_assembly_and_primary_gate - A...\n1 failed in 0.26s\n"
+  }
+}

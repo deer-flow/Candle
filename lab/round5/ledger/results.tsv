@@ -1,0 +1,72 @@
+rows	edit	change	node	clean	edited
+C-89	a11	src/candle/chp/plan.py:112 Stop enforcing the manifest pin between planning sessions	tests/chp/test_proof_plan.py::test_observer_change_between_previews_is_drift	1 passed in 1.24s	1 failed in 1.42s
+R-15	a13	src/candle/chp/run.py:131 Let a delegate satisfy the primary assembly gate	tests/chp/test_ledger.py::test_effective_assembly_and_primary_gate	1 passed in 0.70s	1 failed in 0.22s
+R-80	b09	src/candle/chp/measure.py:154 Omit auxiliary and delegate charges from actor totals	tests/chp/test_proof_evidence.py::test_only_primary_replies_contribute_to_primary_metrics	1 passed in 0.13s	1 failed in 0.14s
+C-81	b10	src/candle/chp/measure.py:194 Zero out the input denominator	tests/chp/test_proof_evidence.py::test_only_primary_replies_contribute_to_primary_metrics	1 passed in 0.19s	1 failed in 0.23s
+C-97 R-83	b19	src/candle/chp/evidence.py:32 Collapse all actors into one retry track	tests/chp/test_proof_evidence.py::test_retries_keep_each_callers_messages	2 passed in 0.20s	2 failed in 0.24s
+C-98 R-84	b20	src/candle/chp/evidence.py:70 Discard ordered request messages after counting markers	tests/chp/test_proof_evidence.py::test_retries_keep_each_callers_messages	2 passed in 0.17s	2 failed in 0.19s
+C-119	c02	src/candle/chp/grade.py:92 Write a foreign execution ID on every grade	tests/chp/test_proof_grade.py::test_usable_grades_name_their_inputs	1 passed in 0.40s	1 failed in 0.48s
+C-123	c07	src/candle/chp/report.py:75 Publish script estimates as provider units	tests/chp/test_report.py::test_operations_include_unscored_attempts_and_separate_sources	1 passed in 0.23s	1 failed in 0.23s
+C-59 R-52	c11	src/candle/hosts/deerflow/translate.py:260 Substitute produced paths on empty presentation	tests/chp/test_proof_hosts.py::test_produced_file_without_presentation	1 passed in 0.21s	1 failed in 0.20s
+R-54	c12	src/candle/hosts/deerflow/translate.py:213 Remove the final checkpoint binding	tests/chp/test_deerflow_translate.py::test_final_checkpoint_matches_last_run	1 passed in 0.15s	1 failed in 0.19s
+C-67	c13	src/candle/hosts/deerflow/translate.py:213 Reverse the translated thread	tests/chp/test_proof_hosts.py::test_last_reply_supplies_the_fallback	2 passed in 0.18s	2 failed in 0.22s
+R-90	c14	src/candle/hosts/deerflow/translate.py:92 Flatten all execution attempts to 1	tests/chp/test_proof_hosts.py::test_parallel_completions_keep_their_attempt	1 passed in 0.19s	1 failed in 0.19s
+C-72	c15	src/candle/hosts/deerflow/translate.py:173 Omit fallback provider HTTP status	tests/chp/test_proof_hosts.py::test_last_reply_supplies_the_fallback	2 passed in 0.19s	2 failed in 0.19s
+C-106	c19	src/candle/chp/rules.py:299 Allow attempt gaps at each tap	tests/chp/test_proof_rules.py::test_each_tool_tap_accounts_for_its_attempts	4 passed in 0.24s	2 failed, 2 passed in 0.27s
+C-79	d01	src/candle/hosts/reference/__main__.py:116 Erase all per-response usage	tests/chp/test_proof_hosts.py::test_requests_and_charges_match_each_exchange	1 passed in 1.42s	1 failed in 1.12s
+R-81	d02	src/candle/chp/measure.py:178 Count system replies as primary replies	tests/chp/test_proof_evidence.py::test_only_primary_replies_contribute_to_primary_metrics	1 passed in 0.15s	1 failed in 0.20s
+R-30	d04	src/candle/hosts/reference/__main__.py:300 Misattribute every auxiliary fact to main	tests/chp/test_proof_hosts.py::test_requests_and_charges_match_each_exchange	1 passed in 0.49s	1 failed in 0.60s
+C-36	d05	src/candle/chp/run.py:245 Stop rejecting wrong activation digests during execution	tests/chp/test_proof_plan.py::test_activation_must_match_the_selected_revision	1 passed in 0.16s	1 failed in 0.18s
+C-08 R-05	d08	src/candle/chp/session.py:54 Share temp space across sessions	tests/chp/test_proof_run.py::test_private_stores_and_native_output	1 passed in 0.70s	1 failed in 0.62s
+C-94	e01	src/candle/chp/rules.py:50 Permit omission of empty selected taps	tests/chp/test_proof_rules.py::test_empty_taps_still_need_a_receipt	1 passed in 0.15s	1 failed in 0.18s
+C-55 R-51	e02	src/candle/chp/rules.py:83 Ignore a foreign Finished.runs list	tests/chp/test_proof_rules.py::test_one_primary_terminal_per_run	4 passed in 0.24s	2 failed, 2 passed in 0.24s
+C-83	e04	src/candle/chp/rules.py:209 Ignore argument identity for issued calls	tests/chp/test_proof_rules.py::test_issued_arguments_match_the_served_call	1 passed in 0.16s	1 failed in 0.18s
+C-139	e05	src/candle/chp/rules.py:309 Permit complete omission of a selected tool boundary	tests/chp/test_proof_rules.py::test_each_tool_tap_accounts_for_its_attempts	4 passed in 0.25s	2 failed, 2 passed in 0.24s
+R-95	e07	src/candle/chp/rules.py:616 Assume one model call per uncached pass	tests/chp/test_rules.py::test_summary_calls_reconcile_only_within_their_turn	1 passed in 0.27s	1 failed in 0.20s
+C-14	e10	src/candle/chp/relay.py:82 Accept short secrets and fragments	tests/chp/test_relay.py::test_short_and_unsafe_values_fail_at_launch	6 passed in 0.18s	2 failed, 4 passed in 0.25s
+C-138 R-17	e11	src/candle/chp/plan.py:462 Omit alias validation at planning	tests/chp/test_proof_plan.py::test_indirect_treatment_is_refused_before_preview	1 passed in 0.80s	1 failed in 0.88s
+C-16	e13	src/candle/chp/plan.py:418 Admit a host with no interactive mode	tests/chp/test_proof_plan.py::test_interactive_mode_is_required	1 passed in 0.38s	1 failed in 0.90s
+C-34	e14	src/candle/chp/plan.py:475 Skip catalog validation during planning	tests/chp/test_conformance.py::test_fault[extra-skill]	1 passed in 1.11s	1 failed in 1.37s
+C-44	f01	src/candle/chp/run.py:331 Omit the canceled turn's run ID	tests/chp/test_proof_run.py::test_cancelled_run_matches_terminal_and_reply	1 passed in 4.76s	1 failed in 4.46s
+C-42 R-34 R-35 R-46	f02	src/candle/chp/run.py:296 Release no scheduled inputs on either turn	tests/chp/test_proof_run.py::test_each_message_waits_for_its_own_files	1 passed in 3.12s	1 failed in 3.46s
+C-38 R-55	f03	src/candle/chp/progress.py:22 Remove the archive writer lock	tests/chp/test_proof_run.py::test_archive_excludes_a_second_writer	1 passed in 0.36s	1 failed in 0.39s
+R-38	f04	src/candle/chp/session.py:237 Give each call the full deadline as its remaining allowance	tests/chp/test_proof_run.py::test_calls_spend_one_trial_budget	1 passed in 2.70s	1 failed in 2.30s
+C-46	f05	src/candle/chp/run.py:210 Replace the UTC start label with a constant	tests/chp/test_proof_run.py::test_calls_spend_one_trial_budget	1 passed in 2.69s	1 failed in 1.81s
+C-37 C-130 R-08	f08	src/candle/chp/run.py:239 Check only staged scripts and ignore tasks, inputs and materials	tests/chp/test_proof_run.py::test_changed_input_stops_before_launch	1 passed in 1.15s	1 failed in 1.94s
+C-51 R-59	f09	src/candle/chp/run.py:491 Mask a nonzero peer exit as success	tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots	1 passed in 1.82s	1 failed in 1.52s
+C-01	f10	src/candle/chp/run.py:348 Stop enforcing host identity at launch	tests/chp/test_proof_run.py::test_unpinned_host_gets_no_job	1 passed in 1.88s	1 failed in 2.04s
+R-60 C-128	f11	src/candle/chp/run.py:485 Report every failure as a hello failure	tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots	1 passed in 1.40s	1 failed in 1.63s
+R-121	g09	src/candle/chp/library/tasks/system-stable-first-durable/probe.py:46 Stop requiring stamped success on the listing task	tests/chp/test_proof_library.py::test_listing_requires_a_successful_result_in_order	1 passed in 0.17s	1 failed in 0.18s
+R-123	g11	src/candle/chp/library/tasks/system-stable-tool-result/probe.py:107 Ignore the durable context data marker	tests/chp/test_proof_library.py::test_ordinary_reads_never_acquire_durable_data	6 passed in 0.17s	3 failed, 3 passed in 0.16s
+R-124	g12	src/candle/chp/library/tasks/system-stable-first-durable/probe.py:106 Allow absent post-list durable context data	tests/chp/test_proof_library.py::test_listing_requires_both_durable_markers	2 passed in 0.14s	1 failed, 1 passed in 0.15s
+R-130	g16	src/candle/chp/__main__.py:47 Ignore an expected plan digest at verification	tests/chp/test_proof_grade.py::test_verification_requires_the_expected_plan	1 passed in 0.27s	1 failed in 0.27s
+C-127	h01	src/candle/chp/__main__.py:87 Send private failure details and thread to the CLI summary	tests/chp/test_proof_grade.py::test_public_failure_summary_omits_private_details	1 passed in 1.41s	1 failed in 1.64s
+R-64	h02	src/candle/chp/peer.py:238 Leave native stdout mixed with protocol output	tests/chp/test_proof_run.py::test_private_stores_and_native_output	1 passed in 0.86s	1 failed in 0.51s
+C-50 R-57	h03	src/candle/chp/session.py:87 Ignore the requested outer timeout	tests/chp/test_session.py::test_clock_bounds_write_to_host_that_stops_reading	1 passed in 1.00s	1 failed in 10.33s
+C-108	h04	src/candle/hosts/reference/__main__.py:84 Erase all reference tool result stamps	tests/chp/test_reference.py::test_failed_tools_and_step_limit	1 passed in 0.53s	1 failed in 0.77s
+C-99	h05	src/candle/hosts/reference/__main__.py:106 Reverse every observed model request	tests/chp/test_proof_hosts.py::test_requests_and_charges_match_each_exchange	1 passed in 2.53s	1 failed in 0.84s
+C-136	h10	src/candle/chp/legacy.py:39 Skip the required historical seal identity	tests/chp/test_proof_grade.py::test_historical_seal_needs_experiment_identity	1 passed in 0.19s	1 failed in 0.20s
+C-60	h11	src/candle/chp/schema.py:566 Accept dot segments in logical paths	tests/chp/test_evidence.py::test_access_states_and_absence	1 passed in 0.16s	1 failed in 0.17s
+R-54	i01	src/candle/hosts/deerflow/translate.py:434 Accept unrelated thread or checkpoint ancestry	tests/chp/test_deerflow_translate.py::test_final_checkpoint_matches_last_run	1 passed in 0.12s	1 failed in 0.15s
+R-36	i02	src/candle/chp/rules.py:86 Ignore the actor and turn number for the terminal receipt	tests/chp/test_proof_rules.py::test_one_primary_terminal_per_run	4 passed in 0.23s	1 failed, 3 passed in 0.24s
+R-89	i03	src/candle/chp/rules.py:357 Ignore differences between visible output and later model rendering	tests/chp/test_proof_rules.py::test_rendered_tool_text_needs_a_matching_source	1 passed in 0.17s	1 failed in 0.18s
+C-109	i04	src/candle/chp/rules.py:612 Drop rewrite-to-pass ownership matching	tests/chp/test_proof_rules.py::test_pass_belongs_to_the_run_that_rewrote_history	1 passed in 0.13s	1 failed in 0.16s
+C-132	i08	src/candle/chp/grade.py:311 Ignore altered bytes in a present report	tests/chp/test_report.py::test_verify_rejects_substitutions	11 passed in 1.43s	1 failed, 10 passed in 0.96s
+R-109	i09	src/candle/chp/grade.py:154 Score unverified places during replay	tests/chp/test_grade.py::test_regrade_cannot_score_unverified_place	3 passed in 0.21s	3 failed in 0.23s
+R-35	z01	src/candle/chp/run.py:351 Hand over future text at open	tests/chp/test_proof_run.py::test_each_message_waits_for_its_own_files	1 passed in 3.04s	1 failed in 2.62s
+R-105	z02	src/candle/chp/place.py:279 Skip ownership sync	tests/chp/test_proof_run.py::test_each_generation_is_owned_before_creation[process]	1 passed in 0.69s	1 failed in 0.58s
+R-105	z03	src/candle/chp/place.py:287 Reuse one generation	tests/chp/test_proof_run.py::test_each_generation_is_owned_before_creation[process]	1 passed in 0.89s	1 failed in 0.87s
+R-103	z04	src/candle/chp/plan.py:484 Skip capability rehearsal	tests/chp/test_rehearse.py::test_a_host_without_a_shell_cannot_show_anything	1 passed in 0.73s	1 failed in 1.12s
+R-109	z05	src/candle/chp/place.py:425 Allow another released generation to stand in for the live one	tests/chp/test_proof_grade.py::test_translation_receipt_cannot_release_the_trial	1 passed in 0.33s	1 failed in 0.27s
+C-11	z06	src/candle/chp/relay.py:290 Replace served revision with requested selector	tests/chp/test_relay.py::test_live_receipt_replays_provider_counts_and_identity	8 passed in 1.06s	8 failed in 1.86s
+C-21	z07	src/candle/chp/plan.py:443 Include hidden grading bytes in stimulus identity	tests/chp/test_ledger.py::test_private_grader_change_does_not_change_the_stimulus	1 passed in 1.66s	1 failed in 1.65s
+C-27	z08	src/candle/chp/plan.py:397 Accept identical effective setting previews	tests/chp/test_plan.py::test_refused_before_trials	4 passed in 3.00s	1 failed, 3 passed in 2.24s
+C-104	z09	src/candle/hosts/reference/agent.py:238 Report truncated bytes at the raw boundary	tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay	1 passed in 0.97s	1 failed in 1.07s
+R-58	z10	src/candle/chp/run.py:375 Skip harvesting interrupted trials	tests/chp/test_progress.py::test_sigint_group_preserves_trial_and_second_kills	2 passed in 3.38s	1 failed, 1 passed in 2.84s
+R-65	z11	src/candle/chp/progress.py:158 Report never-started orders as pending	tests/chp/test_progress.py::test_seal_failure_leaves_started_and_unstarted_apart	1 passed in 2.24s	1 failed in 1.91s
+R-67	z12	src/candle/chp/endpoint.py:262 Ignore scripted model failures	tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay	1 passed in 2.06s	1 failed in 1.09s
+R-73	z13	src/candle/chp/endpoint.py:133 Play system requests on the main track	tests/chp/test_endpoint.py::test_declared_rules_name_the_actor_and_keep_it_off_the_main_track	1 passed in 0.42s	1 failed in 0.20s
+R-94	z14	src/candle/hosts/reference/__main__.py:125 Reverse the history consumed by a rewrite	tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay	1 passed in 1.08s	1 failed in 1.97s
+R-104	z15	src/candle/chp/place.py:360 Leave cleanup unconfirmed in the durable log	tests/chp/test_plan.py::test_preview_timeout_or_interruption_has_a_durable_release	2 passed in 3.04s	2 failed in 3.10s
+R-105	z16	src/candle/chp/place.py:292 Create generation marker before recording ownership	tests/chp/test_proof_run.py::test_each_generation_is_owned_before_creation[process]	1 passed in 0.63s	1 failed in 0.45s
+C-139	z17	src/candle/chp/rules.py:363 Discard a known coverage conflict when both tool taps are empty	tests/chp/test_proof_rules.py::test_an_observed_call_cannot_earn_a_zero_count	3 passed in 0.23s	1 failed, 2 passed in 0.24s

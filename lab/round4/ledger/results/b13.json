@@ -1,0 +1,23 @@
+{
+  "key": "b13",
+  "ids": [
+    "C-84",
+    "R-87"
+  ],
+  "node": "tests/chp/test_measure.py::test_reused_tool_ids_do_not_transfer_stamps",
+  "src": "src/candle/chp/measure.py",
+  "line": 59,
+  "old": "final = by_id.get(m.id)",
+  "new": "final = by_call.get(m.call_id)",
+  "change": "Transfer a final error to the wrong reused ID",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.20s",
+    "output": ".                                                                        [100%]\n1 passed in 0.20s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.22s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_reused_tool_ids_do_not_transfer_stamps __________________\ntests/chp/test_measure.py:57: in test_reused_tool_ids_do_not_transfer_stamps\n    assert m.tool_errors is None and m.tool_error_types == {\"Bad\": 1}\nE   AssertionError: assert (2 is None)\nE    +  where 2 = TrialMetrics(llm_calls=0, lead_turns=0, tool_calls=0, tool_errors=2, tool_error_types={'Bad': 2}, input_tokens=0, outp... wall_seconds=0.0, stop_reason=None, lead_agent_tokens=0, subagent_tokens=0, middleware_tokens=0, usage_complete=False).tool_errors\n=========================== short test summary info ============================\nFAILED tests/chp/test_measure.py::test_reused_tool_ids_do_not_transfer_stamps\n1 failed in 0.22s\n"
+  }
+}

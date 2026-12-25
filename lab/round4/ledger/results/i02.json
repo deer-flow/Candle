@@ -1,0 +1,22 @@
+{
+  "key": "i02",
+  "ids": [
+    "R-36"
+  ],
+  "node": "tests/chp/test_rules.py::test_single_mutation",
+  "src": "src/candle/chp/rules.py",
+  "line": 86,
+  "old": "end.actor == \"main\" and end.turn == turn.number == number == i and end.run == turn.run == reply.run",
+  "new": "end.run == turn.run == reply.run",
+  "change": "Ignore the actor and turn number for the terminal receipt",
+  "clean": {
+    "status": 0,
+    "summary": "48 passed in 1.44s",
+    "output": "................................................                         [100%]\n48 passed in 1.44s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "48 passed in 1.48s",
+    "output": "................................................                         [100%]\n48 passed in 1.48s\n"
+  }
+}

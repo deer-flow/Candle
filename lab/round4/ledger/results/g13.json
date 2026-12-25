@@ -1,0 +1,22 @@
+{
+  "key": "g13",
+  "ids": [
+    "R-125"
+  ],
+  "node": "tests/chp/test_library.py::test_prompt_requires_distinct_decisions_and_real_system_text",
+  "src": "src/candle/chp/library/tasks/system-stable-tool-result/probe.py",
+  "line": 79,
+  "old": "and len(set(digests)) == 1",
+  "new": "and True",
+  "change": "Ignore system digest drift on retry",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.28s",
+    "output": ".                                                                        [100%]\n1 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.33s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________ test_prompt_requires_distinct_decisions_and_real_system_text _________\ntests/chp/test_library.py:354: in test_prompt_requires_distinct_decisions_and_real_system_text\n    assert not view.passed(\"system-stable\")\nE   AssertionError: assert not True\nE    +  where True = passed('system-stable')\nE    +    where passed = <test_library.Capture object at 0x108f2f380>.passed\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_prompt_requires_distinct_decisions_and_real_system_text\n1 failed in 0.33s\n"
+  }
+}

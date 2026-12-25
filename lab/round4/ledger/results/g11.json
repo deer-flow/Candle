@@ -1,0 +1,22 @@
+{
+  "key": "g11",
+  "ids": [
+    "R-123"
+  ],
+  "node": "tests/chp/test_library.py::test_no_durable_field_in_state_or_retry",
+  "src": "src/candle/chp/library/tasks/system-stable-tool-result/probe.py",
+  "line": 107,
+  "old": "not artifacts and not any(first) and not any(data)",
+  "new": "not artifacts and not any(first)",
+  "change": "Ignore the durable context data marker",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.32s",
+    "output": ".                                                                        [100%]\n1 passed in 0.32s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.36s",
+    "output": ".                                                                        [100%]\n1 passed in 0.36s\n"
+  }
+}

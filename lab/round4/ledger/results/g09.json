@@ -1,0 +1,22 @@
+{
+  "key": "g09",
+  "ids": [
+    "R-121"
+  ],
+  "node": "tests/chp/test_library.py::test_result_needs_stamp_and_ordered_call_ids",
+  "src": "src/candle/chp/library/tasks/system-stable-first-durable/probe.py",
+  "line": 46,
+  "old": "and m.stamp and m.stamp.status in (\"success\", \"partial_success\")",
+  "new": "and True",
+  "change": "Stop requiring stamped success on the listing task",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.31s",
+    "output": ".                                                                        [100%]\n1 passed in 0.31s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.35s",
+    "output": ".                                                                        [100%]\n1 passed in 0.35s\n"
+  }
+}

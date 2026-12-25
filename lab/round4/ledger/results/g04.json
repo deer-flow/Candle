@@ -1,0 +1,22 @@
+{
+  "key": "g04",
+  "ids": [
+    "R-116"
+  ],
+  "node": "tests/chp/test_library.py::test_current_survives_once_without_removed_sources",
+  "src": "src/candle/chp/library/tasks/compaction-single/probe.py",
+  "line": 62,
+  "old": "count == 1 and not left",
+  "new": "count >= 1 and not left",
+  "change": "Permit duplicate copies of the current request",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.33s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_current_survives_once_without_removed_sources ______________\ntests/chp/test_library.py:218: in test_current_survives_once_without_removed_sources\n    assert not Capture(SINGLE, rewrite(), thread(*history)).passed(\"current-kept\")\nE   AssertionError: assert not True\nE    +  where True = passed('current-kept')\nE    +    where passed = <test_library.Capture object at 0x106ce7b30>.passed\nE    +      where <test_library.Capture object at 0x106ce7b30> = Capture('compaction-single', Fact(k=1, tap='context.rewrite', turn=3, run='r3', actor='main', body=RewriteBody(transform='summarization', version='...0ec4f8239c1aa'), kept=2, inserted_sha256='1d70e7e27aa14a893b36c262236e07c9cf10f9d8dc01c513e77e256fe6b80d2c'), src=None), Fact(k=1, tap='thread.final', turn=3, run='r3', actor='main', body=ThreadBody(messages=(Message(role='user', sha256='f...its=(), hidden=False)), summary_sha256=None, summary_known=True, handles=None, fallback=None, state_id=None), src=None))\nE    +        where Fact(k=1, tap='context.rewrite', turn=3, run='r3', actor='main', body=RewriteBody(transform='summarization', version='...0ec4f8239c1aa'), kept=2, inserted_sha256='1d70e7e27aa14a893b36c262236e07c9cf10f9d8dc01c513e77e256fe6b80d2c'), src=None) = rewrite()\nE    +        and   Fact(k=1, tap='thread.final', turn=3, run='r3', actor='main', body=ThreadBody(messages=(Message(role='user', sha256='f...its=(), hidden=False)), summary_sha256=None, summary_known=True, handles=None, fallback=None, state_id=None), src=None) = thread(*[Message(role='user', sha256='f5476408cff6b08d5dfe254cd0dc4e1cd0534527e78f917547b4f48a76c1f2d8', chars=93, id=None, ca...4f48a76c1f2d8', chars=93, id=None, calls=(), call_id=None, name=None, failed=None, stamp=None, edits=(), hidden=False)])\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_current_survives_once_without_removed_sources\n1 failed in 0.33s\n"
+  }
+}

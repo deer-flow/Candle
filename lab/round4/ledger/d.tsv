@@ -1,0 +1,10 @@
+d01	C-79	hosts/reference/__main__	usage=charged, latency_ms=	usage=None, latency_ms=	Erase all per-response usage
+d02	R-81	measure	lead = [f.body for f in answers if f.actor == "main"]	lead = [f.body for f in answers]	Count system replies as primary replies
+d03	C-99	hosts/reference/__main__	chars=len(message.text), calls=calls	chars=0, calls=calls	Report zero length on every message
+d04	R-30	hosts/reference/__main__	actor=row["actor"], src=	actor="main", src=	Misattribute every auxiliary fact to main
+d05	C-36	run	if fact.body.sha256 != changed["text_sha256"][self.slot.arm]:	if False:	Stop rejecting wrong activation digests during execution
+d06	C-40	hosts/reference/agent	self.history.append(user)	self.history = [user]	Reset conversation history each turn
+d07	C-77	hosts/reference/agent	by_actor=dict(self.actors) if metered else None	by_actor={"system":0} if metered else None	Understate compaction charges on run.end
+d08	C-08 R-05	session	"TMPDIR": str(home / "tmp")	"TMPDIR": str(home.parent.parent)	Share temp space across sessions
+d09	C-09 R-06	session	"LANG": "en_US.UTF-8",	"LANG": "en_US.UTF-8", "INHERITED": os.environ.get("INHERITED",""),	Pass through the unapproved INHERITED variable
+d10	R-42	session	self._arrived[q] > self.deadline	self._arrived[q] >= self.deadline	Call a reply exactly at the deadline a timeout

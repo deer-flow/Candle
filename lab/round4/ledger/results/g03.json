@@ -1,0 +1,22 @@
+{
+  "key": "g03",
+  "ids": [
+    "R-115"
+  ],
+  "node": "tests/chp/test_library.py::test_committed_output_and_expected_summary",
+  "src": "src/candle/chp/library/tasks/compaction-single/probe.py",
+  "line": 53,
+  "old": "all(fields.values())",
+  "new": "fields[\"state_holds_output\"]",
+  "change": "Ignore the private expected summary",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.34s",
+    "output": ".                                                                        [100%]\n1 passed in 0.34s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.41s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_committed_output_and_expected_summary __________________\ntests/chp/test_library.py:209: in test_committed_output_and_expected_summary\n    assert not Capture(SINGLE, rewrite(inserted_sha256=digest(output)), thread(summary=state)).passed(\"summary-committed\")\nE   AssertionError: assert not True\nE    +  where True = passed('summary-committed')\nE    +    where passed = <test_library.Capture object at 0x10943e1b0>.passed\nE    +      where <test_library.Capture object at 0x10943e1b0> = Capture('compaction-single', Fact(k=1, tap='context.rewrite', turn=3, run='r3', actor='main', body=RewriteBody(transform='summarization', version='...0ec4f8239c1aa'), kept=2, inserted_sha256='d448c0e0f65da7948e3edb7805b5272b54f75f427c33333157324b626f5ca51f'), src=None), Fact(k=1, tap='thread.final', turn=3, run='r3', actor='main', body=ThreadBody(messages=(), summary_sha256='d448c0e0f65...7805b5272b54f75f427c33333157324b626f5ca51f', summary_known=True, handles=None, fallback=None, state_id=None), src=None))\nE    +        where Fact(k=1, tap='context.rewrite', turn=3, run='r3', actor='main', body=RewriteBody(transform='summarization', version='...0ec4f8239c1aa'), kept=2, inserted_sha256='d448c0e0f65da7948e3edb7805b5272b54f75f427c33333157324b626f5ca51f'), src=None) = rewrite(inserted_sha256='d448c0e0f65da7948e3edb7805b5272b54f75f427c33333157324b626f5ca51f')\nE    +          where 'd448c0e0f65da7948e3edb7805b5272b54f75f427c33333157324b626f5ca51f' = digest('other')\nE    +        and   Fact(k=1, tap='thread.final', turn=3, run='r3', actor='main', body=ThreadBody(messages=(), summary_sha256='d448c0e0f65...7805b5272b54f75f427c33333157324b626f5ca51f', summary_known=True, handles=None, fallback=None, state_id=None), src=None) = thread(summary='other')\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_committed_output_and_expected_summary\n1 failed in 0.41s\n"
+  }
+}

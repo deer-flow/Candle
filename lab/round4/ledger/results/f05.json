@@ -1,0 +1,22 @@
+{
+  "key": "f05",
+  "ids": [
+    "C-46"
+  ],
+  "node": "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+  "src": "src/candle/chp/run.py",
+  "line": 210,
+  "old": "elapsed(), datetime.now(UTC).isoformat()",
+  "new": "elapsed(), \"0\"",
+  "change": "Replace the UTC start label with a constant",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 3.09s",
+    "output": ".                                                                        [100%]\n1 passed in 3.09s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 2.98s",
+    "output": ".                                                                        [100%]\n1 passed in 2.98s\n"
+  }
+}

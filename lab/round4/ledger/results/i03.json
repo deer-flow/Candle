@@ -1,0 +1,22 @@
+{
+  "key": "i03",
+  "ids": [
+    "R-89"
+  ],
+  "node": "tests/chp/test_rules.py::test_single_mutation",
+  "src": "src/candle/chp/rules.py",
+  "line": 314,
+  "old": "if shown[0].sha256 != m.sha256 and not shown[0].edits:",
+  "new": "if False:",
+  "change": "Ignore differences between visible output and later model rendering",
+  "clean": {
+    "status": 0,
+    "summary": "48 passed in 1.44s",
+    "output": "................................................                         [100%]\n48 passed in 1.44s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "48 passed in 1.56s",
+    "output": "................................................                         [100%]\n48 passed in 1.56s\n"
+  }
+}

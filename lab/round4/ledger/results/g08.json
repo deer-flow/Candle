@@ -1,0 +1,22 @@
+{
+  "key": "g08",
+  "ids": [
+    "R-120"
+  ],
+  "node": "tests/chp/test_library.py::test_abandoned_summary_attempt_and_pass",
+  "src": "src/candle/chp/library/tasks/compaction-none/probe.py",
+  "line": 39,
+  "old": "len(view.requests(actor=\"system:compaction\"))",
+  "new": "sum(r.outcome == \"answered\" for r in view.requests(actor=\"system:compaction\"))",
+  "change": "Ignore abandoned compaction attempts",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.28s",
+    "output": ".                                                                        [100%]\n1 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.33s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_abandoned_summary_attempt_and_pass ____________________\ntests/chp/test_library.py:262: in test_abandoned_summary_attempt_and_pass\n    assert not view.passed(\"no-summary-call\")\nE   AssertionError: assert not True\nE    +  where True = passed('no-summary-call')\nE    +    where passed = <test_library.Capture object at 0x107522570>.passed\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_abandoned_summary_attempt_and_pass - A...\n1 failed in 0.33s\n"
+  }
+}

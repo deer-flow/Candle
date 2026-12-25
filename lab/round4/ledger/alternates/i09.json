@@ -1,0 +1,14 @@
+{
+  "case": "i09",
+  "node": "tests/chp/test_grade.py::test_regrade_cannot_score_unverified_place",
+  "clean": {
+    "status": 0,
+    "summary": "3 passed in 0.38s",
+    "output": "...                                                                      [100%]\n3 passed in 0.38s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "3 failed in 0.47s",
+    "output": "FFF                                                                      [100%]\n=================================== FAILURES ===================================\n______________ test_regrade_cannot_score_unverified_place[weaker] ______________\ntests/chp/test_grade.py:163: in test_regrade_cannot_score_unverified_place\n    assert row[\"triage\"] == \"blocked\" and row[\"reason\"] == \"isolation\" and not row[\"checks\"]\nE   AssertionError: assert ('behavior' == 'blocked'\nE     \nE     - blocked\nE     + behavior)\n_____________ test_regrade_cannot_score_unverified_place[unknown] ______________\ntests/chp/test_grade.py:163: in test_regrade_cannot_score_unverified_place\n    assert row[\"triage\"] == \"blocked\" and row[\"reason\"] == \"isolation\" and not row[\"checks\"]\nE   AssertionError: assert ('behavior' == 'blocked'\nE     \nE     - blocked\nE     + behavior)\n____________ test_regrade_cannot_score_unverified_place[generation] ____________\ntests/chp/test_grade.py:163: in test_regrade_cannot_score_unverified_place\n    assert row[\"triage\"] == \"blocked\" and row[\"reason\"] == \"isolation\" and not row[\"checks\"]\nE   AssertionError: assert ('behavior' == 'blocked'\nE     \nE     - blocked\nE     + behavior)\n=========================== short test summary info ============================\nFAILED tests/chp/test_grade.py::test_regrade_cannot_score_unverified_place[weaker]\nFAILED tests/chp/test_grade.py::test_regrade_cannot_score_unverified_place[unknown]\nFAILED tests/chp/test_grade.py::test_regrade_cannot_score_unverified_place[generation]\n3 failed in 0.47s\n"
+  }
+}

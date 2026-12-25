@@ -1,0 +1,23 @@
+{
+  "key": "b18",
+  "ids": [
+    "R-31",
+    "R-61"
+  ],
+  "node": "tests/chp/test_evidence.py::test_loss_never_means_zero",
+  "src": "src/candle/chp/evidence.py",
+  "line": 179,
+  "old": "if not closure or closure.lost:",
+  "new": "if not closure:",
+  "change": "Forget reported loss when authorizing zero",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.26s",
+    "output": ".                                                                        [100%]\n1 passed in 0.26s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.26s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________________ test_loss_never_means_zero __________________________\ntests/chp/test_evidence.py:39: in test_loss_never_means_zero\n    assert v.state(\"note\").state == \"lost\" and v.state(\"note\").level is None\nE   AssertionError: assert ('none' == 'lost'\nE     \nE     - lost\nE     + none)\n=========================== short test summary info ============================\nFAILED tests/chp/test_evidence.py::test_loss_never_means_zero - AssertionErro...\n1 failed in 0.26s\n"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "key": "g05",
+  "ids": [
+    "R-74",
+    "R-117"
+  ],
+  "node": "tests/chp/test_library.py::test_summary_instruction_excludes_quoted_heading",
+  "src": "src/candle/chp/library/tasks/compaction-single/probe.py",
+  "line": 85,
+  "old": "prompt[:start].count",
+  "new": "prompt.count",
+  "change": "Count instructions quoted in history",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.26s",
+    "output": ".                                                                        [100%]\n1 passed in 0.26s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.36s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_summary_instruction_excludes_quoted_heading _______________\ntests/chp/test_library.py:228: in test_summary_instruction_excludes_quoted_heading\n    assert result[\"passed\"] and result[\"fields\"] == {\"summary_calls\": 1, \"summary_calls_in_other_runs\": 0, \"receipt_names_output\": True, \"summary_input_sha256\": digest(prompt), \"template_markers\": {\"active_user_requirements\": n}}\nE   AssertionError: assert (True and {'receipt_nam...aa9c8ad', ...} == {'receipt_nam...aa9c8ad', ...}\nE     \nE     Omitting 4 identical items, use -vv to show\nE     Differing items:\nE     {'template_markers': {'active_user_requirements': 1}} != {'template_markers': {'active_user_requirements': 0}}\nE     Use -v to get more diff)\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_summary_instruction_excludes_quoted_heading\n1 failed in 0.36s\n"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "key": "f02",
+  "ids": [
+    "C-42",
+    "R-34",
+    "R-35",
+    "R-46"
+  ],
+  "node": "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+  "src": "src/candle/chp/run.py",
+  "line": 295,
+  "old": "released = self.put(number, turn.files)",
+  "new": "released = self.put(number, ())",
+  "change": "Release no scheduled inputs on either turn",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 3.09s",
+    "output": ".                                                                        [100%]\n1 passed in 3.09s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 2.85s",
+    "output": ".                                                                        [100%]\n1 passed in 2.85s\n"
+  }
+}

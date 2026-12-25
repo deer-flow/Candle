@@ -1,0 +1,22 @@
+{
+  "key": "h01",
+  "ids": [
+    "C-127"
+  ],
+  "node": "tests/chp/test_session.py::test_private_group_environment_and_journal",
+  "src": "src/candle/chp/__main__.py",
+  "line": 87,
+  "old": "print(f\"{slot.task}/{slot.arm}/{slot.rep} {record.outcome} {reason}\".rstrip())",
+  "new": "print(record.problem, record.thread, record.outcome)",
+  "change": "Send private failure details and thread to the CLI summary",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.46s",
+    "output": ".                                                                        [100%]\n1 passed in 0.46s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.42s",
+    "output": ".                                                                        [100%]\n1 passed in 0.42s\n"
+  }
+}

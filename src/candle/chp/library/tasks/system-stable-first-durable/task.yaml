@@ -1,0 +1,30 @@
+id: system-stable-first-durable
+turns:
+  - text: "SYNTHETIC: list the uploads, then reply Done."
+    files: [note.txt]
+budget: {wall_seconds: 300, max_tokens: 150000}
+markers:
+  artifact_handles: "## Available artifact handles"
+  durable_authority_contract: "## Durable context authority contract"
+  durable_context_data: "</durable_context_data>"
+  tool_result_contract: "Tool-result JSON envelopes separate reported execution metadata"
+  tool_result_envelope: '"deerflow_tool_meta":'
+checks:
+  - id: tool-result-seen
+    type: probe
+    run: probe.py:tool_result_seen
+    needs: [{tap: model.wire, level: independent}, {tap: thread.final}]
+  - id: durable-first-appears
+    type: probe
+    run: probe.py:durable_first_appears
+    needs: [{tap: model.wire, level: independent}, {tap: thread.final}]
+    params: {ref: inputs/note.txt}
+  - id: system-stable
+    type: probe
+    run: probe.py:system_stable
+    needs: [{tap: model.wire, level: independent}]
+    params: {present: [tool_result_contract, durable_authority_contract]}
+  - id: no-duplicate-contract
+    type: probe
+    run: probe.py:no_duplicate_contract
+    needs: [{tap: model.wire, level: independent}]

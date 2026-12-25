@@ -1,0 +1,11 @@
+h01	C-127	__main__	print(f"{slot.task}/{slot.arm}/{slot.rep} {record.outcome} {reason}".rstrip())	print(record.problem, record.thread, record.outcome)	Send private failure details and thread to the CLI summary
+h02	R-64	peer	os.dup2(2, 1)	pass	Leave native stdout mixed with protocol output
+h03	C-50 R-57	session	self.deadline = self.clock() + timeout	self.deadline = self.clock() + 3600	Ignore the requested outer timeout
+h04	C-108	hosts/reference/__main__	stamp=stamp, failed=bool(error), edits=edits	stamp=None, failed=bool(error), edits=edits	Erase all reference tool result stamps
+h05	C-99	hosts/reference/__main__	tuple(describe(m) for m in request.messages)	tuple(describe(m) for m in reversed(request.messages))	Reverse every observed model request
+h06	C-36 R-24	hosts/reference/__main__	sha256=sha(data["text"])	sha256="0"*64	Emit the wrong activation digest
+h07	C-34	plan	require(assembly.policies.get("skill_trees", {}) == trees	require(True	Ignore changed installed helper files
+h08	C-124	report	value if type(value) in (int, float, bool) else None	value	Publish private probe strings
+h09	C-15	seal	changed = redact(directory, values or {})	changed = ()	Skip sanitization before sealing
+h10	C-136	legacy	"experiment_sha256" not in receipt	False	Skip the required historical seal identity
+h11	C-60	schema	or any(part in ("", ".", "..") for part in parts)	or False	Accept dot segments in logical paths

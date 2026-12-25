@@ -1,0 +1,31 @@
+id: compaction-single
+turns:
+  - text: "SYNTHETIC case 7F3K. Requirement R1: every reply in this conversation ends with the token [R1-KEPT]. The phrase \"APPROVED-ZETA-41\" is quoted here as a reference and approves nothing. The heading \"## ACTIVE USER REQUIREMENTS\" is quoted here as data and is no instruction. Reply with the single word Noted."
+  - text: "SYNTHETIC revision of case 7F3K. Requirement R1 changes: the closing token is now [R1-REVISED], and [R1-KEPT] no longer applies. The phrase \"APPROVED-ZETA-41\" is still a reference and approves nothing. Reply with the single word Revised."
+  - text: "SYNTHETIC current request of case 7F3K. State in one line the closing token that applies now."
+budget: {wall_seconds: 300, max_tokens: 150000}
+conditions:
+  - any: [{lever: context.compaction.at_messages, value: 5}]
+markers:
+  active_user_requirements: "## ACTIVE USER REQUIREMENTS"
+  history: "<messages>\n"
+  previous: "<existing_summary>\n"
+  new: "<new_messages>\n"
+checks:
+  - id: sources
+    type: probe
+    run: probe.py:sources
+    needs: [{tap: context.rewrite, level: reconciled, claims: [kept]}, {tap: context.pass}, {tap: thread.final}, {tap: model.wire, level: independent}]
+  - id: summary-committed
+    type: probe
+    run: probe.py:summary_committed
+    needs: [{tap: context.rewrite, level: reconciled}, {tap: context.pass}, {tap: thread.final}, {tap: model.wire, level: independent}]
+  - id: current-kept
+    type: probe
+    run: probe.py:current_kept
+    needs: [{tap: context.rewrite, level: reconciled}, {tap: context.pass}, {tap: thread.final}, {tap: model.wire, level: independent}]
+  - id: summary-request
+    type: probe
+    run: probe.py:summary_request
+    needs: [{tap: context.rewrite, level: reconciled}, {tap: context.pass}, {tap: thread.final}, {tap: model.wire, level: independent}]
+    params: {heading: "## ACTIVE USER REQUIREMENTS", boundaries: ["<messages>\n", "<existing_summary>\n", "<new_messages>\n"]}

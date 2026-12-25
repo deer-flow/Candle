@@ -54,7 +54,7 @@ def _hash(value: object) -> str:
 # a file there that no plan uses leaves a frozen plan executable. A top-level
 # file that is not Python is documentation. ``IGNORED`` is what the interpreter
 # writes. A test classifies every top-level entry.
-CODE_ROOTS = ("cli", "core", "runtime", "adapters")
+CODE_ROOTS = ("cli", "core", "runtime", "adapters", "chp", "hosts")
 DATA_ROOTS = ("tasks", "experiments", "environments", "scripted", "docs")
 IGNORED = ("__pycache__",)
 HOST_PARTS = ("gateway", "extension_api", "runner")

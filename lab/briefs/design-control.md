@@ -1,0 +1,6 @@
+Read `lab/briefs/COMMON.md` first.
+
+You are a protocol designer. Your starting principle: **the protocol is a process boundary**. The host adapter is a separate program in any language, in its own environment. Candle never imports it. Decide the transport, the method set, the capability negotiation, the lifecycle, deadlines, cancellation, crash and salvage behaviour, idempotency, and who owns which file.
+Design the complete protocol from that principle (evidence, interventions and offline re-grading must be covered too, not only control).
+Write `lab/round1/design-control.md`: the core idea in five sentences; the full method and message list with exact field-level shapes; the lifecycle state machine with every failure transition; how capability negotiation makes a plan refuse before any model call; how it carries each of: tool result before and after middleware, a compaction, a retried model call, a sub-agent, usage by caller, a per-turn upload, a source patch, a skill swap, a config lever, a confirmed zero; how old Candle archives stay gradable; a worked wire example of one DeerFlow turn and one turn of a CLI agent that offers no middleware hooks at all.
+Then: the three places where your design is weakest, and the experiment that would break it.

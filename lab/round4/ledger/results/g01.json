@@ -1,0 +1,23 @@
+{
+  "key": "g01",
+  "ids": [
+    "C-62",
+    "R-112"
+  ],
+  "node": "tests/chp/test_library.py::test_exact_totals_and_private_reference",
+  "src": "src/candle/chp/library/tasks/deliver-csv-summary/probe.py",
+  "line": 73,
+  "old": "and value == expected",
+  "new": "and float(value) == expected",
+  "change": "Round exact decimal totals through floating point",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.30s",
+    "output": ".                                                                        [100%]\n1 passed in 0.30s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.33s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_exact_totals_and_private_reference ____________________\ntests/chp/test_library.py:164: in test_exact_totals_and_private_reference\n    assert {c.id for c in view.task.checks if not view.passed(c.id)} == set(fails), case.name\nE   AssertionError: rounded-region\nE   assert set() == {'totals'}\nE     \nE     Extra items in the right set:\nE     'totals'\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_exact_totals_and_private_reference - A...\n1 failed in 0.33s\n"
+  }
+}

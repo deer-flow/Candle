@@ -1,0 +1,22 @@
+{
+  "key": "c07",
+  "ids": [
+    "C-123"
+  ],
+  "node": "tests/chp/test_report.py::test_text_and_json_scores_and_costs",
+  "src": "src/candle/chp/report.py",
+  "line": 75,
+  "old": "\"scripted\": \"estimated tokens\"",
+  "new": "\"scripted\": \"provider tokens\"",
+  "change": "Publish script estimates as provider units",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.28s",
+    "output": ".                                                                        [100%]\n1 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.32s",
+    "output": ".                                                                        [100%]\n1 passed in 0.32s\n"
+  }
+}

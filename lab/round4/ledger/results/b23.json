@@ -1,0 +1,23 @@
+{
+  "key": "b23",
+  "ids": [
+    "C-112",
+    "R-96"
+  ],
+  "node": "tests/chp/test_evidence.py::test_reconciled_zero_requires_every_witness",
+  "src": "src/candle/chp/rules.py",
+  "line": 571,
+  "old": "if final and final.summary_known:",
+  "new": "if final:",
+  "change": "Treat unobserved summary state as known",
+  "clean": {
+    "status": 0,
+    "summary": "6 passed in 0.42s",
+    "output": "......                                                                   [100%]\n6 passed in 0.42s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 5 passed in 0.44s",
+    "output": "F.....                                                                   [100%]\n=================================== FAILURES ===================================\n_____________ test_reconciled_zero_requires_every_witness[summary] _____________\ntests/chp/test_evidence.py:85: in test_reconciled_zero_requires_every_witness\n    with pytest.raises(Missing):\n         ^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'candle.chp.view.Missing'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_evidence.py::test_reconciled_zero_requires_every_witness[summary]\n1 failed, 5 passed in 0.44s\n"
+  }
+}

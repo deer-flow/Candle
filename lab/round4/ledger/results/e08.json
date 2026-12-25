@@ -1,0 +1,22 @@
+{
+  "key": "e08",
+  "ids": [
+    "C-92"
+  ],
+  "node": "tests/chp/test_rules.py::test_single_mutation",
+  "src": "src/candle/chp/rules.py",
+  "line": 76,
+  "old": "ownership = all(f.run is None or t.run(f.turn) == f.run for f in t.facts)",
+  "new": "ownership = True",
+  "change": "Ignore foreign run IDs on buffered facts",
+  "clean": {
+    "status": 0,
+    "summary": "48 passed in 1.32s",
+    "output": "................................................                         [100%]\n48 passed in 1.32s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 47 passed in 2.06s",
+    "output": ".........F......................................                         [100%]\n=================================== FAILURES ===================================\n_______________ test_single_mutation[run-runs-ownership-blocked] _______________\ntests/chp/test_rules.py:192: in test_single_mutation\n    result(k, rule, field, verdict)\ntests/chp/test_rules.py:14: in result\n    assert row[\"triage\"] == triage, (row[\"reason\"], row[\"rules\"])\nE   AssertionError: ('', [{'detail': '', 'fields': {'identity': 'agree', 'members': 'agree', 'redacted': 'agree'}, 'rule': 'seal'}, {'deta...ss'}, {'detail': '', 'fields': {'attempts': 'agree', 'messages': 'agree', 'tools': 'agree'}, 'rule': 'requests'}, ...])\nE   assert 'behavior' == 'blocked'\nE     \nE     - blocked\nE     + behavior\n=========================== short test summary info ============================\nFAILED tests/chp/test_rules.py::test_single_mutation[run-runs-ownership-blocked]\n1 failed, 47 passed in 2.06s\n"
+  }
+}

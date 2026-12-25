@@ -1,0 +1,23 @@
+{
+  "key": "f06",
+  "ids": [
+    "C-43",
+    "R-45"
+  ],
+  "node": "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+  "src": "src/candle/chp/run.py",
+  "line": 318,
+  "old": "missing.append(name)",
+  "new": "pass",
+  "change": "Fail to record requested but absent snapshots",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 3.09s",
+    "output": ".                                                                        [100%]\n1 passed in 3.09s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 3.97s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_turns_share_wire_clock_and_seal_every_member _______________\ntests/chp/test_run.py:44: in test_turns_share_wire_clock_and_seal_every_member\n    assert record.turns[0].missing == (\"deliver/missing\",)\nE   AssertionError: assert () == ('deliver/missing',)\nE     \nE     Right contains one more item: 'deliver/missing'\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member\n1 failed in 3.97s\n"
+  }
+}

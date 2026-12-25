@@ -1,0 +1,22 @@
+{
+  "key": "h05",
+  "ids": [
+    "C-99"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/hosts/reference/__main__.py",
+  "line": 105,
+  "old": "tuple(describe(m) for m in request.messages)",
+  "new": "tuple(describe(m) for m in reversed(request.messages))",
+  "change": "Reverse every observed model request",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.55s",
+    "output": ".                                                                        [100%]\n1 passed in 1.55s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 2.39s",
+    "output": ".                                                                        [100%]\n1 passed in 2.39s\n"
+  }
+}

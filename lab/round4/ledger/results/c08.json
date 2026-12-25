@@ -1,0 +1,22 @@
+{
+  "key": "c08",
+  "ids": [
+    "C-125"
+  ],
+  "node": "tests/chp/test_report.py::test_operations_include_unscored_attempts_and_separate_sources",
+  "src": "src/candle/chp/report.py",
+  "line": 75,
+  "old": "\"scripted\": \"estimated tokens\"",
+  "new": "\"scripted\": \"provider tokens\"",
+  "change": "Publish script estimates as provider units",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.31s",
+    "output": ".                                                                        [100%]\n1 passed in 0.31s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.29s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________ test_operations_include_unscored_attempts_and_separate_sources ________\ntests/chp/test_report.py:134: in test_operations_include_unscored_attempts_and_separate_sources\n    assert mixed[\"operations\"][\"scripted\"] == counts and counts[\"unit\"] == \"estimated tokens\"\nE   AssertionError: assert ({'assignments...ounter(), ...} == {'assignments...ounter(), ...}\nE     \nE     Omitting 13 identical items, use -vv to show\nE     Use -v to get more diff and 'provider tokens' == 'estimated tokens'\nE     \nE     - estimated tokens\nE     + provider tokens)\n=========================== short test summary info ============================\nFAILED tests/chp/test_report.py::test_operations_include_unscored_attempts_and_separate_sources\n1 failed in 0.29s\n"
+  }
+}

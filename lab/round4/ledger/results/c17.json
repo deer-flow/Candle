@@ -1,0 +1,22 @@
+{
+  "key": "c17",
+  "ids": [
+    "C-66"
+  ],
+  "node": "tests/chp/test_rules.py::test_final_identity_is_optional_and_matches_only_the_last_run",
+  "src": "src/candle/chp/rules.py",
+  "line": 93,
+  "old": "terminal == final and ends[-1].run",
+  "new": "True and ends[-1].run",
+  "change": "Accept mismatched final state",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.25s",
+    "output": ".                                                                        [100%]\n1 passed in 0.25s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.29s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________ test_final_identity_is_optional_and_matches_only_the_last_run _________\ntests/chp/test_rules.py:402: in test_final_identity_is_optional_and_matches_only_the_last_run\n    assert rules.runs(k.write()).fields[\"state_id\"] == \"conflict\"\nE   AssertionError: assert 'agree' == 'conflict'\nE     \nE     - conflict\nE     + agree\n=========================== short test summary info ============================\nFAILED tests/chp/test_rules.py::test_final_identity_is_optional_and_matches_only_the_last_run\n1 failed in 0.29s\n"
+  }
+}

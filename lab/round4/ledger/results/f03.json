@@ -1,0 +1,23 @@
+{
+  "key": "f03",
+  "ids": [
+    "C-38",
+    "R-55"
+  ],
+  "node": "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+  "src": "src/candle/chp/progress.py",
+  "line": 22,
+  "old": "fcntl.flock(stream, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)",
+  "new": "pass",
+  "change": "Remove the archive writer lock",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 3.09s",
+    "output": ".                                                                        [100%]\n1 passed in 3.09s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 4.07s",
+    "output": ".                                                                        [100%]\n1 passed in 4.07s\n"
+  }
+}

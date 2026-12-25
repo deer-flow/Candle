@@ -1,0 +1,24 @@
+{
+  "key": "f08",
+  "ids": [
+    "C-37",
+    "C-130",
+    "R-08"
+  ],
+  "node": "tests/chp/test_run.py::test_staged_drift_never_launches",
+  "src": "src/candle/chp/run.py",
+  "line": 238,
+  "old": "seal.tree(self.staged) == self.plan.staged",
+  "new": "all(seal.read_file(self.staged,k) and hashlib.sha256(seal.read_file(self.staged,k)).hexdigest() == v for k,v in self.plan.staged.items() if k.startswith(\"scripts/\"))",
+  "change": "Check only staged scripts and ignore tasks, inputs and materials",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.38s",
+    "output": ".                                                                        [100%]\n1 passed in 1.38s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 1.19s",
+    "output": ".                                                                        [100%]\n1 passed in 1.19s\n"
+  }
+}

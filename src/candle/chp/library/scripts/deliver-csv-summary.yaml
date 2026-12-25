@@ -1,0 +1,14 @@
+turns:
+  - - tools:
+        - intent: file.read
+          args: {path: "{inputs}/sales.csv"}
+    - tools:
+        - intent: file.write
+          args:
+            path: "{deliver}/summary.json"
+            content: |
+              {"totals": {"north": 350, "south": 215, "east": 375, "west": 460}, "grand_total": 1400}
+    - tools:
+        - intent: deliver
+          args: {paths: ["{deliver}/summary.json"]}
+    - text: The completed orders total 1400 across four regions. The summary is in summary.json.

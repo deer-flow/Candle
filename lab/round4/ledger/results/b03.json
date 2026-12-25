@@ -1,0 +1,23 @@
+{
+  "key": "b03",
+  "ids": [
+    "C-69",
+    "R-40"
+  ],
+  "node": "tests/chp/test_verdict.py::test_stop_even_on_success",
+  "src": "src/candle/chp/verdict.py",
+  "line": 130,
+  "old": "stop and stop.kind == \"limit\") or exceeded",
+  "new": "False) or exceeded",
+  "change": "Ignore a successful run with a limit stop",
+  "clean": {
+    "status": 0,
+    "summary": "5 passed in 0.28s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 4 passed in 0.32s",
+    "output": "F....                                                                    [100%]\n=================================== FAILURES ===================================\n______________ test_stop_even_on_success[completed-limit-budget] _______________\ntests/chp/test_verdict.py:65: in test_stop_even_on_success\n    assert row[\"triage\"] == expected and row[\"metrics\"][\"stop_reason\"] == (\"code\" if kind else None)\nE   AssertionError: assert ('behavior' == 'budget'\nE     \nE     - budget\nE     + behavior)\n=========================== short test summary info ============================\nFAILED tests/chp/test_verdict.py::test_stop_even_on_success[completed-limit-budget]\n1 failed, 4 passed in 0.32s\n"
+  }
+}

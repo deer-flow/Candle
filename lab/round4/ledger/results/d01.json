@@ -1,0 +1,22 @@
+{
+  "key": "d01",
+  "ids": [
+    "C-79"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/hosts/reference/__main__.py",
+  "line": 115,
+  "old": "usage=charged, latency_ms=",
+  "new": "usage=None, latency_ms=",
+  "change": "Erase all per-response usage",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.51s",
+    "output": ".                                                                        [100%]\n1 passed in 1.51s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 1.32s",
+    "output": ".                                                                        [100%]\n1 passed in 1.32s\n"
+  }
+}

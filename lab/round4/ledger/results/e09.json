@@ -1,0 +1,22 @@
+{
+  "key": "e09",
+  "ids": [
+    "C-71"
+  ],
+  "node": "tests/chp/test_rules.py::test_script_ledger_rechecked",
+  "src": "src/candle/chp/rules.py",
+  "line": 633,
+  "old": "unplayed |= answered[turn.number] < len(planned)",
+  "new": "unplayed |= False",
+  "change": "Trust reported completion after the last step vanishes",
+  "clean": {
+    "status": 0,
+    "summary": "3 passed in 0.45s",
+    "output": "...                                                                      [100%]\n3 passed in 0.45s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 2 passed in 0.35s",
+    "output": "..F                                                                      [100%]\n=================================== FAILURES ===================================\n______________________ test_script_ledger_rechecked[tail] ______________________\ntests/chp/test_rules.py:352: in test_script_ledger_rechecked\n    result(k, \"script\", \"unplayed\" if case == \"tail\" else \"fault\", \"eval_error\")\ntests/chp/test_rules.py:14: in result\n    assert row[\"triage\"] == triage, (row[\"reason\"], row[\"rules\"])\nE   AssertionError: ('', [{'detail': '', 'fields': {'identity': 'agree', 'members': 'agree', 'redacted': 'agree'}, 'rule': 'seal'}, {'deta...'detail': '', 'fields': {'attempts': 'conflict', 'messages': 'unknown', 'tools': 'unknown'}, 'rule': 'requests'}, ...])\nE   assert 'behavior' == 'eval_error'\nE     \nE     - eval_error\nE     + behavior\n=========================== short test summary info ============================\nFAILED tests/chp/test_rules.py::test_script_ledger_rechecked[tail] - Assertio...\n1 failed, 2 passed in 0.35s\n"
+  }
+}

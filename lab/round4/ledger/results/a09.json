@@ -1,0 +1,22 @@
+{
+  "key": "a09",
+  "ids": [
+    "C-88"
+  ],
+  "node": "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+  "src": "src/candle/chp/schema.py",
+  "line": 116,
+  "old": "if len(names) != len(set(names)):",
+  "new": "if False:",
+  "change": "Accept duplicate advertised taps",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.24s",
+    "output": ".                                                                        [100%]\n1 passed in 0.24s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.27s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_version_scope_and_observer_pins _____________________\ntests/chp/test_ledger.py:168: in test_version_scope_and_observer_pins\n    with pytest.raises(ValidationError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'pydantic_core._pydantic_core.ValidationError'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_version_scope_and_observer_pins - Faile...\n1 failed in 0.27s\n"
+  }
+}

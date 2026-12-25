@@ -1,0 +1,22 @@
+{
+  "key": "b01",
+  "ids": [
+    "C-45"
+  ],
+  "node": "tests/chp/test_verdict.py::test_strict_cap_includes_lower_bound",
+  "src": "src/candle/chp/verdict.py",
+  "line": 124,
+  "old": "metrics.total_tokens > cap",
+  "new": "metrics.total_tokens >= cap",
+  "change": "Charge equality as over budget",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.24s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_strict_cap_includes_lower_bound _____________________\ntests/chp/test_verdict.py:74: in test_strict_cap_includes_lower_bound\n    assert row[\"triage\"] == expected and row[\"passed\"] and \"usage_incomplete\" in row[\"flags\"]\nE   AssertionError: assert ('budget' == 'behavior'\nE     \nE     - behavior\nE     + budget)\n=========================== short test summary info ============================\nFAILED tests/chp/test_verdict.py::test_strict_cap_includes_lower_bound - Asse...\n1 failed in 0.24s\n"
+  }
+}

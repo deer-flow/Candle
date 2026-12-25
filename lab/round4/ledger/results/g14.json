@@ -1,0 +1,22 @@
+{
+  "key": "g14",
+  "ids": [
+    "R-126"
+  ],
+  "node": "tests/chp/test_library.py::test_optional_contract_duplicated_only_on_retry",
+  "src": "src/candle/chp/library/tasks/system-stable-tool-result/probe.py",
+  "line": 94,
+  "old": "all(n <= 1 for values in contracts.values() for n in values)",
+  "new": "all(n <= 1 for n in contracts[\"tool_result_contract\"])",
+  "change": "Ignore duplication of the optional heading",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.25s",
+    "output": ".                                                                        [100%]\n1 passed in 0.25s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.28s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_optional_contract_duplicated_only_on_retry ________________\ntests/chp/test_library.py:362: in test_optional_contract_duplicated_only_on_retry\n    assert not view.passed(\"no-duplicate-contract\")\nE   AssertionError: assert not True\nE    +  where True = passed('no-duplicate-contract')\nE    +    where passed = <test_library.Capture object at 0x10b4f20f0>.passed\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_optional_contract_duplicated_only_on_retry\n1 failed in 0.28s\n"
+  }
+}

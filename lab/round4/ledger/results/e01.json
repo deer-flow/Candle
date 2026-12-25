@@ -1,0 +1,22 @@
+{
+  "key": "e01",
+  "ids": [
+    "C-94"
+  ],
+  "node": "tests/chp/test_rules.py::test_single_mutation",
+  "src": "src/candle/chp/rules.py",
+  "line": 50,
+  "old": "set(finish.taps) == set(t.cell.job.taps) and not counts.keys() - finish.taps.keys()",
+  "new": "not counts.keys() - finish.taps.keys()",
+  "change": "Permit omission of empty selected taps",
+  "clean": {
+    "status": 0,
+    "summary": "48 passed in 1.32s",
+    "output": "................................................                         [100%]\n48 passed in 1.32s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "48 passed in 1.36s",
+    "output": "................................................                         [100%]\n48 passed in 1.36s\n"
+  }
+}

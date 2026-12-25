@@ -1,0 +1,23 @@
+{
+  "key": "e02",
+  "ids": [
+    "C-55",
+    "R-51"
+  ],
+  "node": "tests/chp/test_rules.py::test_single_mutation",
+  "src": "src/candle/chp/rules.py",
+  "line": 83,
+  "old": "same &= t.live.finish.runs == ids",
+  "new": "same &= True",
+  "change": "Ignore a foreign Finished.runs list",
+  "clean": {
+    "status": 0,
+    "summary": "48 passed in 1.32s",
+    "output": "................................................                         [100%]\n48 passed in 1.32s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "48 passed in 1.65s",
+    "output": "................................................                         [100%]\n48 passed in 1.65s\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "h02",
+  "ids": [
+    "R-64"
+  ],
+  "node": "tests/chp/test_session.py::test_private_group_environment_and_journal",
+  "src": "src/candle/chp/peer.py",
+  "line": 238,
+  "old": "os.dup2(2, 1)",
+  "new": "pass",
+  "change": "Leave native stdout mixed with protocol output",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.46s",
+    "output": ".                                                                        [100%]\n1 passed in 0.46s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.48s",
+    "output": ".                                                                        [100%]\n1 passed in 0.48s\n"
+  }
+}

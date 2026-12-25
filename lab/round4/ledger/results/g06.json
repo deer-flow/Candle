@@ -1,0 +1,22 @@
+{
+  "key": "g06",
+  "ids": [
+    "R-118"
+  ],
+  "node": "tests/chp/test_library.py::test_zero_needs_known_thread_and_reconciled_count",
+  "src": "src/candle/chp/library/tasks/compaction-none/probe.py",
+  "line": 26,
+  "old": "present = state.summary_sha256 is not None",
+  "new": "present = False",
+  "change": "Ignore committed summaries",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.31s",
+    "output": ".                                                                        [100%]\n1 passed in 0.31s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.40s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_zero_needs_known_thread_and_reconciled_count _______________\ntests/chp/test_library.py:242: in test_zero_needs_known_thread_and_reconciled_count\n    assert not Capture(NONE, thread(summary=\"\")).passed(\"no-compaction\")\nE   AssertionError: assert not True\nE    +  where True = passed('no-compaction')\nE    +    where passed = <test_library.Capture object at 0x106f1a330>.passed\nE    +      where <test_library.Capture object at 0x106f1a330> = Capture('compaction-none', Fact(k=1, tap='thread.final', turn=3, run='r3', actor='main', body=ThreadBody(messages=(), summary_sha256='12ae32cb1ec...1b127c1fee3b0dc53572ed6baf239721a03d82e126', summary_known=True, handles=None, fallback=None, state_id=None), src=None))\nE    +        where Fact(k=1, tap='thread.final', turn=3, run='r3', actor='main', body=ThreadBody(messages=(), summary_sha256='12ae32cb1ec...1b127c1fee3b0dc53572ed6baf239721a03d82e126', summary_known=True, handles=None, fallback=None, state_id=None), src=None) = thread(summary='')\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_zero_needs_known_thread_and_reconciled_count\n1 failed in 0.40s\n"
+  }
+}

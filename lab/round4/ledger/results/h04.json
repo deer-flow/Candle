@@ -1,0 +1,22 @@
+{
+  "key": "h04",
+  "ids": [
+    "C-108"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/hosts/reference/__main__.py",
+  "line": 83,
+  "old": "stamp=stamp, failed=bool(error), edits=edits",
+  "new": "stamp=None, failed=bool(error), edits=edits",
+  "change": "Erase all reference tool result stamps",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.55s",
+    "output": ".                                                                        [100%]\n1 passed in 1.55s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 1.70s",
+    "output": ".                                                                        [100%]\n1 passed in 1.70s\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "a11",
+  "ids": [
+    "C-89"
+  ],
+  "node": "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+  "src": "src/candle/chp/plan.py",
+  "line": 112,
+  "old": "require(not manifest or hello.sha256 == manifest.sha256",
+  "new": "require(True",
+  "change": "Stop enforcing the manifest pin between planning sessions",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.24s",
+    "output": ".                                                                        [100%]\n1 passed in 0.24s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.25s",
+    "output": ".                                                                        [100%]\n1 passed in 0.25s\n"
+  }
+}

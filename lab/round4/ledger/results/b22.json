@@ -1,0 +1,22 @@
+{
+  "key": "b22",
+  "ids": [
+    "C-117"
+  ],
+  "node": "tests/chp/test_evidence.py::test_native_needs_sealed_observations",
+  "src": "src/candle/chp/evidence.py",
+  "line": 258,
+  "old": "if fields and path not in fields or key not in self.__trial.seal.files:",
+  "new": "if key not in self.__trial.seal.files:",
+  "change": "Allow other sealed native records",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.28s",
+    "output": ".                                                                        [100%]\n1 passed in 0.28s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.27s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_native_needs_sealed_observations _____________________\ntests/chp/test_evidence.py:155: in test_native_needs_sealed_observations\n    with pytest.raises(Missing):\n         ^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'candle.chp.view.Missing'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_evidence.py::test_native_needs_sealed_observations - Fa...\n1 failed in 0.27s\n"
+  }
+}

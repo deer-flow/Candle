@@ -1,0 +1,8 @@
+chp: 1
+name: system-prompt-stability
+description: The fixed revision should keep the initial system instructions across tool results and retries.
+tasks: [system-stable-tool-result, system-stable-first-durable]
+change: {kind: source, revision: HEAD}
+arms:
+  control: {patch: patches/9171-revert.patch}
+  treatment: {patch: null}

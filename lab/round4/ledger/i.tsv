@@ -1,0 +1,9 @@
+i01	R-54	hosts/deerflow/translate	actual = checkpoint(snapshot, last)	actual = snapshot.get("checkpoint_id")	Accept unrelated thread or checkpoint ancestry
+i02	R-36	rules	end.actor == "main" and end.turn == turn.number == number == i and end.run == turn.run == reply.run	end.run == turn.run == reply.run	Ignore the actor and turn number for the terminal receipt
+i03	R-89	rules	if shown[0].sha256 != m.sha256 and not shown[0].edits:	if False:	Ignore differences between visible output and later model rendering
+i04	C-109	rules	(r.turn, r.run) == (p.turn, p.run) and p.body.removed	p.body.removed	Drop rewrite-to-pass ownership matching
+i05	C-113 R-97	rules	found = _assign(sources, removed, ())	found = True	Treat all claimed source sequences as present
+i06	C-114 R-98	rules	found = _assign(sources, removed, ())	found = True	Stop enforcing unique occurrence consumption
+i07	C-65	rules	problem, history=intact	problem, history=True	Ignore unexplained lost wire history
+i08	C-132	report	if seal.read_file(directory, "report.json") != data:	if not (directory / "report.json").exists():	Ignore altered bytes in a present report
+i09	R-109	grade	if place.weaker(t.plan.place, t.record.place) or not receipt or receipt.clean is not True or receipt.generation != t.record.place.generation:	if False:	Score unverified places during replay

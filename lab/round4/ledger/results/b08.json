@@ -1,0 +1,22 @@
+{
+  "key": "b08",
+  "ids": [
+    "C-80"
+  ],
+  "node": "tests/chp/test_measure.py::test_component_floors_are_per_run",
+  "src": "src/candle/chp/measure.py",
+  "line": 149,
+  "old": "totals[name] += max(reported or 0, floor)",
+  "new": "totals[name] += reported or 0",
+  "change": "Sum reported costs without per-run floors",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.23s",
+    "output": ".                                                                        [100%]\n1 passed in 0.23s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.24s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________________ test_component_floors_are_per_run _______________________\ntests/chp/test_measure.py:19: in test_component_floors_are_per_run\n    assert m.total_tokens == m.lead_agent_tokens == 110 and not m.usage_complete\nE   assert (105 == 110)\nE    +  where 105 = TrialMetrics(llm_calls=2, lead_turns=2, tool_calls=0, tool_errors=0, tool_error_types={}, input_tokens=0, output_token...all_seconds=0.0, stop_reason=None, lead_agent_tokens=105, subagent_tokens=0, middleware_tokens=0, usage_complete=False).lead_agent_tokens\n=========================== short test summary info ============================\nFAILED tests/chp/test_measure.py::test_component_floors_are_per_run - assert ...\n1 failed in 0.24s\n"
+  }
+}

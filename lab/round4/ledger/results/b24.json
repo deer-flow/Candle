@@ -1,0 +1,23 @@
+{
+  "key": "b24",
+  "ids": [
+    "C-63",
+    "R-62"
+  ],
+  "node": "tests/chp/test_grade.py::test_redaction_of_log_and_graded_bytes",
+  "src": "src/candle/chp/rules.py",
+  "line": 41,
+  "old": "if name != \"host.log\"",
+  "new": "if False",
+  "change": "Ignore redaction of graded bytes",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.25s",
+    "output": ".                                                                        [100%]\n1 passed in 0.25s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.27s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_redaction_of_log_and_graded_bytes ____________________\ntests/chp/test_grade.py:104: in test_redaction_of_log_and_graded_bytes\n    assert grade.grade(tmp_path)[0][\"triage\"] == \"eval_error\"\nE   AssertionError: assert 'behavior' == 'eval_error'\nE     \nE     - eval_error\nE     + behavior\n=========================== short test summary info ============================\nFAILED tests/chp/test_grade.py::test_redaction_of_log_and_graded_bytes - Asse...\n1 failed in 0.27s\n"
+  }
+}

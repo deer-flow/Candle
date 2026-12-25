@@ -1,0 +1,22 @@
+{
+  "key": "b04",
+  "ids": [
+    "C-70"
+  ],
+  "node": "tests/chp/test_verdict.py::test_pending_issue_followed_by_a_success_cannot_block_later_wall",
+  "src": "src/candle/chp/verdict.py",
+  "line": 41,
+  "old": "and before(latest[key], f)",
+  "new": "and False",
+  "change": "Never clear a recovered pending failure",
+  "clean": {
+    "status": 0,
+    "summary": "2 passed in 0.24s",
+    "output": "..                                                                       [100%]\n2 passed in 0.24s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 1 passed in 0.26s",
+    "output": "F.                                                                       [100%]\n=================================== FAILURES ===================================\n__ test_pending_issue_followed_by_a_success_cannot_block_later_wall[1-budget] __\ntests/chp/test_verdict.py:46: in test_pending_issue_followed_by_a_success_cannot_block_later_wall\n    assert outcome(k)[\"triage\"] == expected\nE   AssertionError: assert 'blocked' == 'budget'\nE     \nE     - budget\nE     + blocked\n=========================== short test summary info ============================\nFAILED tests/chp/test_verdict.py::test_pending_issue_followed_by_a_success_cannot_block_later_wall[1-budget]\n1 failed, 1 passed in 0.26s\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "a20",
+  "ids": [
+    "C-89"
+  ],
+  "node": "tests/chp/test_ledger.py::test_version_scope_and_observer_pins",
+  "src": "src/candle/chp/schema.py",
+  "line": 126,
+  "old": "return digest(self.model_dump(mode=\"json\", exclude_defaults=True))",
+  "new": "return digest(self.model_dump(mode=\"json\", exclude={\"taps\"}, exclude_defaults=True))",
+  "change": "Omit advertised tap pins from the manifest digest",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.24s",
+    "output": ".                                                                        [100%]\n1 passed in 0.24s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.25s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________________ test_version_scope_and_observer_pins _____________________\ntests/chp/test_ledger.py:166: in test_version_scope_and_observer_pins\n    assert manifest.sha256 != manifest.model_copy(update={\"taps\": (*taps, tap.model_copy(update=delta))}).sha256\nE   AssertionError: assert 'ea22cc2001090b18573a8fd925268d892b6e0e3406892596ff752ab5b48ce229' != 'ea22cc2001090b18573a8fd925268d892b6e0e3406892596ff752ab5b48ce229'\nE    +  where 'ea22cc2001090b18573a8fd925268d892b6e0e3406892596ff752ab5b48ce229' = Manifest(protocol='chp/1', host='test', version='1', build={}, taps=(Tap(tap='run.end', scope=('main',), digest='00000...eractive',), sandbox=('local',), capabilities=('files',), step_units=(), cancel='kill', delivery='none', extensions=()).sha256\nE    +  and   'ea22cc2001090b18573a8fd925268d892b6e0e3406892596ff752ab5b48ce229' = Manifest(protocol='chp/1', host='test', version='1', build={}, taps=(Tap(tap='run.end', scope=('main',), digest='00000...eractive',), sandbox=('local',), capabilities=('files',), step_units=(), cancel='kill', delivery='none', extensions=()).sha256\nE    +    where Manifest(protocol='chp/1', host='test', version='1', build={}, taps=(Tap(tap='run.end', scope=('main',), digest='00000...eractive',), sandbox=('local',), capabilities=('files',), step_units=(), cancel='kill', delivery='none', extensions=()) = model_copy(update={'taps': (Tap(tap='run.end', scope=('main',), digest='0000000000000000000000000000000000000000000000000000000000000000...,), digest='1111111111111111111111111111111111111111111111111111111111111111', position='first', params={'width': 3}))})\nE    +      where model_copy = Manifest(protocol='chp/1', host='test', version='1', build={}, taps=(Tap(tap='run.end', scope=('main',), digest='00000...eractive',), sandbox=('local',), capabilities=('files',), step_units=(), cancel='kill', delivery='none', extensions=()).model_copy\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_version_scope_and_observer_pins - Asser...\n1 failed in 0.25s\n"
+  }
+}

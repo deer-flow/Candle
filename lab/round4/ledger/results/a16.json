@@ -1,0 +1,22 @@
+{
+  "key": "a16",
+  "ids": [
+    "C-78"
+  ],
+  "node": "tests/chp/test_ledger.py::test_tool_exit_variants_and_omitted_measurements",
+  "src": "src/candle/chp/schema.py",
+  "line": 28,
+  "old": "Count = Annotated[int, Field(ge=0",
+  "new": "Count = Annotated[int, Field(ge=-1",
+  "change": "Allow negative usage",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.30s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_tool_exit_variants_and_omitted_measurements _______________\ntests/chp/test_ledger.py:190: in test_tool_exit_variants_and_omitted_measurements\n    with pytest.raises(ValidationError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'pydantic_core._pydantic_core.ValidationError'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_tool_exit_variants_and_omitted_measurements\n1 failed in 0.30s\n"
+  }
+}

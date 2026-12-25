@@ -1,0 +1,22 @@
+{
+  "key": "a05",
+  "ids": [
+    "C-23"
+  ],
+  "node": "tests/chp/test_ledger.py::test_typed_change_and_single_intervention",
+  "src": "src/candle/chp/plan.py",
+  "line": 182,
+  "old": "return {path: canonical(value)}",
+  "new": "return {path: value}",
+  "change": "Compare booleans as numbers",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.28s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_typed_change_and_single_intervention ___________________\ntests/chp/test_ledger.py:124: in test_typed_change_and_single_intervention\n    assert plan._setting(a, b)[\"leaves\"] == ([[\"x\", \"a\", \"b\"], [\"x\", \"a.b\"]] if isinstance(left, dict) else [[\"x\"]])\n           ^^^^^^^^^^^^^^^^^^^\nsrc/candle/chp/plan.py:188: in _setting\n    require(paths, \"unchanged\", \"no typed leaf changed\")\nsrc/candle/chp/plan.py:35: in require\n    raise PlanRefused(code, detail)\nE   candle.chp.plan.PlanRefused: unchanged: no typed leaf changed\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_typed_change_and_single_intervention - ...\n1 failed in 0.28s\n"
+  }
+}

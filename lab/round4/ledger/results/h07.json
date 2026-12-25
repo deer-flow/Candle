@@ -1,0 +1,22 @@
+{
+  "key": "h07",
+  "ids": [
+    "C-34"
+  ],
+  "node": "tests/chp/test_plan.py::test_catalog_compares_all_installed_bytes",
+  "src": "src/candle/chp/plan.py",
+  "line": 376,
+  "old": "require(assembly.policies.get(\"skill_trees\", {}) == trees",
+  "new": "require(True",
+  "change": "Ignore changed installed helper files",
+  "clean": {
+    "status": 0,
+    "summary": "5 passed in 0.26s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.26s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "2 failed, 3 passed in 0.33s",
+    "output": "..F.F                                                                    [100%]\n=================================== FAILURES ===================================\n______________ test_catalog_compares_all_installed_bytes[helper] _______________\ntests/chp/test_plan.py:284: in test_catalog_compares_all_installed_bytes\n    with pytest.raises(PlanRefused, match=\"skill\"):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'candle.chp.plan.PlanRefused'>\n____________ test_catalog_compares_all_installed_bytes[no-receipt] _____________\ntests/chp/test_plan.py:284: in test_catalog_compares_all_installed_bytes\n    with pytest.raises(PlanRefused, match=\"skill\"):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'candle.chp.plan.PlanRefused'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_plan.py::test_catalog_compares_all_installed_bytes[helper]\nFAILED tests/chp/test_plan.py::test_catalog_compares_all_installed_bytes[no-receipt]\n2 failed, 3 passed in 0.33s\n"
+  }
+}

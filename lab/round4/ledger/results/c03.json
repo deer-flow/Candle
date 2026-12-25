@@ -1,0 +1,22 @@
+{
+  "key": "c03",
+  "ids": [
+    "C-131"
+  ],
+  "node": "tests/chp/test_grade.py::test_regrade_preserves_prior_bytes_and_links_trial_seals",
+  "src": "src/candle/chp/grade.py",
+  "line": 255,
+  "old": "\"trials\": [r[\"seal_sha256\"] for r in rows]",
+  "new": "\"trials\": []",
+  "change": "Discard trial seals from the grades parent",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.29s",
+    "output": ".                                                                        [100%]\n1 passed in 0.29s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.25s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________ test_regrade_preserves_prior_bytes_and_links_trial_seals ___________\ntests/chp/test_grade.py:143: in test_regrade_preserves_prior_bytes_and_links_trial_seals\n    assert meta[\"previous_sha256\"] == digest({\"plan_sha256\": k.plan.sha256, \"trials\": [a.seal_sha256, b.seal_sha256]})\nE   AssertionError: assert '9a1bf801a420...51647493825ca' == '4771ffbee3b4...7fbc71e501867'\nE     \nE     - 4771ffbee3b4fb65fa1440902f474a70fe6b6b4ed05912dbd2e7fbc71e501867\nE     + 9a1bf801a420b1254650ab7e7ea548710c3ea189453f7c80aa351647493825ca\n=========================== short test summary info ============================\nFAILED tests/chp/test_grade.py::test_regrade_preserves_prior_bytes_and_links_trial_seals\n1 failed in 0.25s\n"
+  }
+}

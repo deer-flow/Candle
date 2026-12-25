@@ -1,0 +1,9 @@
+tests/chp/test_deerflow_catalog.py::test_deerflow_budget_partitions_use_the_named_counter tests/chp/test_deerflow_catalog.py::test_deerflow_installed_catalog tests/chp/test_library.py::test_captured_smoke tests/chp/test_library.py::test_captured_compaction tests/chp/test_library.py::test_captured_stability
+sssssss                                                                  [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/chp/test_deerflow_catalog.py:131: requires a local Gateway checkout and its backend environment
+SKIPPED [3] tests/chp/test_deerflow_catalog.py:17: requires a local Gateway checkout and its backend environment
+SKIPPED [1] tests/chp/test_library.py:420: set CHP_SMOKE_ARCHIVE to a trusted CHP archive to check parity
+SKIPPED [1] tests/chp/test_library.py:420: set CHP_COMPACTION_OBSERVATION_ARCHIVE to a trusted CHP archive to check parity
+SKIPPED [1] tests/chp/test_library.py:420: set CHP_SYSTEM_PROMPT_STABILITY_ARCHIVE to a trusted CHP archive to check parity
+7 skipped in 0.29s

@@ -1,0 +1,22 @@
+{
+  "key": "f04",
+  "ids": [
+    "R-38"
+  ],
+  "node": "tests/chp/test_run.py::test_turns_share_wire_clock_and_seal_every_member",
+  "src": "src/candle/chp/session.py",
+  "line": 231,
+  "old": "int((self.deadline - now) * 1000)",
+  "new": "int(self.deadline * 1000)",
+  "change": "Give each call the full deadline as its remaining allowance",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 3.09s",
+    "output": ".                                                                        [100%]\n1 passed in 3.09s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 3.05s",
+    "output": ".                                                                        [100%]\n1 passed in 3.05s\n"
+  }
+}

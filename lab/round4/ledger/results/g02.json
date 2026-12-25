@@ -1,0 +1,24 @@
+{
+  "key": "g02",
+  "ids": [
+    "C-110",
+    "C-116",
+    "R-114"
+  ],
+  "node": "tests/chp/test_library.py::test_sources_order_count_actor_and_kind",
+  "src": "src/candle/chp/library/tasks/compaction-single/probe.py",
+  "line": 32,
+  "old": "list(body.removed) == expected[\"sources\"]",
+  "new": "sorted(body.removed) == sorted(expected[\"sources\"])",
+  "change": "Accept out-of-order sources",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.33s",
+    "output": ".                                                                        [100%]\n1 passed in 0.33s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.42s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_sources_order_count_actor_and_kind ____________________\ntests/chp/test_library.py:198: in test_sources_order_count_actor_and_kind\n    assert not Capture(SINGLE, wrong).passed(\"sources\")\nE   AssertionError: assert not True\nE    +  where True = passed('sources')\nE    +    where passed = <test_library.Capture object at 0x107111dc0>.passed\nE    +      where <test_library.Capture object at 0x107111dc0> = Capture('compaction-single', Fact(k=1, tap='context.rewrite', turn=3, run='r3', actor='main', body=RewriteBody(transform='summarization', version='...5b8a94679f4b1'), kept=2, inserted_sha256='1d70e7e27aa14a893b36c262236e07c9cf10f9d8dc01c513e77e256fe6b80d2c'), src=None))\n=========================== short test summary info ============================\nFAILED tests/chp/test_library.py::test_sources_order_count_actor_and_kind - A...\n1 failed in 0.42s\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "c20",
+  "ids": [
+    "C-28"
+  ],
+  "node": "tests/chp/test_plan.py::test_assembly_diff_is_canonical_and_names_are_unique",
+  "src": "src/candle/chp/plan.py",
+  "line": 201,
+  "old": "\"layer_order\"",
+  "new": "\"order\"",
+  "change": "Rename the canonical layer-order field",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.25s",
+    "output": ".                                                                        [100%]\n1 passed in 0.25s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.24s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________ test_assembly_diff_is_canonical_and_names_are_unique _____________\ntests/chp/test_plan.py:202: in test_assembly_diff_is_canonical_and_names_are_unique\n    assert assembly_diff(first, second) == [\nE   AssertionError: assert [{'kind': 'ch...ngs', 'new']}] == [{'kind': 'ch...ngs', 'new']}]\nE     \nE     At index 0 diff: {'path': ['order'], 'kind': 'changed'} != {'kind': 'changed', 'path': ['layer_order']}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/chp/test_plan.py::test_assembly_diff_is_canonical_and_names_are_unique\n1 failed in 0.24s\n"
+  }
+}

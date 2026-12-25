@@ -1,0 +1,22 @@
+{
+  "key": "c16",
+  "ids": [
+    "C-18"
+  ],
+  "node": "tests/chp/test_rules.py::test_access_reads_each_wire_offer",
+  "src": "src/candle/chp/rules.py",
+  "line": 121,
+  "old": "if entry.request:",
+  "new": "if entry.request and entry.row[\"actor\"] == \"main\":",
+  "change": "Allow auxiliary callers to offer disallowed tools",
+  "clean": {
+    "status": 0,
+    "summary": "6 passed in 0.43s",
+    "output": "......                                                                   [100%]\n6 passed in 0.43s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "2 failed, 4 passed in 0.43s",
+    "output": "....FF                                                                   [100%]\n=================================== FAILURES ===================================\n______________ test_access_reads_each_wire_offer[offer4-conflict] ______________\ntests/chp/test_rules.py:383: in test_access_reads_each_wire_offer\n    assert rules.access(k.write()).fields[\"tools\"] == expected\nE   AssertionError: assert 'agree' == 'conflict'\nE     \nE     - conflict\nE     + agree\n______________ test_access_reads_each_wire_offer[offer5-conflict] ______________\ntests/chp/test_rules.py:383: in test_access_reads_each_wire_offer\n    assert rules.access(k.write()).fields[\"tools\"] == expected\nE   AssertionError: assert 'agree' == 'conflict'\nE     \nE     - conflict\nE     + agree\n=========================== short test summary info ============================\nFAILED tests/chp/test_rules.py::test_access_reads_each_wire_offer[offer4-conflict]\nFAILED tests/chp/test_rules.py::test_access_reads_each_wire_offer[offer5-conflict]\n2 failed, 4 passed in 0.43s\n"
+  }
+}

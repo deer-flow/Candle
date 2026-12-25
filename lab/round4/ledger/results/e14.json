@@ -1,0 +1,22 @@
+{
+  "key": "e14",
+  "ids": [
+    "C-34"
+  ],
+  "node": "tests/chp/test_plan.py::test_catalog_compares_all_installed_bytes",
+  "src": "src/candle/chp/plan.py",
+  "line": 475,
+  "old": "_check_catalog(preview.assembly, job, frozen)",
+  "new": "pass",
+  "change": "Skip catalog validation during planning",
+  "clean": {
+    "status": 0,
+    "summary": "5 passed in 0.39s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.39s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "5 passed in 0.29s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.29s\n"
+  }
+}

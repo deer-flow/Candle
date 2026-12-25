@@ -1,0 +1,22 @@
+{
+  "key": "d03",
+  "ids": [
+    "C-99"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/hosts/reference/__main__.py",
+  "line": 66,
+  "old": "chars=len(message.text), calls=calls",
+  "new": "chars=0, calls=calls",
+  "change": "Report zero length on every message",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.51s",
+    "output": ".                                                                        [100%]\n1 passed in 1.51s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 2.52s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_preview_loop_and_exact_journal_replay __________________\ntests/chp/test_reference.py:104: in test_preview_loop_and_exact_journal_replay\n    assert raw.chars > shown.chars == 8 and shown.edits[0].source_sha256 == raw.sha256\nE   AssertionError: assert (0 > 0)\nE    +  where 0 = Message(role='tool', sha256='758fbd84e95be09f4cb4c2132d6b5b0873552b3509f35e93f159cb9db69f35c6', chars=0, id=None, call...0_1', name='read', failed=False, stamp=Stamp(status='success', error_type=None, source='tool'), edits=(), hidden=False).chars\nE    +  and   0 = Message(role='tool', sha256='4b615455103afc0f38b6e8cefcf552bfc28aba3d1c1cd71402e424d8f3d86809', chars=0, id=None, call...agent', version='1', source_sha256='758fbd84e95be09f4cb4c2132d6b5b0873552b3509f35e93f159cb9db69f35c6'),), hidden=False).chars\n=========================== short test summary info ============================\nFAILED tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay\n1 failed in 2.52s\n"
+  }
+}

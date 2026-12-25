@@ -1,0 +1,23 @@
+{
+  "key": "b19",
+  "ids": [
+    "C-97",
+    "R-83"
+  ],
+  "node": "tests/chp/test_evidence.py::test_wire_observation_and_failed_retry",
+  "src": "src/candle/chp/evidence.py",
+  "line": 32,
+  "old": "track = turn, actor",
+  "new": "track = turn, \"main\"",
+  "change": "Collapse all actors into one retry track",
+  "clean": {
+    "status": 0,
+    "summary": "2 passed in 0.23s",
+    "output": "..                                                                       [100%]\n2 passed in 0.23s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "2 passed in 0.28s",
+    "output": "..                                                                       [100%]\n2 passed in 0.28s\n"
+  }
+}

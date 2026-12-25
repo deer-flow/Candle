@@ -1,0 +1,20 @@
+c01	C-118 R-66 C-129	grade	return {**_base(plan, slot), "rules":	return {**_base(plan, slot), "arm":"control", "rules":	Assign a missing treatment row to control
+c02	C-119	grade	"execution_id": plan.execution_id,	"execution_id": "other",	Write a foreign execution ID on every grade
+c03	C-131	grade	"trials": [r["seal_sha256"] for r in rows]	"trials": []	Discard trial seals from the grades parent
+c04	C-120	report	if record["triage"] not in SCORED:	if record["triage"] != "behavior":	Exclude budget outcomes from comparisons
+c05	C-121	report	if not (row.get("metrics") or {}).get("usage_complete"):	if False:	Ignore usage incompleteness
+c06	C-122	report	bucket["cache_read_tokens"] / bucket["lead_input_tokens"]	read / total	Use only the last cache ratio
+c07	C-123	report	"scripted": "estimated tokens"	"scripted": "provider tokens"	Publish script estimates as provider units
+c08	C-125	report	"scripted": "estimated tokens"	"scripted": "provider tokens"	Publish script estimates as provider units
+c09	C-52	progress	os.fsync(stream.fileno())	pass	Drop the progress sync
+c10	R-39	progress	"active": plan.schedule[active].model_dump() if running and not state.end and active in pending else None	"active": None	Hide every active slot
+c11	C-59 R-52	hosts/deerflow/translate	presented=tuple(map(logical, presented))	presented=tuple(map(logical, presented)) or produced or ()	Substitute produced paths on empty presentation
+c12	R-54	hosts/deerflow/translate	fallback=fallback, state_id=state_id	fallback=fallback, state_id=None	Remove the final checkpoint binding
+c13	C-67	hosts/deerflow/translate	messages=tuple(message(m) for m in messages), summary_sha256	messages=tuple(message(m) for m in reversed(messages)), summary_sha256	Reverse the translated thread
+c14	R-90	hosts/deerflow/translate	attempt=tool["attempt"]	attempt=1	Flatten all execution attempts to 1
+c15	C-72	hosts/deerflow/translate	http=status, native_type=kind	http=None, native_type=kind	Omit fallback provider HTTP status
+c16	C-18	rules	if entry.request:	if entry.request and entry.row["actor"] == "main":	Allow auxiliary callers to offer disallowed tools
+c17	C-66	rules	terminal == final and ends[-1].run	True and ends[-1].run	Accept mismatched final state
+c18	C-105	rules	key = (f.run, f.actor, msg.id, call.id)	key = (f.run, f.actor, None, call.id)	Collapse repeated IDs across issuing answers
+c19	C-106	rules	numbers[key] += 1	numbers[key] = b.attempt	Allow attempt gaps at each tap
+c20	C-28	plan	"layer_order"	"order"	Rename the canonical layer-order field

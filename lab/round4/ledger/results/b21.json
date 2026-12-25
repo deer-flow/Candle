@@ -1,0 +1,23 @@
+{
+  "key": "b21",
+  "ids": [
+    "C-101",
+    "R-85"
+  ],
+  "node": "tests/chp/test_evidence.py::test_wire_observation_and_failed_retry",
+  "src": "src/candle/chp/evidence.py",
+  "line": 75,
+  "old": "m.text.count(v) for m in req.system",
+  "new": "int(v in m.text) for m in req.system",
+  "change": "Count presence instead of occurrences in system text",
+  "clean": {
+    "status": 0,
+    "summary": "2 passed in 0.23s",
+    "output": "..                                                                       [100%]\n2 passed in 0.23s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "2 failed in 0.25s",
+    "output": "FF                                                                       [100%]\n=================================== FAILURES ===================================\n_________________ test_wire_observation_and_failed_retry[True] _________________\ntests/chp/test_evidence.py:104: in test_wire_observation_and_failed_retry\n    assert reqs[0].system_sha256 == digest(\"[x][x]\") and reqs[0].markers_in_system == {\"literal\": 2}\nE   AssertionError: assert ('23b9e2aaeae6...f81e00386b36c' == '23b9e2aaeae6...f81e00386b36c'\nE     \nE     Skipping 53 identical leading characters in diff, use -v to show\nE       1e00386b36c and {'literal': 1} == {'literal': 2}\nE     \nE     Differing items:\nE     {'literal': 1} != {'literal': 2}\nE     Use -v to get more diff)\n________________ test_wire_observation_and_failed_retry[False] _________________\ntests/chp/test_evidence.py:104: in test_wire_observation_and_failed_retry\n    assert reqs[0].system_sha256 == digest(\"[x][x]\") and reqs[0].markers_in_system == {\"literal\": 2}\nE   AssertionError: assert ('23b9e2aaeae6...f81e00386b36c' == '23b9e2aaeae6...f81e00386b36c'\nE     \nE     Skipping 53 identical leading characters in diff, use -v to show\nE       1e00386b36c and {'literal': 1} == {'literal': 2}\nE     \nE     Differing items:\nE     {'literal': 1} != {'literal': 2}\nE     Use -v to get more diff)\n=========================== short test summary info ============================\nFAILED tests/chp/test_evidence.py::test_wire_observation_and_failed_retry[True]\nFAILED tests/chp/test_evidence.py::test_wire_observation_and_failed_retry[False]\n2 failed in 0.25s\n"
+  }
+}

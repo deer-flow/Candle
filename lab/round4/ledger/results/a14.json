@@ -1,0 +1,23 @@
+{
+  "key": "a14",
+  "ids": [
+    "C-32",
+    "R-21"
+  ],
+  "node": "tests/chp/test_ledger.py::test_unloaded_files_and_settings_receipt",
+  "src": "src/candle/chp/plan.py",
+  "line": 383,
+  "old": "require(sorted(loaded.unloaded) == sorted(targets - loaded.files.keys())",
+  "new": "require(True",
+  "change": "Accept a missing unloaded target",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.24s",
+    "output": ".                                                                        [100%]\n1 passed in 0.24s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.25s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n___________________ test_unloaded_files_and_settings_receipt ___________________\ntests/chp/test_ledger.py:148: in test_unloaded_files_and_settings_receipt\n    with pytest.raises(plan.PlanRefused):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'candle.chp.plan.PlanRefused'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_unloaded_files_and_settings_receipt - F...\n1 failed in 0.25s\n"
+  }
+}

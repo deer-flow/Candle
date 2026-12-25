@@ -1,0 +1,8 @@
+chp: 1
+name: smoke
+description: With no external tools, changing the deferred tool policy should leave delivery and usage unchanged.
+tasks: [deliver-csv-summary]
+change: {kind: setting, lever: tools.deferred}
+arms:
+  control: {value: false}
+  treatment: {value: true}

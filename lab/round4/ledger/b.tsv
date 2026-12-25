@@ -1,0 +1,24 @@
+b01	C-45	verdict	metrics.total_tokens > cap	metrics.total_tokens >= cap	Charge equality as over budget
+b02	C-68 R-77	verdict	f.body.status == "waiting"	f.body.status == "paused"	Score waiting as behavior
+b03	C-69 R-40	verdict	stop and stop.kind == "limit") or exceeded	False) or exceeded	Ignore a successful run with a limit stop
+b04	C-70	verdict	and before(latest[key], f)	and False	Never clear a recovered pending failure
+b05	C-74 R-79	verdict	if issue.retry == "recovered":	if issue.retry in ("recovered","pending"):	Ignore pending provider recovery when wall expires
+b06	C-75	verdict	("provider", "transport", "empty", "infrastructure")	("provider", "transport", "empty", "infrastructure", "agent")	Classify agent faults as infrastructure
+b07	C-76 R-111	verdict	if spec.precondition:	if False:	Score a failed precondition
+b08	C-80	measure	totals[name] += max(reported or 0, floor)	totals[name] += reported or 0	Sum reported costs without per-run floors
+b09	R-80	measure	"calls", "main", "sub", "system", "cache_read"	"calls", "main", "cache_read"	Omit auxiliary and delegate charges from actor totals
+b10	C-81	measure	lead_input_tokens=sum((a.usage and a.usage.input) or 0 for a in lead)	lead_input_tokens=0	Zero out the input denominator
+b11	C-82	measure	llm_latency_ms=sum(a.latency_ms or 0 for a in lead)	llm_latency_ms=0	Discard measured latency
+b12	R-82	measure	sum(cache) if cache and None not in cache else None	sum(cache) if cache and None not in cache else 0	Publish missing cache as zero
+b13	C-84 R-87	measure	final = by_id.get(m.id)	final = by_call.get(m.call_id)	Transfer a final error to the wrong reused ID
+b14	C-85	measure	or (final and final.failed) else "unknown"	or (final and final.failed) else "success"	Count unstamped messages as success
+b15	C-95 R-93	verdict	or t.live.finish and not t.live.finish.quiescent	or False	Allow non-quiescent grading
+b16	R-53	verdict	elif not ends or "runs" in conflicts:	elif not ends or "runs" in conflicts or not t.tap("thread.final"):	Block unrelated checks without a final snapshot
+b17	C-96	evidence	or (exact and need.level == "observed")	or False	Allow exact counts from observations
+b18	R-31 R-61	evidence	if not closure or closure.lost:	if not closure:	Forget reported loss when authorizing zero
+b19	C-97 R-83	evidence	track = turn, actor	track = turn, "main"	Collapse all actors into one retry track
+b20	C-98 R-84	evidence	messages=messages,	messages=(),	Discard ordered request messages after counting markers
+b21	C-101 R-85	evidence	m.text.count(v) for m in req.system	int(v in m.text) for m in req.system	Count presence instead of occurrences in system text
+b22	C-117	evidence	if fields and path not in fields or key not in self.__trial.seal.files:	if key not in self.__trial.seal.files:	Allow other sealed native records
+b23	C-112 R-96	rules	if final and final.summary_known:	if final:	Treat unobserved summary state as known
+b24	C-63 R-62	rules	if name != "host.log"	if False	Ignore redaction of graded bytes

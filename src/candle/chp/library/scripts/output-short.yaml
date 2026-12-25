@@ -1,0 +1,3 @@
+turns:
+  - - tools: [{intent: file.read, args: {path: "{inputs}/records.txt"}}]
+    - text: Received.

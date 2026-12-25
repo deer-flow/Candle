@@ -1,0 +1,22 @@
+{
+  "key": "c05",
+  "ids": [
+    "C-121"
+  ],
+  "node": "tests/chp/test_report.py::test_usage_changes_the_cost_denominator_only",
+  "src": "src/candle/chp/report.py",
+  "line": 43,
+  "old": "if not (row.get(\"metrics\") or {}).get(\"usage_complete\"):",
+  "new": "if False:",
+  "change": "Ignore usage incompleteness",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.30s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_usage_changes_the_cost_denominator_only _________________\ntests/chp/test_report.py:72: in test_usage_changes_the_cost_denominator_only\n    assert result[\"cost_excluded\"][0][\"reasons\"] == {\"treatment\": \"incomplete usage\"}\nE   AssertionError: assert {'treatment':...age conflict'} == {'treatment':...mplete usage'}\nE     \nE     Differing items:\nE     {'treatment': 'usage conflict'} != {'treatment': 'incomplete usage'}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/chp/test_report.py::test_usage_changes_the_cost_denominator_only\n1 failed in 0.30s\n"
+  }
+}

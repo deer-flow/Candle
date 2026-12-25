@@ -1,0 +1,22 @@
+{
+  "key": "e07",
+  "ids": [
+    "R-95"
+  ],
+  "node": "tests/chp/test_rules.py::test_single_mutation",
+  "src": "src/candle/chp/rules.py",
+  "line": 562,
+  "old": "expected[p.turn] += p.body.calls or 1",
+  "new": "expected[p.turn] += 1",
+  "change": "Assume one model call per uncached pass",
+  "clean": {
+    "status": 0,
+    "summary": "48 passed in 1.32s",
+    "output": "................................................                         [100%]\n48 passed in 1.32s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "48 passed in 2.02s",
+    "output": "................................................                         [100%]\n48 passed in 2.02s\n"
+  }
+}

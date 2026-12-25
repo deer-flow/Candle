@@ -1,0 +1,22 @@
+{
+  "key": "c14",
+  "ids": [
+    "R-90"
+  ],
+  "node": "tests/chp/test_deerflow_translate.py::test_tool_join_preserves_response_and_checks_edit_source",
+  "src": "src/candle/hosts/deerflow/translate.py",
+  "line": 92,
+  "old": "attempt=tool[\"attempt\"]",
+  "new": "attempt=1",
+  "change": "Flatten all execution attempts to 1",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.22s",
+    "output": ".                                                                        [100%]\n1 passed in 0.22s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.20s",
+    "output": ".                                                                        [100%]\n1 passed in 0.20s\n"
+  }
+}

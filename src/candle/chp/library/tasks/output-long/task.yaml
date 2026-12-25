@@ -1,0 +1,10 @@
+id: output-long
+turns:
+  - text: "Read {inputs}/records.txt and acknowledge receipt."
+    files: [records.txt]
+checks:
+  - id: records-visible
+    type: probe
+    run: probe.py:visible
+    needs: [{tap: model.wire, level: independent}, {tap: files, level: independent}]
+    params: {sha256: "21c31c7fa5c583365d0c8c866af3b4bb71f2ed13e3f9b5ebf1b21691ce2c2a35"}

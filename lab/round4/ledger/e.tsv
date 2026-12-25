@@ -1,0 +1,15 @@
+e01	C-94	rules	set(finish.taps) == set(t.cell.job.taps) and not counts.keys() - finish.taps.keys()	not counts.keys() - finish.taps.keys()	Permit omission of empty selected taps
+e02	C-55 R-51	rules	same &= t.live.finish.runs == ids	same &= True	Ignore a foreign Finished.runs list
+e03	C-58	rules	status &= end.body.status == turn.status == reply.status	status &= True	Ignore terminal status disagreement
+e04	C-83	rules	and a.args_sha256 in (None, b["args_sha256"])	and True	Ignore argument identity for issued calls
+e05	C-139	rules	attempts &= journal.keys() <= leaves[tap].keys()	attempts &= True	Permit complete omission of a selected tool boundary
+e06	C-93	rules	k=all(i == f.k for i, f in enumerate(t.facts, 1))	k=True	Ignore fact sequence gaps, repeats and reorderings
+e07	R-95	rules	expected[p.turn] += p.body.calls or 1	expected[p.turn] += 1	Assume one model call per uncached pass
+e08	C-92	rules	ownership = all(f.run is None or t.run(f.turn) == f.run for f in t.facts)	ownership = True	Ignore foreign run IDs on buffered facts
+e09	C-71	rules	unplayed |= answered[turn.number] < len(planned)	unplayed |= False	Trust reported completion after the last step vanishes
+e10	C-14	relay	if len(part) < 8:	if False:	Accept short secrets and fragments
+e11	C-138 R-17	plan	relay.check_settings(job)	pass	Omit alias validation at planning
+e12	C-138 R-17	relay	check((job.change.path, job.change.lever, job.change.value))	pass	Skip the actual intervention in the settings validator
+e13	C-16	plan	require("interactive" in manifest.interactions	require(True	Admit a host with no interactive mode
+e14	C-34	plan	_check_catalog(preview.assembly, job, frozen)	pass	Skip catalog validation during planning
+e15	R-63	archive	if sha(value) != seal.files[name]:	if False:	Accept a changed sealed member

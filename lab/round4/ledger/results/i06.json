@@ -1,0 +1,23 @@
+{
+  "key": "i06",
+  "ids": [
+    "C-114",
+    "R-98"
+  ],
+  "node": "tests/chp/test_ledger.py::test_transformed_results_share_one_source_occurrence",
+  "src": "src/candle/chp/rules.py",
+  "line": 578,
+  "old": "found = _assign(sources, removed, ())",
+  "new": "found = True",
+  "change": "Stop enforcing unique occurrence consumption",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.40s",
+    "output": ".                                                                        [100%]\n1 passed in 0.40s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.31s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_____________ test_transformed_results_share_one_source_occurrence _____________\ntests/chp/test_ledger.py:299: in test_transformed_results_share_one_source_occurrence\n    assert rules.rewrites(k.write()).fields[\"sources\"] == \"conflict\"\nE   AssertionError: assert 'agree' == 'conflict'\nE     \nE     - conflict\nE     + agree\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_transformed_results_share_one_source_occurrence\n1 failed in 0.31s\n"
+  }
+}

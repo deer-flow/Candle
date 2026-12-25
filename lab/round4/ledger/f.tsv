@@ -1,0 +1,12 @@
+f01	C-44	run	run=reply.run if answered else None	run=None	Omit the canceled turn's run ID
+f02	C-42 R-34 R-35 R-46	run	released = self.put(number, turn.files)	released = self.put(number, ())	Release no scheduled inputs on either turn
+f03	C-38 R-55	progress	fcntl.flock(stream, (fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH) | fcntl.LOCK_NB)	pass	Remove the archive writer lock
+f04	R-38	session	int((self.deadline - now) * 1000)	int(self.deadline * 1000)	Give each call the full deadline as its remaining allowance
+f05	C-46	run	elapsed(), datetime.now(UTC).isoformat()	elapsed(), "0"	Replace the UTC start label with a constant
+f06	C-43 R-45	run	missing.append(name)	pass	Fail to record requested but absent snapshots
+f07	C-61	run	if self.paths:	if False:	Omit the final file harvest
+f08	C-37 C-130 R-08	run	seal.tree(self.staged) == self.plan.staged	all(seal.read_file(self.staged,k) and hashlib.sha256(seal.read_file(self.staged,k)).hexdigest() == v for k,v in self.plan.staged.items() if k.startswith("scripts/"))	Check only staged scripts and ignore tasks, inputs and materials
+f09	C-51 R-59	run	exit_code=session.exit_code if session else None	exit_code=0	Mask a nonzero peer exit as success
+f10	C-01	run	_expect(manifest.sha256 == self.plan.manifest.sha256, "drift", "manifest changed")	pass	Stop enforcing host identity at launch
+f11	R-60 C-128	run	phase=self.phase,	phase="hello",	Report every failure as a hello failure
+f12	R-48	run	if self.paths:	if self.paths and not self.problem:	Skip final user files when the host failed

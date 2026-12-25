@@ -1,0 +1,22 @@
+{
+  "key": "e15",
+  "ids": [
+    "R-63"
+  ],
+  "node": "tests/chp/test_archive.py::test_broken_archive",
+  "src": "src/candle/chp/archive.py",
+  "line": 274,
+  "old": "if sha(value) != seal.files[name]:",
+  "new": "if False:",
+  "change": "Accept a changed sealed member",
+  "clean": {
+    "status": 0,
+    "summary": "13 passed in 0.53s",
+    "output": ".............                                                            [100%]\n13 passed in 0.53s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 12 passed in 0.55s",
+    "output": "F............                                                            [100%]\n=================================== FAILURES ===================================\n______________________ test_broken_archive[change-digest] ______________________\ntests/chp/test_archive.py:72: in test_broken_archive\n    assert row[\"rules\"][0][\"rule\"] == \"seal\" and row[\"rules\"][0][\"fields\"][field] == \"conflict\"\n                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   KeyError: 'digest'\n=========================== short test summary info ============================\nFAILED tests/chp/test_archive.py::test_broken_archive[change-digest] - KeyErr...\n1 failed, 12 passed in 0.55s\n"
+  }
+}

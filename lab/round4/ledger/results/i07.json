@@ -1,0 +1,22 @@
+{
+  "key": "i07",
+  "ids": [
+    "C-65"
+  ],
+  "node": "tests/chp/test_rules.py::test_hidden_rewrite_with_consistent_host_counts",
+  "src": "src/candle/chp/rules.py",
+  "line": 459,
+  "old": "problem, history=intact",
+  "new": "problem, history=True",
+  "change": "Ignore unexplained lost wire history",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.27s",
+    "output": ".                                                                        [100%]\n1 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.28s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_______________ test_hidden_rewrite_with_consistent_host_counts ________________\ntests/chp/test_rules.py:218: in test_hidden_rewrite_with_consistent_host_counts\n    result(k, \"history\", \"history\", \"eval_error\")\ntests/chp/test_rules.py:14: in result\n    assert row[\"triage\"] == triage, (row[\"reason\"], row[\"rules\"])\nE   AssertionError: ('', [{'detail': '', 'fields': {'identity': 'agree', 'members': 'agree', 'redacted': 'agree'}, 'rule': 'seal'}, {'deta...ss'}, {'detail': '', 'fields': {'attempts': 'agree', 'messages': 'agree', 'tools': 'agree'}, 'rule': 'requests'}, ...])\nE   assert 'behavior' == 'eval_error'\nE     \nE     - eval_error\nE     + behavior\n=========================== short test summary info ============================\nFAILED tests/chp/test_rules.py::test_hidden_rewrite_with_consistent_host_counts\n1 failed in 0.28s\n"
+  }
+}

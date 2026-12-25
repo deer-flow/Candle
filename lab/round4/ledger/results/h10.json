@@ -1,0 +1,22 @@
+{
+  "key": "h10",
+  "ids": [
+    "C-136"
+  ],
+  "node": "tests/chp/test_legacy.py::test_stripped_protocol_trials_never_become_legacy",
+  "src": "src/candle/chp/legacy.py",
+  "line": 39,
+  "old": "\"experiment_sha256\" not in receipt",
+  "new": "False",
+  "change": "Skip the required historical seal identity",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.22s",
+    "output": ".                                                                        [100%]\n1 passed in 0.22s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.26s",
+    "output": ".                                                                        [100%]\n1 passed in 0.26s\n"
+  }
+}

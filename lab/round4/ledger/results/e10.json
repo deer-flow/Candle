@@ -1,0 +1,22 @@
+{
+  "key": "e10",
+  "ids": [
+    "C-14"
+  ],
+  "node": "tests/chp/test_relay.py::test_redaction_inventory_covers_quoted_binary_url_and_member_paths",
+  "src": "src/candle/chp/relay.py",
+  "line": 82,
+  "old": "if len(part) < 8:",
+  "new": "if False:",
+  "change": "Accept short secrets and fragments",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.31s",
+    "output": ".                                                                        [100%]\n1 passed in 0.31s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.33s",
+    "output": ".                                                                        [100%]\n1 passed in 0.33s\n"
+  }
+}

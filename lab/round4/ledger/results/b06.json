@@ -1,0 +1,22 @@
+{
+  "key": "b06",
+  "ids": [
+    "C-75"
+  ],
+  "node": "tests/chp/test_verdict.py::test_provider_precedence",
+  "src": "src/candle/chp/verdict.py",
+  "line": 49,
+  "old": "(\"provider\", \"transport\", \"empty\", \"infrastructure\")",
+  "new": "(\"provider\", \"transport\", \"empty\", \"infrastructure\", \"agent\")",
+  "change": "Classify agent faults as infrastructure",
+  "clean": {
+    "status": 0,
+    "summary": "8 passed in 0.36s",
+    "output": "........                                                                 [100%]\n8 passed in 0.36s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 7 passed in 0.38s",
+    "output": ".....F..                                                                 [100%]\n=================================== FAILURES ===================================\n_____________ test_provider_precedence[agent-none-False-behavior] ______________\ntests/chp/test_verdict.py:31: in test_provider_precedence\n    assert row[\"triage\"] == expected\nE   AssertionError: assert 'blocked' == 'behavior'\nE     \nE     - behavior\nE     + blocked\n=========================== short test summary info ============================\nFAILED tests/chp/test_verdict.py::test_provider_precedence[agent-none-False-behavior]\n1 failed, 7 passed in 0.38s\n"
+  }
+}

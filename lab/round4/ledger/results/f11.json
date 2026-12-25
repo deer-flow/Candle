@@ -1,0 +1,23 @@
+{
+  "key": "f11",
+  "ids": [
+    "R-60",
+    "C-128"
+  ],
+  "node": "tests/chp/test_run.py::test_host_faults_are_sealed",
+  "src": "src/candle/chp/run.py",
+  "line": 479,
+  "old": "phase=self.phase,",
+  "new": "phase=\"hello\",",
+  "change": "Report every failure as a hello failure",
+  "clean": {
+    "status": 0,
+    "summary": "7 passed in 6.78s",
+    "output": ".......                                                                  [100%]\n7 passed in 6.78s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "7 passed in 8.83s",
+    "output": ".......                                                                  [100%]\n7 passed in 8.83s\n"
+  }
+}

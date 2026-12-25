@@ -1,0 +1,14 @@
+{
+  "case": "f09",
+  "node": "tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 2.40s",
+    "output": ".                                                                        [100%]\n1 passed in 2.40s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 1.99s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________________ test_partial_trial_harvests_all_three_roots __________________\ntests/chp/test_ledger.py:250: in test_partial_trial_harvests_all_three_roots\n    assert record.outcome == \"fault\" and record.exit_code == 5\nE   AssertionError: assert ('fault' == 'fault'\nE     \nE       fault and 0 == 5)\nE    +  where 0 = TrialRecord(chp=1, slot=Slot(task='a', arm='control', rep=1, order=0), execution_id='b5b4a08801b94985abe031b5d131ceef'...0487787592952d9dc1a9f', clean=True, found=(), by='marks'), started_utc='2026-12-25T13:42:47.311039+00:00', wall_ms=373).exit_code\n=========================== short test summary info ============================\nFAILED tests/chp/test_ledger.py::test_partial_trial_harvests_all_three_roots\n1 failed in 1.99s\n"
+  }
+}

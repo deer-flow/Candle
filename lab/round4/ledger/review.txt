@@ -1,0 +1,228 @@
+C-01 P Supplies --host and observes the selected peer's translation refusal. No conflicting selection or execution pin is challenged.
+C-03 P Grades offline with imports and sockets guarded in an isolated interpreter. No static task validation or claim about its limits.
+C-05 D Checks context vs config resolution, fallback to an available lever, null vs absent and overlap refusal.
+C-08 P Checks HOME and removal after one hello. No second session, cache, store or temporary path assertion.
+C-09 P Detects one inherited variable. No case sets conflicting caller overrides for HOME or other controls.
+C-10 P Rejects missing consent and credentials and observes four calls to a pinned loopback model. No second client or alternate override.
+C-11 D Distinguishes the local selector, requested upstream and served revision. Examines headers, archive privacy and response replay.
+C-12 P Uses a scripted HTTP loop with retry and auxiliary traffic. Constructs Script in memory and never checks staging.
+C-13 P Exercises explicit lookup and missing or invalid names. No observation of when the credential is resolved.
+C-14 P Checks literal, JSON, URL fragment, binary and path replacement. All its credentials are long enough.
+C-15 P Checks replacement in metadata and bytes before computing file hashes and refuses a second seal. No immutable input or comparison check.
+C-16 P Rejects missing capabilities, extensions and scope. Does not plan against an unsupported interaction mode.
+C-17 P Checks runtime refusal on changed identity. No cross-arm disagreement during preview or changed resource limit.
+C-18 P Exercises missing, empty, forbidden and nested offers including a failed request and delegate. No installed resource change.
+C-20 P Asserts schedule task order and no private value in a job. Does not inspect every actual delivery.
+C-21 D Changes only a hidden answer and requires identical stimulus and cells, different evaluator digest and original staged bytes.
+C-22 D Rejects two incompatible change shapes while loading a valid single change. The missing-extra-key check is sensitive.
+C-23 D Directly contrasts false, zero, null, absence, lists, and literal vs nested dotted keys.
+C-24 P Rejects empty differences. Both arguments already have the same section and path.
+C-25 P A fake peer's preview GET forces refusal before trials. No count of successful previews or comparison with an actual build.
+C-26 D Fingerprints must ignore native diagnostics and tool ordering but preserve layer ordering.
+C-27 D Distinct typed arm values yield the same assembly in unchanged mode and the planner must return unchanged.
+C-28 D Verifies exact paths and kinds, ordered layers, unordered tools, duplicate and blank-name rejection.
+C-29 P Challenges missing and second-turn wrong assembly with cancellation and no served answer. One task and one actor only.
+C-30 P Positive tree identities and material names only. No escaping paths, link, divergent copy or repinning case.
+C-31 P Rejects a patched export differing from hunk replay. One text file, no alternative common base or approval check.
+C-32 P Hand-built receipts challenge tree, reached digest and unloaded list. No real import, origin or reuse.
+C-33 D Exercises differing settings across previews and trial-to-preview drift with identical assembly. Assumes honest receipts.
+C-34 P Compares changed helpers, extra and missing catalog entries through a direct helper call. Does not require planning to call it.
+C-35 P Challenges header change only. No changed sibling, second skill, or independent body-only positive case here.
+C-36 P Checks an activation digest and actual injected text in one honest loop. Never exercises rejection in the runner.
+C-37 P Changes a staged script before execution. Neither reuse of other materials nor offline assignment matching is exercised.
+C-38 P A sequential second launch fails. Both launches use one existing archive, with no concurrent writer or ID collision.
+C-39 P Asserts alternating schedule slots. No trial runs, so execution order and serialization are untested.
+C-40 P Two ordered turns share state and distinct runs. No empty text rejection or cross-session contamination case.
+C-41 P Checks byte limit, Unicode, controls and cross-turn collisions at load time only. Never stores uploads.
+C-42 P Requires four cut files to match the runner's own releases. No independent check of what was due.
+C-43 D Distinct first and second snapshot bytes survive overwriting. Explicit missing path and final bytes are checked.
+C-44 Z Checks status, frame order and reply sequence numbers only. The turn's run ID can disappear.
+C-45 P Tests strict total-token boundary and incomplete usage. No work units, wall clock or equal arm budget challenge.
+C-46 P Checks relative event bounds. No UTC label validation, clock jump, or deadline consumption check.
+C-49 P Observes cancellation and draining for a stalled turn. No concurrent finish in this node.
+C-50 P Observes surviving group member cleanup after a responsive hello. No hung peer or enforced outer timeout.
+C-51 P Checks outcome and error code across seven faults. No independent assertion of phase or exit status.
+C-52 D Counts three increasing syncs, reads progress and confirms malformed progress cannot change grades.
+C-53 P Detects a detached child and checks a positive cleanup result. No comparison of two generation IDs.
+C-54 Z Refuses an absent container driver. This is a useful refusal, with no mounted resource or enforced limit to inspect.
+C-55 P A missing terminal and misowned conversation are caught. No foreign finish list or duplicate terminal injection.
+C-58 D Changes only terminal status or stop, requires the named conflict and blocked grade. Checks the missing receipt too.
+C-59 P Distinguishes unequal nonempty presented and produced lists. No empty presentation or missing receipt.
+C-60 P Exercises substitution in scripts. No attempt to traverse outside a logical root.
+C-61 D Reads final work bytes without a presentation receipt and verifies sealed membership.
+C-62 D Runs exact JSON fixtures plus oversized, invalid UTF-8, boolean and deep values. Rounded numbers are detected.
+C-63 P Alters an existing redaction list to test grading policy. Does not require the producer to mark every changed member.
+C-64 P Checks presence, membership and hashes on failures. No observation that the marker appeared last.
+C-65 D Coherently rebuilds host counts after omitting a rewrite and requires clean stream plus independent history conflict.
+C-66 P Compares unknown, current and stale state IDs. No foreign session or earlier final-run assignment.
+C-67 P One fallback determines the cause. One message cannot test ordering or selection among multiple replies.
+C-68 P Waiting blocks, with other stop controls. No ordinary agent question in the fixture.
+C-69 P Checks several stop kinds on turn one including nominal success. No competing stops or provider finish-code variation.
+C-70 P Changes native line order around recovery for one run and actor. No cross-actor or cross-run interference.
+C-71 D Mutates attempt, track and missing tail separately and requires script-specific conflicts and evaluation errors.
+C-72 P Checks a provider fallback and infrastructure stop. No conflicting signals to test precedence or exact HTTP status assertion.
+C-73 P Checks final HTTP status and retry disposition for failed calls. Does not remove the final conversation snapshot.
+C-74 D A pending provider retry at timeout must block with retry_pending. Recovered and non-provider controls distinguish it.
+C-75 P Separates agent, provider, transport, infrastructure, context and script. Does not exercise unknown cause.
+C-76 D Ordinary false remains scored. False precondition, undeclared read, exception and non-boolean invalidate grading.
+C-77 P Compares aggregate charged totals to served totals and one system amount. No per-run main or delegate split.
+C-78 D Distinguishes omitted from zero and rejects negatives, booleans, fractions, strings and overflow in a count.
+C-79 Z Checks run totals and one summary input, never an answer's own usage or its attributed floor.
+C-80 D Forces the per-run lower bound of 110 instead of 105 and checks wire input conflict separately.
+C-81 P Cache missing vs zero is asserted without reading the matched lead input denominator.
+C-82 P Checks wall time, latency and lead turns. No user turn count or auxiliary latency contrast.
+C-83 P Issuer, orphan and duplicate cases test parts of the join. No challenge to tool argument identity.
+C-84 D Two results share one call ID. A unique final message correction cannot make both known.
+C-85 P Checks stamped error type, failed flag and unknown count. No conflicting transport success or misleading error text.
+C-86 P Rejects a different protocol major. No alternate implementation or malformed extension version.
+C-87 P Merges needs within one task and compares both cells. No second task contributing a disjoint need.
+C-88 Z Rejects duplicate taps and invalid scope. The retired provider selection policy is never run.
+C-89 P Checks digest sensitivity to params, position and observer code. No session ever compares two different manifests.
+C-92 P Detects a foreign run ID and bad sequences. No foreign trial, provider or actor-position test.
+C-93 D Drop, repeat, reorder, digest and count checks require the specific stream conflict.
+C-94 P Corrupts one nonempty delivery closure's arithmetic. Does not remove an empty selected closure.
+C-95 P Tests lost optional state and non-quiescence. No late callback, pending flush or recovery of partial content.
+C-96 D Tests undeclared reads, impossible scope, absent vs unasked, exact count denial and legitimate zero.
+C-97 P Checks stamped and inferred attempt sequences including a failed request, using a single actor.
+C-98 P Retry marker and tool changes are observed. Ordered messages can disappear and raw fact privacy is never checked.
+C-99 P Checks selected tool lengths and hashes indirectly. Reversing the model request messages leaves the replay self-consistent.
+C-101 P Asserts nested tool hashes and literal counts including retry changes. No check of prompt omission from public outputs.
+C-102 P Conditional counter replay compares exact partitions to independent lists. Usage isolation is not asserted here.
+C-103 D Contrasts observed and calibrated bases and unknown vs zero protection. Invalid basis must fail schema validation.
+C-104 D Reads both raw and visible results and checks the truncation and original digest on the actual reference tool.
+C-105 P Two responses in one run retain distinct issuer keys. No variation in caller or run and no attempt assertion.
+C-106 P Accepts a valid raw retry with one visible result. No invalid gap or reversed parallel completion.
+C-107 P Round-trips outcomes and rejects malformed exits. No wrapper or exception propagation is exercised.
+C-108 P Verifies a single edit source and length difference. Does not check stamps, visible digest or multiple edit order.
+C-109 P Exercises pass counts, sources, calls and summary, without cross-run reassignment of a rewrite and pass.
+C-110 P A synthetic rewrite tests order, counts and transform fields. Does not check the emitted output digest here.
+C-112 D Requires a confirmed zero, rejects independent overclaim, and disrupts six witnesses separately.
+C-113 P Reverses and invents hashes, reuses a source and retains one in final state or wire. No future source.
+C-114 D Parallel, reordered results with original and transformed forms must use each position at most once.
+C-116 D Synthetic valid and invalid fixtures reach the actual probe, including missing and duplicate rewrite cases.
+C-117 P Checks native permissions, sealed bytes and offline grading. No simultaneous artifact view or evaluator count.
+C-118 P Requires a separate error row for missing treatment. No corrupt but present trial or wrong repetition.
+C-119 P Checks seal and evaluator digests but ignores the grade's execution and plan identities.
+C-120 P Exercises quality and cost pairs and a budget outcome. No asymmetric exclusion in this node.
+C-121 D Separates quality from cost eligibility and distinguishes incomplete usage from a remaining usage conflict.
+C-122 D Tests ratio of sums, order, ties, missing, invalid and incomplete cost coverage.
+C-123 P Checks one independent coverage level and zero cost delta. No unit label or unavailable measurement check.
+C-124 D Verifies selected numeric and boolean leaves, failed IDs and private text exclusion in both report forms.
+C-125 D Counts unscored work, attempts, issues and assignments, separates sources and checks partial and unknown usage.
+C-126 P Asserts live source and total, no scripted count and process label. No alternate limits or scripted estimate comparison.
+C-127 P Captures a hello log outside the journal. No progress, credential or CLI summary challenge.
+C-128 P Requires problem codes and a locatable sealed trial. Never reads phase or checks diagnostic disclosure.
+C-129 D Successful command with one missing slot produces both a good grade and a distinct unscored error row.
+C-130 P Only a changed staged script is exercised. Changes to other staged inputs and host identity are not.
+C-131 D Regrades, verifies parent trial seals and code identity and compares both first-stage files byte for byte.
+C-132 P Detects changed prior grades and missing latest report. Verification can stop comparing the actual report bytes.
+C-133 P Verifies historical observation translation and absence of invented modern requests. Does not compare original files afterwards.
+C-135 P Checks unchanged old records and no invented usage or grade. No verification of historical measurement policies.
+C-136 P Removed plan, retained protocol markers, modern seal and linked file are rejected. No malformed historical-only seal.
+C-138 P Rejects aliases in the helper. Does not prove the runner invokes it at either boundary.
+C-139 P Catches missing answers and open attempts. No complete disappearance of a tool tap despite an independent result.
+R-04 P Successive sessions and stateful turns work. No distinct process or state reuse test between trials.
+R-05 P Checks one HOME and its removal. Never examines temp or private stores or compares separate starts.
+R-06 P Checks INHERITED is absent. No explicit secret allowlist, reserved key or environment override conflict.
+R-07 P Rejects key, account and split-stream echoes and checks retained output. No lookup or postcapture substitution case.
+R-08 P A changed script prevents frames. Does not observe applied treatment, order, budget or other inputs.
+R-09 D Exercises advertised alternatives, unsupported settings, path resolution and refusal of overlap.
+R-12 P Launch requires consent twice, a pinned address and valid live receipts. No discovery of additional reachable models.
+R-14 P Counts one forbidden preview request. A fake uses one build helper, with no trial comparison to prove path equivalence.
+R-15 Z The clock equals the deadline. A delegate accepted as primary still yields a non-null refusal for a different reason.
+R-16 P Checks fingerprint properties on two in-memory objects. No separate builds or displayed difference.
+R-17 P Catches reference strings and disclosure in the helper. No plan comparing equivalent resolved values.
+R-18 P The second-turn mismatch and missing build are blocked before service for a setting. No other intervention policy.
+R-20 P Catches one export misrepresenting a patch. Does not vary baseline, approval or pre-import order.
+R-21 P Checks reached and unreached receipt fields. No proof an adapter reported the imports that actually happened.
+R-22 D Requires independent settings equality for both source previews and a matching trial receipt.
+R-23 P Conditional real host check changes installed bytes after open and verifies drift before a request. Does not call preview.
+R-24 D Checks the reference activation fact against the staged skill hash and the injected text in the model request.
+R-25 P Checks incompatible protocol and sub-only scope. Does not compare the evidence admitted to two arm sessions.
+R-30 P Checks native source lines, per-turn run IDs and replay. No caller assertion on the facts or early observation case.
+R-31 P Rejects lost and unclosed exact counts. Does not vary provenance or distinguish corrupt bytes from loss.
+R-34 Z Compares cuts to the runner's own release maps, with no expected names, content or put-before-message requirement.
+R-35 Z No future text or private reference inspection. Empty releases pass and the open job already includes turn two.
+R-36 P Missing end and foreign run evidence are caught. Fixture creates turns directly, never starts a run with actual text or context.
+R-37 P One decision triggers a limit and tool failures. No reset across runs or rejection of wrong units.
+R-38 Z No slow startup or multiple budget debits. The fake accepts any positive allowance through 5000 ms.
+R-39 D The blocked helper reads running state and the exact active slot. The test checks the final interrupted counts.
+R-40 D A completed first turn with a limit stop must still give budget and keep its stop code.
+R-41 P Cancels an active stalled turn and drains both replies plus finish. No specific run ID or terminal evidence comparison.
+R-42 D Simulates a reply on time, an expired deadline, and a late read. Checks timeout flag, sent calls and no pending replies.
+R-45 P Distinct snapshot bytes and absence are checked. No post-reply settling delay or timing relative to subsequent put.
+R-46 P Asserts ordered run IDs, snapshot contents and cuts. No independent mapping to scheduled upload names or hashes.
+R-48 D Crashes after writing work and delivery files. Requires both plus the first upload and no future upload.
+R-51 P Exercises missing end, wrong fact owner and status mismatch. No duplicate or foreign finish list challenge.
+R-52 P Compares one presented and two produced files. The empty-presentation case can still report the wrong thing.
+R-53 P A lost final snapshot leaves an unrelated grade usable. No assertions on successful recovery of residual state.
+R-54 Z Supplies one fallback without any thread or checkpoint identifiers. The ancestry check can be bypassed entirely.
+R-55 P Checks sequential re-entry refusal. Does not contend for the archive lock or race two claims.
+R-56 P Kills and resumes a started slot and verifies exact recovery counts. No torn tail or seal-before-record interruption here.
+R-57 P A leftover child after normal hello is reaped. The independent timeout is not challenged.
+R-58 D Sends one or two interrupts, checks bounded kill, release generation and preserved native journal or killed prefix.
+R-59 P Sealed record matches the returned record. No independent worker identity or comparison to the fake's real exit code.
+R-60 P Asserts the fault category. No phase condition, secondary simultaneous failure or scoring assertion.
+R-61 P Reads observed answers without finish and refuses exact terminal data. No malformed or spliced prefix.
+R-62 P Supplies a changed member list directly. Checks scoring consequences without examining detection or sanitization.
+R-63 D Tamper, additions, omissions, links, resealed body mismatches, foreign identities and broken records have specific failures.
+R-64 P A Python print reaches host.log and frames are clean. No raw descriptor write or public progress inspection.
+R-65 D A forced seal failure leaves an exact pending order and never-started order. Resume attempts only the latter.
+R-66 P One usable and one missing arm produce separate grades. No second sound pair or mixed version challenge.
+R-67 D The reference peer uses HTTP for scripted and failed attempts, executes actual tools and produces checked file bytes.
+R-68 P Asserts a script fault and HTTP 400 on an unanswerable turn. No definition load, launch refusal or grade.
+R-70 P An identical request repeats a step and a different one advances. No rewritten history or changed message IDs.
+R-71 P Checks an in-memory dropped outcome. No persisted body, blocked request or failed-response ledger assertion.
+R-72 P Exercises cancellation of a blocked model only. No permanent or recovered error sequence in the named node.
+R-73 D A header routes a summary before a regular request. Both payloads and attribution are checked.
+R-74 D Counts headings only before quoted history and rejects a wrong response, foreign run or absent boundary.
+R-75 D Compares estimates after message, schema, output text and call growth. Checks the component sum.
+R-76 P Verifies attempt counts, stable decision IDs and exhaustion. No recovery or individual pending event checks.
+R-77 P Waiting, safety, limits and infrastructure stops are contrasted on one turn. No conflicting causes on different turns.
+R-79 D Pending provider plus wall must block and set retry_pending, with budget and recovery controls.
+R-80 P Reconciles billed main charges with answer and served floors. No system or delegate usage or missing-meter control.
+R-81 Z Checks HTTP actors and a system charge but never computes any caller-specific reply, latency or tool metric.
+R-82 P Contrasts known zero with missing cache data. No incoherent read count or mismatched denominator.
+R-83 P Covers stamped and inferred retries with a changed request. One caller permits a global decision counter.
+R-84 P Checks system text and digest, without checking ordered non-system messages or their separation.
+R-85 P Checks names, schema hashes and markers on selected requests. No explicit comparison of the failed attempt's own offers.
+R-86 D Validates separate observed and calibrated bases, unknown vs measured zero, and rejection of an estimated basis.
+R-87 D Exercises a final stamp joined by ID despite call reuse, unknown count and partial error breakdown.
+R-88 P A longer raw result must precede truncation by digest. No comparison to independently calculated original bytes.
+R-89 P Detects a changed visible digest against the journal. The independent next-request rendering comparison can be deleted.
+R-90 P Reused IDs across two responses remain separate. Both attempts are one, with no reversed parallel completion.
+R-91 P Schema enforces exit variants and rejects an arguments key. No emitted exception text or content leakage check.
+R-93 D Changing only quiescence after a passing optional-loss trial must block scoring.
+R-94 D Compares one reference rewrite to the ordered request digests, pass count, retained count, summary and next request.
+R-95 P Contrasts cached and uncached pass semantics. Does not vary calls per pass or chunk count.
+R-96 D Zero requires the full witness set. Unknown summary, extra pass, interrupted completion and lost wire history defeat it.
+R-97 D Challenges reversal, reuse, invention and survival of sources and requires the specific source or retention conflict.
+R-98 D Successful parallel transformed inputs are followed by an attempted second use of the same underlying occurrence.
+R-99 P Rejects unsupported memory and process ceilings locally. No task union, capability selection or two-arm comparison.
+R-101 P Checks actual lowered names, delivered bytes and visible results. Not all input arguments or side effects are compared.
+R-104 D Interrupted and timed-out previews must have matching durable releases, distinct generations, deleted homes and no plan.
+R-105 Z The unmarked-child test checks cleanup. It never observes ownership before creation, generation uniqueness or retry reuse.
+R-106 P Conditional sandbox test checks particular read denials and one allowed file. No exact mount set, source or access-mode comparison.
+R-107 P Conditional sandbox test weakens network policy and expects refusal. No control-channel or resource identity challenge.
+R-108 P Checks dead-owner recovery and idempotence after launch. No partial construction or changed generation marker.
+R-109 P Checks weaker place, unknown cleanup and resume refusal. Offline verification of receipts is never invoked.
+R-111 P Exercises a synthetic frozen probe with denied reads and scoring controls. No differential arm-blindness check.
+R-112 D Uses private expected totals and independent delivered and parses checks on original positive and negative fixtures.
+R-113 P Compares source definitions, thresholds, prompts and common inputs. Does not run compaction.
+R-114 D Requires exact positive fields and rejects changed retained count, order, actor, kind, turn and event count.
+R-115 D Rejects missing, inconsistent and jointly wrong committed and scripted summaries. Unknown final state raises.
+R-116 D Distinguishes exactly one current request from absent, duplicate or residual removed content.
+R-117 D Accepts several heading counts without arm direction. Rejects a foreign run and a mismatched response.
+R-118 D Tests known absence, an empty-string summary, unknown state, extra rewrite and reconciled need declarations.
+R-119 D Checks the ordered reference requests and rejects missing, reversed and duplicated entries.
+R-120 D Checks both abandoned auxiliary traffic and a cached pass against a clean zero.
+R-121 P Stamp, ID and ordering failures are exercised only for the default read task. Listing code is separate.
+R-122 P Checks retry shape and 429 status in a synthetic scenario. No assertion of the configured failure count or actual playback.
+R-123 P Injects one marker and nonempty or unknown handles. No isolated durable_context_data injection.
+R-124 P Checks both positive counts, premature appearance, short sequence and wrong path. No missing post-list marker alone.
+R-125 D Distinct decisions and actual system fields are required. A digest change only on retry must fail.
+R-126 D Adds the optional heading on the last retry alone and expects the duplication check to fail.
+R-127 P Conditional offline replay checks calls, tools, usage equality and passes. No fresh execution or independent historical cost.
+R-128 P Conditional replay checks one pass, 0/1 instruction exposure and zero neighbor. No fresh comparison.
+R-129 P Conditional replay checks both deliberate control failures, request counts and 100-point delta. No fresh source run.
+R-130 P Five copies of a synthetic pair check counts, execution and report seal. Wrong expected plan identity or metric values are untested.

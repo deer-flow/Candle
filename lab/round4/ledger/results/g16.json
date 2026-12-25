@@ -1,0 +1,22 @@
+{
+  "key": "g16",
+  "ids": [
+    "R-130"
+  ],
+  "node": "tests/chp/test_report.py::test_verify_five_pairs_and_expected_execution",
+  "src": "src/candle/chp/__main__.py",
+  "line": 47,
+  "old": "(\"execution_id\", \"plan_sha256\", \"report_seal_sha256\")",
+  "new": "(\"execution_id\", \"report_seal_sha256\")",
+  "change": "Ignore an expected plan digest at verification",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.74s",
+    "output": ".                                                                        [100%]\n1 passed in 0.74s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.63s",
+    "output": ".                                                                        [100%]\n1 passed in 0.63s\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "case": "h03",
+  "node": "tests/chp/test_session.py::test_clock_bounds_write_to_host_that_stops_reading",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.06s",
+    "output": ".                                                                        [100%]\n1 passed in 1.06s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 10.49s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n______________ test_clock_bounds_write_to_host_that_stops_reading ______________\ntests/chp/test_session.py:85: in test_clock_bounds_write_to_host_that_stops_reading\n    assert session.call(\"open\", {\"payload\": \"x\" * 500000}).code == \"deadline\"\nE   AssertionError: assert 'infrastructure' == 'deadline'\nE     \nE     - deadline\nE     + infrastructure\n=========================== short test summary info ============================\nFAILED tests/chp/test_session.py::test_clock_bounds_write_to_host_that_stops_reading\n1 failed in 10.49s\n"
+  }
+}

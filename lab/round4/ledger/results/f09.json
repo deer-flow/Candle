@@ -1,0 +1,23 @@
+{
+  "key": "f09",
+  "ids": [
+    "C-51",
+    "R-59"
+  ],
+  "node": "tests/chp/test_run.py::test_host_faults_are_sealed",
+  "src": "src/candle/chp/run.py",
+  "line": 485,
+  "old": "exit_code=session.exit_code if session else None",
+  "new": "exit_code=0",
+  "change": "Mask a nonzero peer exit as success",
+  "clean": {
+    "status": 0,
+    "summary": "7 passed in 6.78s",
+    "output": ".......                                                                  [100%]\n7 passed in 6.78s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "7 passed in 8.02s",
+    "output": ".......                                                                  [100%]\n7 passed in 8.02s\n"
+  }
+}

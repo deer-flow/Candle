@@ -1,0 +1,14 @@
+{
+  "case": "i01",
+  "node": "tests/chp/test_deerflow_translate.py::test_final_checkpoint_matches_last_run",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.39s",
+    "output": ".                                                                        [100%]\n1 passed in 0.39s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.33s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n____________________ test_final_checkpoint_matches_last_run ____________________\ntests/chp/test_deerflow_translate.py:190: in test_final_checkpoint_matches_last_run\n    with pytest.raises(ValueError, match=\"checkpoint|thread\"):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'ValueError'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_deerflow_translate.py::test_final_checkpoint_matches_last_run\n1 failed in 0.33s\n"
+  }
+}

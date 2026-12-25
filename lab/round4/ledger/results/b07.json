@@ -1,0 +1,23 @@
+{
+  "key": "b07",
+  "ids": [
+    "C-76",
+    "R-111"
+  ],
+  "node": "tests/chp/test_grade.py::test_probe_boundary",
+  "src": "src/candle/chp/verdict.py",
+  "line": 111,
+  "old": "if spec.precondition:",
+  "new": "if False:",
+  "change": "Score a failed precondition",
+  "clean": {
+    "status": 0,
+    "summary": "5 passed in 0.27s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.27s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed, 4 passed in 0.33s",
+    "output": ".F...                                                                    [100%]\n=================================== FAILURES ===================================\n__________________ test_probe_boundary[False-True-eval_error] __________________\ntests/chp/test_grade.py:79: in test_probe_boundary\n    assert row[\"triage\"] == expected and row[\"passed\"] is (False if expected == \"behavior\" else None)\nE   AssertionError: assert ('behavior' == 'eval_error'\nE     \nE     - eval_error\nE     + behavior)\n=========================== short test summary info ============================\nFAILED tests/chp/test_grade.py::test_probe_boundary[False-True-eval_error] - ...\n1 failed, 4 passed in 0.33s\n"
+  }
+}

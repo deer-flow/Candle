@@ -1,0 +1,22 @@
+{
+  "key": "g12",
+  "ids": [
+    "R-124"
+  ],
+  "node": "tests/chp/test_library.py::test_first_handle_after_listing_only",
+  "src": "src/candle/chp/library/tasks/system-stable-first-durable/probe.py",
+  "line": 106,
+  "old": "and any(data[1:]) and created",
+  "new": "and created",
+  "change": "Allow absent post-list durable context data",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.31s",
+    "output": ".                                                                        [100%]\n1 passed in 0.31s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.29s",
+    "output": ".                                                                        [100%]\n1 passed in 0.29s\n"
+  }
+}

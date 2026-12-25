@@ -1,0 +1,22 @@
+{
+  "key": "i09",
+  "ids": [
+    "R-109"
+  ],
+  "node": "tests/chp/test_run.py::test_weaker_place_and_uncertain_release_halt",
+  "src": "src/candle/chp/grade.py",
+  "line": 154,
+  "old": "if place.weaker(t.plan.place, t.record.place) or not receipt or receipt.clean is not True or receipt.generation != t.record.place.generation:",
+  "new": "if False:",
+  "change": "Score unverified places during replay",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 2.01s",
+    "output": ".                                                                        [100%]\n1 passed in 2.01s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 1.89s",
+    "output": ".                                                                        [100%]\n1 passed in 1.89s\n"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "key": "h08",
+  "ids": [
+    "C-124"
+  ],
+  "node": "tests/chp/test_report.py::test_probe_projection_publishes_only_selected_numeric_leaves",
+  "src": "src/candle/chp/report.py",
+  "line": 128,
+  "old": "value if type(value) in (int, float, bool) else None",
+  "new": "value",
+  "change": "Publish private probe strings",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.33s",
+    "output": ".                                                                        [100%]\n1 passed in 0.33s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.35s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n_________ test_probe_projection_publishes_only_selected_numeric_leaves _________\ntests/chp/test_report.py:151: in test_probe_projection_publishes_only_selected_numeric_leaves\n    assert summary[\"probes\"][0][\"fields\"] == {\"safe.n\": 7, \"safe.flag\": False, \"text\": None, \"absent\": None}\nE   AssertionError: assert {'absent': No...private-text'} == {'absent': No... 'text': None}\nE     \nE     Omitting 3 identical items, use -vv to show\nE     Differing items:\nE     {'text': 'private-text'} != {'text': None}\nE     Use -v to get more diff\n=========================== short test summary info ============================\nFAILED tests/chp/test_report.py::test_probe_projection_publishes_only_selected_numeric_leaves\n1 failed in 0.35s\n"
+  }
+}

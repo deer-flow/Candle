@@ -1,0 +1,22 @@
+{
+  "key": "i08",
+  "ids": [
+    "C-132"
+  ],
+  "node": "tests/chp/test_report.py::test_verify_invocation_and_regrade_chain",
+  "src": "src/candle/chp/report.py",
+  "line": 323,
+  "old": "if seal.read_file(directory, \"report.json\") != data:",
+  "new": "if not (directory / \"report.json\").exists():",
+  "change": "Ignore altered bytes in a present report",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.48s",
+    "output": ".                                                                        [100%]\n1 passed in 0.48s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.44s",
+    "output": ".                                                                        [100%]\n1 passed in 0.44s\n"
+  }
+}

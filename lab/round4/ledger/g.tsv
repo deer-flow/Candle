@@ -1,0 +1,17 @@
+g01	C-62 R-112	chp/library/tasks/deliver-csv-summary/probe	and value == expected	and float(value) == expected	Round exact decimal totals through floating point
+g02	C-110 C-116 R-114	chp/library/tasks/compaction-single/probe	list(body.removed) == expected["sources"]	sorted(body.removed) == sorted(expected["sources"])	Accept out-of-order sources
+g03	R-115	chp/library/tasks/compaction-single/probe	all(fields.values())	fields["state_holds_output"]	Ignore the private expected summary
+g04	R-116	chp/library/tasks/compaction-single/probe	count == 1 and not left	count >= 1 and not left	Permit duplicate copies of the current request
+g05	R-74 R-117	chp/library/tasks/compaction-single/probe	prompt[:start].count	prompt.count	Count instructions quoted in history
+g06	R-118	chp/library/tasks/compaction-none/probe	present = state.summary_sha256 is not None	present = False	Ignore committed summaries
+g07	R-119	chp/library/tasks/compaction-none/probe	[sha for sha in humans if sha in expected] == expected	set(humans) == set(expected)	Ignore repetition and order of retained requests
+g08	R-120	chp/library/tasks/compaction-none/probe	len(view.requests(actor="system:compaction"))	sum(r.outcome == "answered" for r in view.requests(actor="system:compaction"))	Ignore abandoned compaction attempts
+g09	R-121	chp/library/tasks/system-stable-first-durable/probe	and m.stamp and m.stamp.status in ("success", "partial_success")	and True	Stop requiring stamped success on the listing task
+g10	R-121	chp/library/tasks/system-stable-tool-result/probe	and m.stamp and m.stamp.status in ("success", "partial_success")	and True	Stop requiring stamped success on the read task
+g11	R-123	chp/library/tasks/system-stable-tool-result/probe	not artifacts and not any(first) and not any(data)	not artifacts and not any(first)	Ignore the durable context data marker
+g12	R-124	chp/library/tasks/system-stable-first-durable/probe	and any(data[1:]) and created	and created	Allow absent post-list durable context data
+g13	R-125	chp/library/tasks/system-stable-tool-result/probe	and len(set(digests)) == 1	and True	Ignore system digest drift on retry
+g14	R-126	chp/library/tasks/system-stable-tool-result/probe	all(n <= 1 for values in contracts.values() for n in values)	all(n <= 1 for n in contracts["tool_result_contract"])	Ignore duplication of the optional heading
+g15	R-122	chp/library/tasks/system-stable-tool-result/probe	any(n >= 2 for _, n in attempts)	bool(attempts)	Accept a single attempt as proof of retry
+g16	R-130	__main__	("execution_id", "plan_sha256", "report_seal_sha256")	("execution_id", "report_seal_sha256")	Ignore an expected plan digest at verification
+g17	R-130	__main__	("execution_id", "plan_sha256", "report_seal_sha256")	("plan_sha256", "report_seal_sha256")	Ignore an expected execution ID at verification

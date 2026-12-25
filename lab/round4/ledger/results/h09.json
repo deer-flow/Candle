@@ -1,0 +1,22 @@
+{
+  "key": "h09",
+  "ids": [
+    "C-15"
+  ],
+  "node": "tests/chp/test_seal.py::test_byte_hashes_and_redaction_before_seal",
+  "src": "src/candle/chp/seal.py",
+  "line": 164,
+  "old": "changed = redact(directory, values or {})",
+  "new": "changed = ()",
+  "change": "Skip sanitization before sealing",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.20s",
+    "output": ".                                                                        [100%]\n1 passed in 0.20s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.19s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_byte_hashes_and_redaction_before_seal __________________\ntests/chp/test_seal.py:16: in test_byte_hashes_and_redaction_before_seal\n    assert updated.redacted == (\"data\", \"host.log\", \"trial.json\") and updated.thread == \"$TOKEN\"\nE   AssertionError: assert (() == ('data', 'hos... 'trial.json')\nE     \nE     Right contains 3 more items, first extra item: 'data'\nE     Use -v to get more diff)\n=========================== short test summary info ============================\nFAILED tests/chp/test_seal.py::test_byte_hashes_and_redaction_before_seal - A...\n1 failed in 0.19s\n"
+  }
+}

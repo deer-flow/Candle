@@ -1,0 +1,16 @@
+id: deliver-csv-summary
+turns:
+  - text: |
+      Read the synthetic uploaded sales.csv. Sum `amount` per `region` over the orders whose
+      `status` is `completed`. Write the result to
+      {deliver}/summary.json in this shape and present the file:
+      {"totals": {"<region>": <sum>}, "grand_total": <sum>}
+    files: [sales.csv]
+budget: {wall_seconds: 300, max_tokens: 150000}
+checks:
+  - {id: delivered, type: probe, run: probe.py:delivered, needs: [{tap: delivery}, {tap: files, level: independent}]}
+  - {id: parses, type: probe, run: probe.py:parses, needs: [{tap: files, level: independent}]}
+  - id: totals
+    type: probe
+    run: probe.py:check_totals
+    needs: [{tap: files, level: independent}]

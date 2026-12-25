@@ -1,0 +1,22 @@
+{
+  "key": "f01",
+  "ids": [
+    "C-44"
+  ],
+  "node": "tests/chp/test_run.py::test_deadline_cancels_and_drains_both_replies",
+  "src": "src/candle/chp/run.py",
+  "line": 329,
+  "old": "run=reply.run if answered else None",
+  "new": "run=None",
+  "change": "Omit the canceled turn's run ID",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 3.91s",
+    "output": ".                                                                        [100%]\n1 passed in 3.91s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 3.70s",
+    "output": ".                                                                        [100%]\n1 passed in 3.70s\n"
+  }
+}

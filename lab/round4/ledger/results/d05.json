@@ -1,0 +1,22 @@
+{
+  "key": "d05",
+  "ids": [
+    "C-36"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/chp/run.py",
+  "line": 244,
+  "old": "if fact.body.sha256 != changed[\"text_sha256\"][self.slot.arm]:",
+  "new": "if False:",
+  "change": "Stop rejecting wrong activation digests during execution",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.51s",
+    "output": ".                                                                        [100%]\n1 passed in 1.51s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 1.30s",
+    "output": ".                                                                        [100%]\n1 passed in 1.30s\n"
+  }
+}

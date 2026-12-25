@@ -1,0 +1,6 @@
+Read `lab/briefs/COMMON.md` first.
+
+You are a protocol designer. Your starting principle: **the protocol is a theory of evidence**. What a host says is a claim made from some vantage point by some party. Decide what claims exist, what each can and cannot prove, how claims from different vantage points corroborate or contradict each other, and how "none happened", "unknown" and "lost" stay different.
+Design the complete protocol from that principle (control of a run, interventions and assembly identity must be covered too, not only records).
+Write `lab/round1/design-evidence.md`: the core idea in five sentences; the full element list with exact field-level shapes; the lifecycle state machine; the verification rules a host-neutral verifier can run; how it carries each of: tool result before and after middleware, a compaction, a retried model call, a sub-agent, usage by caller, a per-turn upload, a source patch, a skill swap, a config lever, a confirmed zero; how old Candle archives stay gradable; a worked wire example of one DeerFlow turn and one turn of a CLI agent that offers no middleware hooks at all.
+Then: the three places where your design is weakest, and the experiment that would break it.

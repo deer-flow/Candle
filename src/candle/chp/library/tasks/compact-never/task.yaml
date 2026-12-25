@@ -1,0 +1,18 @@
+id: compact-never
+turns:
+  - text: "Case H31. The original colour was blue. Acknowledge as a record."
+  - text: "Change the colour to green. Give the complete sample log with your acknowledgement."
+  - text: "QUESTION-C83. What colour applies now?"
+conditions:
+  - any:
+      - {lever: context.compaction.at_messages, value: 100}
+      - {lever: context.compaction.at_tokens, value: 100000}
+markers:
+  copper: COPPER-37
+  silver: SILVER-92
+checks:
+  - id: summary-exposure
+    type: probe
+    run: probe.py:compaction
+    params: {summaries: 0, summary: "CASE-S61 now green."}
+    needs: [{tap: model.wire, level: independent}]

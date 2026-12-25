@@ -1,0 +1,22 @@
+{
+  "key": "b17",
+  "ids": [
+    "C-96"
+  ],
+  "node": "tests/chp/test_evidence.py::test_access_states_and_absence",
+  "src": "src/candle/chp/evidence.py",
+  "line": 222,
+  "old": "or (exact and need.level == \"observed\")",
+  "new": "or False",
+  "change": "Allow exact counts from observations",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.23s",
+    "output": ".                                                                        [100%]\n1 passed in 0.23s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.27s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n________________________ test_access_states_and_absence ________________________\ntests/chp/test_evidence.py:27: in test_access_states_and_absence\n    with pytest.raises(Missing):\n         ^^^^^^^^^^^^^^^^^^^^^^\nE   Failed: DID NOT RAISE <class 'candle.chp.view.Missing'>\n=========================== short test summary info ============================\nFAILED tests/chp/test_evidence.py::test_access_states_and_absence - Failed: D...\n1 failed in 0.27s\n"
+  }
+}

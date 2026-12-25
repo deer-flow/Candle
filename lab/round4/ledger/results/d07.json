@@ -1,0 +1,22 @@
+{
+  "key": "d07",
+  "ids": [
+    "C-77"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/hosts/reference/agent.py",
+  "line": 308,
+  "old": "by_actor=dict(self.actors) if metered else None",
+  "new": "by_actor={\"system\":0} if metered else None",
+  "change": "Understate compaction charges on run.end",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.51s",
+    "output": ".                                                                        [100%]\n1 passed in 1.51s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 1.57s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_preview_loop_and_exact_journal_replay __________________\ntests/chp/test_reference.py:98: in test_preview_loop_and_exact_journal_replay\n    assert tap(\"run.end\")[1].by_actor[\"system\"] == ledger[3][\"served\"][\"usage\"][\"total_tokens\"]\nE   assert 0 == 113\n=========================== short test summary info ============================\nFAILED tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay\n1 failed in 1.57s\n"
+  }
+}

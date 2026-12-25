@@ -1,0 +1,22 @@
+{
+  "key": "d02",
+  "ids": [
+    "R-81"
+  ],
+  "node": "tests/chp/test_reference.py::test_preview_loop_and_exact_journal_replay",
+  "src": "src/candle/chp/measure.py",
+  "line": 158,
+  "old": "lead = [f.body for f in answers if f.actor == \"main\"]",
+  "new": "lead = [f.body for f in answers]",
+  "change": "Count system replies as primary replies",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 1.51s",
+    "output": ".                                                                        [100%]\n1 passed in 1.51s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 1.27s",
+    "output": ".                                                                        [100%]\n1 passed in 1.27s\n"
+  }
+}

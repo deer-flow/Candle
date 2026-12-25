@@ -1,0 +1,23 @@
+{
+  "key": "i05",
+  "ids": [
+    "C-113",
+    "R-97"
+  ],
+  "node": "tests/chp/test_rules.py::test_single_mutation",
+  "src": "src/candle/chp/rules.py",
+  "line": 578,
+  "old": "found = _assign(sources, removed, ())",
+  "new": "found = True",
+  "change": "Treat all claimed source sequences as present",
+  "clean": {
+    "status": 0,
+    "summary": "48 passed in 1.44s",
+    "output": "................................................                         [100%]\n48 passed in 1.44s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "3 failed, 45 passed in 2.11s",
+    "output": "................................FFF.............                         [100%]\n=================================== FAILURES ===================================\n________ test_single_mutation[rewrite-order-rewrites-sources-behavior] _________\ntests/chp/test_rules.py:192: in test_single_mutation\n    result(k, rule, field, verdict)\ntests/chp/test_rules.py:16: in result\n    assert next(r for r in row[\"rules\"] if r[\"rule\"] == rule)[\"fields\"][field] == \"conflict\"\nE   AssertionError: assert 'agree' == 'conflict'\nE     \nE     - conflict\nE     + agree\n_________ test_single_mutation[rewrite-fake-rewrites-sources-behavior] _________\ntests/chp/test_rules.py:192: in test_single_mutation\n    result(k, rule, field, verdict)\ntests/chp/test_rules.py:16: in result\n    assert next(r for r in row[\"rules\"] if r[\"rule\"] == rule)[\"fields\"][field] == \"conflict\"\nE   AssertionError: assert 'agree' == 'conflict'\nE     \nE     - conflict\nE     + agree\n________ test_single_mutation[rewrite-reuse-rewrites-sources-behavior] _________\ntests/chp/test_rules.py:192: in test_single_mutation\n    result(k, rule, field, verdict)\ntests/chp/test_rules.py:16: in result\n    assert next(r for r in row[\"rules\"] if r[\"rule\"] == rule)[\"fields\"][field] == \"conflict\"\nE   AssertionError: assert 'agree' == 'conflict'\nE     \nE     - conflict\nE     + agree\n=========================== short test summary info ============================\nFAILED tests/chp/test_rules.py::test_single_mutation[rewrite-order-rewrites-sources-behavior]\nFAILED tests/chp/test_rules.py::test_single_mutation[rewrite-fake-rewrites-sources-behavior]\nFAILED tests/chp/test_rules.py::test_single_mutation[rewrite-reuse-rewrites-sources-behavior]\n3 failed, 45 passed in 2.11s\n"
+  }
+}

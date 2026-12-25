@@ -1,0 +1,22 @@
+{
+  "key": "i04",
+  "ids": [
+    "C-109"
+  ],
+  "node": "tests/chp/test_rules.py::test_single_mutation",
+  "src": "src/candle/chp/rules.py",
+  "line": 558,
+  "old": "(r.turn, r.run) == (p.turn, p.run) and p.body.removed",
+  "new": "p.body.removed",
+  "change": "Drop rewrite-to-pass ownership matching",
+  "clean": {
+    "status": 0,
+    "summary": "48 passed in 1.44s",
+    "output": "................................................                         [100%]\n48 passed in 1.44s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "48 passed in 1.63s",
+    "output": "................................................                         [100%]\n48 passed in 1.63s\n"
+  }
+}

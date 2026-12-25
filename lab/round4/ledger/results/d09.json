@@ -1,0 +1,23 @@
+{
+  "key": "d09",
+  "ids": [
+    "C-09",
+    "R-06"
+  ],
+  "node": "tests/chp/test_session.py::test_private_group_environment_and_journal",
+  "src": "src/candle/chp/session.py",
+  "line": 59,
+  "old": "\"LANG\": \"en_US.UTF-8\",",
+  "new": "\"LANG\": \"en_US.UTF-8\", \"INHERITED\": os.environ.get(\"INHERITED\",\"\"),",
+  "change": "Pass through the unapproved INHERITED variable",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.41s",
+    "output": ".                                                                        [100%]\n1 passed in 0.41s\n"
+  },
+  "mutant": {
+    "status": 1,
+    "summary": "1 failed in 0.47s",
+    "output": "F                                                                        [100%]\n=================================== FAILURES ===================================\n__________________ test_private_group_environment_and_journal __________________\ntests/chp/test_session.py:30: in test_private_group_environment_and_journal\n    assert var == \"None\" and pid == pgid and str(session.home) == home\nE   AssertionError: assert ('private' == 'None'\nE     \nE     - None\nE     + private)\n=========================== short test summary info ============================\nFAILED tests/chp/test_session.py::test_private_group_environment_and_journal\n1 failed in 0.47s\n"
+  }
+}

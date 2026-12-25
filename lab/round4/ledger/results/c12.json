@@ -1,0 +1,22 @@
+{
+  "key": "c12",
+  "ids": [
+    "R-54"
+  ],
+  "node": "tests/chp/test_deerflow_translate.py::test_stop_and_fallback_from_structured_fields",
+  "src": "src/candle/hosts/deerflow/translate.py",
+  "line": 213,
+  "old": "fallback=fallback, state_id=state_id",
+  "new": "fallback=fallback, state_id=None",
+  "change": "Remove the final checkpoint binding",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.21s",
+    "output": ".                                                                        [100%]\n1 passed in 0.21s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.21s",
+    "output": ".                                                                        [100%]\n1 passed in 0.21s\n"
+  }
+}

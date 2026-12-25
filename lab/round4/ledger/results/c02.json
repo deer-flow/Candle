@@ -1,0 +1,22 @@
+{
+  "key": "c02",
+  "ids": [
+    "C-119"
+  ],
+  "node": "tests/chp/test_grade.py::test_grade_all_checks_and_digests",
+  "src": "src/candle/chp/grade.py",
+  "line": 91,
+  "old": "\"execution_id\": plan.execution_id,",
+  "new": "\"execution_id\": \"other\",",
+  "change": "Write a foreign execution ID on every grade",
+  "clean": {
+    "status": 0,
+    "summary": "1 passed in 0.25s",
+    "output": ".                                                                        [100%]\n1 passed in 0.25s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "1 passed in 0.24s",
+    "output": ".                                                                        [100%]\n1 passed in 0.24s\n"
+  }
+}

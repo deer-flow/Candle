@@ -1,0 +1,22 @@
+{
+  "key": "b10",
+  "ids": [
+    "C-81"
+  ],
+  "node": "tests/chp/test_measure.py::test_unknown_costs",
+  "src": "src/candle/chp/measure.py",
+  "line": 172,
+  "old": "lead_input_tokens=sum((a.usage and a.usage.input) or 0 for a in lead)",
+  "new": "lead_input_tokens=0",
+  "change": "Zero out the input denominator",
+  "clean": {
+    "status": 0,
+    "summary": "5 passed in 0.31s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.31s\n"
+  },
+  "mutant": {
+    "status": 0,
+    "summary": "5 passed in 0.30s",
+    "output": ".....                                                                    [100%]\n5 passed in 0.30s\n"
+  }
+}
