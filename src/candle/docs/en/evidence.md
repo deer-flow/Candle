@@ -18,21 +18,24 @@ The [contract](../../core/evidence/contract.py) also names `context_budget.v1`, 
 
 ## Know where a tool result was taken
 
-The journal and the state hold the same tool message from different positions.
+DeerFlow records events during execution. Candle exports `events.jsonl` and `runs.json` after all turns. Without an `on_tool_end` callback, the journal can recover a result from a model request or the root graph output.
 
 | Source | Position | What it cannot prove |
 | --- | --- | --- |
-| `events.jsonl`, the tool returned | The raw return, before middleware. Usually without a stamp, although some tools such as `read_file` stamp their own result | The final status, or the content the conversation kept |
-| `events.jsonl`, the tool never returned: invalid arguments, unknown tool, refused write, exception | The next model request. Stamped, with a JSON envelope around the text. Without a next request, the final state and its plain text | What the tool itself did |
+| Journal, `on_tool_end` | Before middleware processes the result. `read_file` stamps its own result. `str_replace` handles a missing path and returns an unstamped error | Final status or retained content |
+| Journal, model request | For `ls` without a path, an unknown tool, a write blocked by read-before-write or a `present_files` exception, the request carries a stamped JSON envelope | Whether the tool ran |
+| Journal, root graph output | In this test, `ask_clarification` ends the turn without another model request. The stamped question is plain text | What a later model would see |
 | `state.json` | The thread after the last run. Processed content with the stamp | The raw return, or a message that a compaction removed |
 
-The stamp is `additional_kwargs.deerflow_tool_meta.status`. A tool can return the text `Error: ...` normally. Then `status` is `success` in both files and only the state stamp says `error`. A long result is moved to a file, so its state content differs from the journal and `deerflow_tool_transforms` names the change.
+The stamp is `additional_kwargs.deerflow_tool_meta.status`. For `ls` on a missing directory, both files say `status: success` and only the state stamp says `error`. A successful read can also start with `Error:`.
+
+With default settings, the test's `grep` result exceeds 12,000 characters. The journal text matches the saved file. State holds a preview and `deerflow_tool_transforms` records `externalized`.
 
 - Join the two by message `id`, never by content.
 - Take a final status from the state stamp, not from the journal or from `status`.
 - A message missing from the state is unknown there. It is not a success.
 
-`TOOL_RAW` and `TOOL_VISIBLE` are the matching observer positions. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it once more in a JSON envelope. The `test_position_*` tests check the journal and state facts on a real run.
+`TOOL_RAW` misses calls blocked by outer middleware. Inner clarification middleware can answer the call itself. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it in JSON. The `test_position_*` tests check the journal and state in one paired run.
 
 ## Declare the requirement
 

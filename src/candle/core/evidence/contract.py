@@ -49,14 +49,12 @@ ObserverRegistration = Literal["context_compaction_observer"]
 # the lead agent's own events and thread.
 NATIVE_EVIDENCE: dict[str, tuple[str, tuple[Caller, ...]]] = {
     "artifacts.v1": ("user-data/ and user-data.manifest.json, taken after the last run; not who wrote a file, when, or whether it was presented", ("lead", "subagent")),
-    # The journal has no single position for a tool result. A tool that returns is
-    # recorded by its callback, before any middleware. A result the tool never
-    # returned (invalid arguments, an unknown tool, a refused write, an
-    # exception) has no such callback. The journal takes it from the next model
-    # request, where DeerFlow has wrapped it, or unwrapped from the final state
-    # when no request follows.
+    # on_tool_end records the result before middleware processes it, including
+    # validation errors handled by str_replace. Without that callback, the
+    # journal can recover a visible lead result from a model request (ls with
+    # no path) or the root graph output (ask_clarification).
     "run_events.v1": (
-        "events.jsonl and runs.json, written while a run goes on; a tool result is the raw return, or what a later request or the final state held when the tool never returned; not its final status, nor the content the conversation kept",
+        "DeerFlow records events during execution. Candle exports events.jsonl and runs.json after all turns. Tool results from callbacks, requests or root graph output cannot establish final status or retained content.",
         ("lead",),
     ),
     "conversation_state.v1": (
@@ -70,7 +68,7 @@ NATIVE_EVIDENCE: dict[str, tuple[str, tuple[Caller, ...]]] = {
 OBSERVED_EVIDENCE: dict[str, str] = {
     "model_requests.v1": "the model request after every request-transforming middleware (MODEL_PHYSICAL); not the serialized HTTP body",
     "context_budget.v1": "the budget a trimming middleware applied, as the observer recorded it; calibration is recorded apart",
-    "tool_raw_results.v1": "a tool's return before any middleware works on it (TOOL_RAW); not its final status, and no record of a call a middleware refused",
+    "tool_raw_results.v1": "TOOL_RAW sees results before outer middleware processes them. It cannot establish final status or see calls blocked by outer middleware. Inner clarification middleware can answer a call itself.",
     "tool_visible_results.v1": "a tool result as it enters the conversation (TOOL_VISIBLE); not the request text, which may wrap it once more in a JSON envelope",
     "context_compaction.v1": "a completed compaction as the host reported it to a context-compaction observer: content hashes and counts; never the summary text or the summary model call",
 }
