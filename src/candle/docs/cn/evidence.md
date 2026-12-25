@@ -13,28 +13,31 @@
 | `conversation_state.v1` | 采集到的原生 `state.json`，主 Agent | 持久化会话状态。有的试验可能缺少可用状态 |
 | `model_requests.v1` | 已批准的[请求观察器](../../adapters/deerflow/observer.py) | 经过变换、到达物理模型调用边界的请求事实 |
 | `context_compaction.v1` | 已批准的[事件观察器](../../adapters/deerflow/compaction.py) | 由宿主报告，并与日志和状态核对过的压缩事件 |
-| `tool_raw_results.v1` | 已批准的[工具观察器](../../adapters/deerflow/tool_results.py)，位于 `TOOL_RAW`，主 Agent | 到达工具节点的每次调用在中间件处理之前如何结束 |
+| `tool_raw_results.v1` | 已批准的[工具观察器](../../adapters/deerflow/tool_results.py)，位于 `TOOL_RAW`，主 Agent | 到达此位置的每次调用如何结束，早于外层中间件处理结果 |
 | `tool_visible_results.v1` | 同一观察器，位于 `TOOL_VISIBLE`，主 Agent | 每次调用在中间件处理之后如何结束，即会话收到的结果 |
 
 [契约](../../core/evidence/contract.py)还定义了 `context_budget.v1`，现有测试入口不提供它的观察器。内置检查尚未使用工具结果证据。工具场景按调用 ID 和回执关联会话状态。
 
 ## 分清工具结果的采集位置
 
-日志和会话状态保存的是同一条工具消息，但采集位置不同。
+DeerFlow 在执行时记录事件。所有轮次结束后，Candle 导出 `events.jsonl` 和 `runs.json`。没有 `on_tool_end` 回调时，日志可以从模型请求或根图输出中补录结果。
 
 | 来源 | 位置 | 不能证明什么 |
 | --- | --- | --- |
-| `events.jsonl`，工具正常返回 | 中间件处理之前的原始返回。通常没有状态标记，但 `read_file` 等工具会自行标记 | 最终状态，以及会话保留的内容 |
-| `events.jsonl`，工具没有返回：参数无效、工具不存在、写入被拒、抛出异常 | 下一次模型请求。带状态标记，正文外包一层 JSON。没有下一次请求时取自最终状态，正文为纯文本 | 工具本身做了什么 |
+| 日志，`on_tool_end` | 中间件处理结果之前。`read_file` 自行标记结果。`str_replace` 自行处理缺少路径的情况，返回未标记的错误 | 最终状态或会话保留的内容 |
+| 日志，模型请求 | `ls` 缺少路径、工具不存在、写前未读被拦截或 `present_files` 抛出异常时，请求中的结果带状态标记，正文外包一层 JSON | 工具是否执行 |
+| 日志，根图输出 | 测试中，`ask_clarification` 结束本轮，不再请求模型。问题是带状态标记的纯文本 | 后续模型会看到什么 |
 | `state.json` | 最后一次 Run 之后的会话。内容已经过处理，带状态标记 | 原始返回，以及被压缩移除的消息 |
 
-状态标记指 `additional_kwargs.deerflow_tool_meta.status`。工具可以正常返回 `Error: ...` 文本。此时两个文件中的 `status` 都是 `success`，只有会话状态中的标记为 `error`。过长的结果会转存到文件，因此会话状态中的内容与日志不同，`deerflow_tool_transforms` 会注明这次变换。
+状态标记指 `additional_kwargs.deerflow_tool_meta.status`。`ls` 查询不存在的目录时，两个文件都显示 `status: success`，只有会话状态中的标记为 `error`。成功读取的文件内容也可能以 `Error:` 开头。
+
+使用默认配置时，测试中的 `grep` 结果超过 12,000 个字符。日志正文与保存的文件内容一致。会话状态保留预览，`deerflow_tool_transforms` 记录 `externalized`。
 
 - 用消息 `id` 关联两者，不要用内容关联。
 - 最终状态以会话状态中的标记为准，不要取自日志或 `status`。
 - 会话状态中缺少某条消息时，其最终状态未知，不能当作成功。
 
-观察器的对应位置是 `TOOL_RAW` 和 `TOOL_VISIBLE`。`TOOL_VISIBLE` 看到的是进入会话时的结果，模型请求可能再包一层 JSON。`test_position_*` 测试在真实运行中核对日志、会话状态和观察器的上述事实。
+`TOOL_RAW` 看不到被外层中间件拦截的调用。`TOOL_VISIBLE` 看到的是进入会话时的结果，模型请求可能再包一层 JSON。`test_position_*` 测试在一次配对运行中核对日志、会话状态和观察器记录。
 
 ### 读取工具结果记录
 
@@ -44,12 +47,13 @@
 | --- | --- | --- |
 | 工具正常返回 | `returned`，通常 `stamp: null` | `returned`，带最终状态标记和变换记录 |
 | 工具抛出异常 | `raised` 和异常类名 | `returned`，消息的 `source` 为 `exception` |
-| 参数无效或工具不存在 | `returned`，`status: error`，但没有工具运行过 | `returned`，带错误标记 |
-| 中间件拒绝调用 | 没有记录 | `returned`，带错误标记 |
+| 参数无效或工具不存在，由工具节点应答 | `returned`，`status: error`，但没有工具运行过 | `returned`，带错误标记 |
+| `ask_clarification`，由内层中间件应答 | `returned`，`command`，`stamp: null`，但没有工具运行过 | `returned`，同一条消息，带成功标记 |
+| 外层中间件拒绝调用 | 没有记录 | `returned`，带错误标记 |
 | 中断或取消 | 调用到达此处时为 `interrupted` | `interrupted` |
 
 - `tool` 身份包含 Run、轮次、调用方、`response_id`、`tool_call_id`、`attempt` 和挂载位置。供应商可能在每次响应中重复使用同一个 `tool_call_id`，因此要同时用 `response_id` 和 `tool_call_id` 关联。
-- 消息不是由工具自身返回时，`message_id` 为空。会话稍后才分配这个 ID。
+- 消息还没有 ID 时，`message_id` 为空：调用被拒、抛出异常、参数无效或工具不存在。会话稍后才分配这个 ID。
 - `stamp` 为空表示没有状态标记，不能当作成功。
 - `result` 说明返回的是消息、命令还是列表。`other` 表示记录无法描述的值。
 - `complete` 表示观察器已挂载且没有记录缺口，调用次数没有其他来源可以确认。某次调用没有结束记录时，证据为部分完整。

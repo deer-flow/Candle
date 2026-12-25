@@ -254,9 +254,10 @@ class ToolTransform(BaseModel):
 class ToolMessageFact(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    # ``None`` when the message had no id yet, as for every result the tool did
-    # not return itself. The conversation gives it one later, so such a record
-    # is joined to the state by its response and tool-call ids.
+    # ``None`` when nobody had given the message an id yet, as for a refused
+    # call, an exception, invalid arguments or an unknown tool. The conversation
+    # gives it one later, so such a record is joined to the state by its
+    # response and tool-call ids.
     message_id: str | None
     tool_call_id: str
     name: str | None

@@ -954,6 +954,24 @@ def test_a_credential_key_refuses_numbers_and_booleans_and_a_count_passes(tmp_pa
     assert started == [] and not (tmp_path / "out").exists()
 
 
+def test_plan_cli_preserves_each_arm_summary_budget(tmp_path: Path):
+    budgets = {"control": 4000, "treatment": 2000}
+    arms = {arm: {"config": {"summarization": {"trim_tokens_to_summarize": budget}}} for arm, budget in budgets.items()}
+    spec = _spec(name="summary-budget", declared_lever="summarization.trim_tokens_to_summarize", model={**SCRIPTED, "display_name": "Scripted"}, tasks=["compaction-single"], arms=arms)
+    path = tmp_path / "summary-budget.yaml"
+    path.write_text(yaml.safe_dump(spec.model_dump()), encoding="utf-8", newline="\n")
+    out = tmp_path / "plan"
+
+    assert cli_main(["plan", str(path), "--offline-observers", "--out", str(out)]) == 0
+
+    plan = read_json(out / EXPERIMENT_FILE)
+    for arm, budget in budgets.items():
+        assert plan["spec"]["arms"][arm]["config"]["summarization"]["trim_tokens_to_summarize"] == budget
+        middlewares = read_json(arm_dir(out, arm) / ARM_FILE)["descriptor"]["middlewares"]
+        summary = next(item for item in middlewares if item["name"] == "DeerFlowSummarizationMiddleware")
+        assert summary["policy_parameters"]["trim_tokens_to_summarize"] == budget
+
+
 def test_redaction_keeps_the_proxy_password_and_the_password_of_a_referenced_url():
     from candle.core.config import check_redactable, redact_text, redaction_values
 
@@ -3245,7 +3263,20 @@ def test_read_before_write_pair_keeps_recovery_separate_from_delivery(tmp_path: 
 
 
 TOOL_EVIDENCE = ("tool_raw_results.v1", "tool_visible_results.v1")
-NEVER_RETURNED = ("invalid-arguments", "unknown-tool", "refused-write", "raised")
+# How each step of the ``tool_run`` script is answered. ON_TOOL_END: the tool
+# returned, so the journal has its raw return. IN_TOOL_NODE: the tool node
+# answered inside TOOL_RAW and no tool ran.
+ON_TOOL_END = ("returned", "long-source", "error-text", "stamped-by-tool", "long", "handled-validation", "missing-read", "write-error-data", "read-error-data")
+IN_TOOL_NODE = ("invalid-arguments", "unknown-tool")
+# No one has given these messages an id by TOOL_VISIBLE. The journal callback
+# does for ON_TOOL_END, and the clarification middleware does for its own answer.
+WITHOUT_ID = (*IN_TOOL_NODE, "refused-write", "raised")
+
+
+class _ToolResults(dict):
+    def __init__(self):
+        super().__init__()
+        self.bundles: dict[str, TrialBundle] = {}
 
 
 @pytest.fixture(scope="module")
@@ -3275,6 +3306,11 @@ def tool_run(tmp_path_factory):
         "raised": call("present_files", filepaths=["~no-such-user-candle/note.txt"]),
         "stamped-by-tool": call("read_file", path=note),
         "long": call("grep", path=outputs, pattern="line"),
+        "handled-validation": call("str_replace"),
+        "missing-read": call("read_file", path=f"{outputs}/missing.txt"),
+        "write-error-data": call("write_file", path=f"{outputs}/error.txt", content="Error: just file data"),
+        "read-error-data": call("read_file", path=f"{outputs}/error.txt"),
+        "clarification": call("ask_clarification", question="Which output?"),
     }
     summarization = {"trigger": {"type": "messages", "value": 12}, "keep": {"type": "messages", "value": 2}}
     task = load_task(_write_task(root / "tasks", "positions", config={"summarization": summarization}))
@@ -3298,8 +3334,9 @@ def tool_run(tmp_path_factory):
 def tool_results(tool_run):
     """``results[arm][call] == (journal, state)``."""
     calls = tool_run.calls
-    results = {}
+    results = _ToolResults()
     for bundle in iter_trials(tool_run.out):
+        results.bundles[bundle.record.arm] = bundle
         journal = [event["content"] for event in bundle.events if event["event_type"] == "llm.tool.result"]
         state = {message["tool_call_id"]: message for message in bundle.state["values"]["messages"] if message["type"] == "tool"}
         assert [message["tool_call_id"] for message in journal] == list(calls)
@@ -3336,16 +3373,20 @@ def _stamp(message: dict) -> str | None:
     return message["additional_kwargs"].get("deerflow_tool_meta", {}).get("status")
 
 
+def _transforms(message: dict) -> list[str]:
+    return [item["kind"] for item in message["additional_kwargs"].get("deerflow_tool_transforms", [])]
+
+
 def test_position_journal_takes_a_returned_result_before_middleware(tool_results):
     journal, state = tool_results["control"]["returned"]
     assert (journal["content"], journal["status"], journal["additional_kwargs"]) == ("OK", "success", {})
     assert (state["content"], state["status"], _stamp(state)) == ("OK", "success", "success")
 
 
-def test_position_only_the_state_stamp_marks_a_returned_error_text(tool_results):
+def test_position_only_the_state_stamp_marks_a_missing_directory_from_ls(tool_results):
     journal, state = tool_results["control"]["error-text"]
     assert journal["content"] == state["content"]
-    assert journal["content"].startswith("Error: ")
+    assert journal["content"].startswith("Error: Directory not found:")
     assert (journal["status"], _stamp(journal)) == ("success", None)
     assert (state["status"], _stamp(state)) == ("success", "error")
 
@@ -3356,6 +3397,22 @@ def test_position_a_stamp_in_the_journal_can_come_from_the_tool_itself(tool_resu
     assert _stamp(journal) == _stamp(state) == "success"
 
 
+def test_position_read_file_stamps_the_read_even_when_file_text_starts_with_error(tool_results):
+    for message in tool_results["control"]["read-error-data"]:
+        assert message["content"] == "Error: just file data"
+        assert message["status"] == _stamp(message) == "success"
+    for message in tool_results["control"]["missing-read"]:
+        assert message["content"].startswith("Error: File not found:")
+        assert message["status"] == _stamp(message) == "error"
+
+
+def test_position_str_replace_reports_its_own_validation_error_to_on_tool_end(tool_results):
+    journal, state = tool_results["control"]["handled-validation"]
+    assert journal["content"] == state["content"] == "Error: Invalid path: Field required"
+    assert journal["status"] == state["status"] == _stamp(state) == "error"
+    assert "deerflow_tool_meta" not in journal["additional_kwargs"]
+
+
 @pytest.mark.parametrize(
     "call",
     ["invalid-arguments", "unknown-tool", "refused-write", pytest.param("raised", marks=pytest.mark.skipif(os.name == "nt", reason="Windows guesses the home of an unknown user"))],
@@ -3363,17 +3420,48 @@ def test_position_a_stamp_in_the_journal_can_come_from_the_tool_itself(tool_resu
 def test_position_journal_takes_a_result_the_tool_never_returned_from_the_request(tool_results, call: str):
     journal, state = tool_results["control"][call]
     assert (journal["status"], _stamp(journal)) == (state["status"], _stamp(state)) == ("error", "error")
+    text = state["content"]
+    assert text.startswith("Error")
+    if call == "invalid-arguments":
+        assert "'ls'" in text and "path: Field required" in text
+    elif call == "unknown-tool":
+        assert "no_such_tool is not a valid tool" in text
+    elif call == "refused-write":
+        assert state["additional_kwargs"].get("deerflow_write_block") == {"tool": "write_file", "path": "/mnt/user-data/outputs/note.txt"}
+        assert text.startswith("Error: write_file blocked")
+    elif call == "raised":
+        assert "'present_files' failed with RuntimeError" in text
+    assert "structured_tool_result" in _transforms(journal)
+    assert "structured_tool_result" not in _transforms(state)
     envelope = json.loads(journal["content"])
     source = "exception" if call == "raised" else "tool_return"
+    assert journal["additional_kwargs"]["deerflow_tool_meta"]["source"] == state["additional_kwargs"]["deerflow_tool_meta"]["source"] == source
     assert envelope == {"deerflow_tool_meta": {"status": "error", "source": source}, "content": state["content"]}
+
+
+def test_position_journal_takes_clarification_from_root_output_without_another_request(tool_results):
+    bundle = tool_results.bundles["control"]
+    journal, state = tool_results["control"]["clarification"]
+    assert journal["id"] == state["id"]
+    assert journal["name"] == state["name"] == "ask_clarification"
+    assert journal["content"] == state["content"] and journal["content"].endswith("Which output?")
+    assert journal["status"] == state["status"] == _stamp(journal) == _stamp(state) == "success"
+    assert "structured_tool_result" not in _transforms(journal)
+    # One lead call per step. The final scripted "Done." must never be requested.
+    assert len((bundle.directory / "script-progress.jsonl").read_bytes().splitlines()) == len(tool_results["control"])
 
 
 def test_position_state_holds_a_long_result_as_middleware_left_it(tool_results):
     journal, state = tool_results["control"]["long"]
     assert len(journal["content"]) > 12_000 > len(state["content"])
     assert "deerflow_tool_transforms" not in journal["additional_kwargs"]
-    assert [item["kind"] for item in state["additional_kwargs"]["deerflow_tool_transforms"]] == ["externalized"]
+    assert _transforms(state) == ["externalized"]
     assert _stamp(state) == "success"
+    saved = re.search(r"/mnt/user-data/outputs/\.tool-results/grep-[\w.-]+\.txt", state["content"])
+    assert saved
+    path = tool_results.bundles["control"].user_data / user_data_path(saved.group())
+    assert path.is_file()
+    assert path.read_bytes() == journal["content"].encode("utf-8")
 
 
 def test_position_journal_and_state_share_the_message_id(tool_results):
@@ -3383,11 +3471,21 @@ def test_position_journal_and_state_share_the_message_id(tool_results):
 
 
 def test_position_state_lacks_what_a_compaction_removed(tool_results):
+    control, treatment = tool_results.bundles["control"], tool_results.bundles["treatment"]
+    summaries = [event["content"] for event in treatment.events if event["event_type"] == "middleware:summarize"]
+    assert any(item["action"] == "summary_result" and item["changes"]["summarized_message_count"] > 0 for item in summaries)
+    values = treatment.state["values"]
+    assert values["summary_text"] == "SYNTHETIC SUMMARY"
+    assert not any(event["event_type"] == "middleware:summarize" and event["content"]["action"] == "summary_result" for event in control.events)
+    assert "summary_text" not in control.state["values"]
     pairs = tool_results["treatment"]
     kept = [call for call, (_, state) in pairs.items() if state is not None]
     # The journal lists every call, which the fixture asserts; the state keeps only the newest.
     assert kept and kept == list(pairs)[-len(kept) :]
     assert "returned" not in kept
+    state_ids = {message.get("id") for message in values["messages"]}
+    assert pairs["returned"][0]["id"] not in state_ids
+    assert pairs["clarification"][0]["id"] in state_ids
     assert all(journal["id"] == state["id"] for journal, state in pairs.values() if state is not None)
 
 
@@ -3403,8 +3501,7 @@ def test_position_visible_record_is_the_message_the_state_keeps(tool_results, to
         _, visible = tool_records[arm][call]
         (message,) = visible.facts["messages"]
         assert visible.facts["outcome"] == "returned"
-        # Only a result the tool returned itself has its id this early.
-        assert message["message_id"] == (None if call in NEVER_RETURNED else state["id"])
+        assert message["message_id"] == (None if call in WITHOUT_ID else state["id"])
         assert (message["tool_call_id"], message["name"], message["status"]) == (state["tool_call_id"], state["name"], state["status"])
         assert (message["chars"], message["content_sha256"]) == (len(state["content"]), canonical_sha256(state["content"]))
         meta = state["additional_kwargs"]["deerflow_tool_meta"]
@@ -3417,13 +3514,19 @@ def test_position_visible_record_is_the_message_the_state_keeps(tool_results, to
 def test_position_raw_record_is_what_came_back_before_middleware(tool_results, tool_records):
     from candle.core.evidence import canonical_sha256
 
-    for call in ("returned", "long-source", "error-text", "stamped-by-tool", "long"):
+    # The groups cover every step, so a new one cannot go unchecked.
+    assert {*ON_TOOL_END, *WITHOUT_ID, "clarification"} == set(tool_results["control"])
+    stamps = {}
+    for call in ON_TOOL_END:
         journal, _ = tool_results["control"][call]
         raw, _ = tool_records["control"][call]
         (message,) = raw.facts["messages"]
-        assert (message["message_id"], message["content_sha256"], message["status"], message["transforms"]) == (journal["id"], canonical_sha256(journal["content"]), "success", [])
-        # A tool that stamps its own result is the only one with a stamp here, and an absent stamp is null.
-        assert message["stamp"] == ({"status": "success", "error_type": None, "source": "tool_return"} if call == "stamped-by-tool" else None)
+        assert raw.facts["outcome"] == "returned"
+        assert (message["message_id"], message["content_sha256"], message["status"], message["transforms"]) == (journal["id"], canonical_sha256(journal["content"]), journal["status"], [])
+        stamps[call] = message["stamp"] and message["stamp"]["status"]
+    # Only read_file stamps its own result. An absent stamp is null, also for an error that str_replace answered.
+    assert {call: stamp for call, stamp in stamps.items() if stamp} == {"stamped-by-tool": "success", "read-error-data": "success", "missing-read": "error"}
+    assert tool_records["control"]["handled-validation"][0].facts["messages"][0]["status"] == "error"
     raw, visible = tool_records["control"]["long"]
     assert raw.facts["messages"][0]["chars"] > 12_000 > visible.facts["messages"][0]["chars"]
 
@@ -3432,11 +3535,26 @@ def test_position_raw_record_tells_a_refused_call_from_one_that_failed(tool_resu
     # A middleware refused the write, so nothing came back from the tool. The visible record is there.
     assert tool_records["control"]["refused-write"][0] is None
     # The tool node answers these inside TOOL_RAW, without running a tool: a raw record is no proof of a run.
-    for call in ("invalid-arguments", "unknown-tool"):
+    for call in IN_TOOL_NODE:
         raw, _ = tool_records["control"][call]
         (message,) = raw.facts["messages"]
         assert (raw.facts["outcome"], message["message_id"], message["status"], message["stamp"]) == ("returned", None, "error", None)
         assert message["chars"] == len(tool_results["control"][call][1]["content"])
+
+
+def test_position_clarification_is_answered_inside_the_raw_position(tool_results, tool_records):
+    from candle.core.evidence import canonical_sha256
+
+    _, state = tool_results["control"]["clarification"]
+    raw, visible = tool_records["control"]["clarification"]
+    # The middleware's own command, with the id it chose, is the raw result. No tool ran.
+    assert (raw.facts["outcome"], raw.facts["result"]) == (visible.facts["outcome"], visible.facts["result"]) == ("returned", "command")
+    (before,), (after,) = raw.facts["messages"], visible.facts["messages"]
+    assert before["message_id"] == after["message_id"] == state["id"]
+    assert before["content_sha256"] == after["content_sha256"] == canonical_sha256(state["content"])
+    assert before["stamp"] is None
+    # The final stamp calls it a success of the tool, so neither record tells that a middleware answered.
+    assert after["stamp"] == {"status": "success", "error_type": None, "source": "tool_return"}
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Windows guesses the home of an unknown user")

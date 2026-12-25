@@ -13,28 +13,31 @@ Ask for the fact the check needs. An evidence ID names a meaning and major versi
 | `conversation_state.v1` | Native `state.json`, lead, when collected | Stored thread state. A trial can lack usable state |
 | `model_requests.v1` | Approved [request fixture](../../adapters/deerflow/observer.py) | Request facts after transformations at the physical model boundary |
 | `context_compaction.v1` | Approved [event fixture](../../adapters/deerflow/compaction.py) | Host-reported compactions reconciled with journal and state |
-| `tool_raw_results.v1` | Approved [tool fixture](../../adapters/deerflow/tool_results.py) at `TOOL_RAW`, lead | How each call that reached the tool node ended, before middleware |
+| `tool_raw_results.v1` | Approved [tool fixture](../../adapters/deerflow/tool_results.py) at `TOOL_RAW`, lead | How each call that reached this position ended, before outer middleware works on the result |
 | `tool_visible_results.v1` | The same fixture at `TOOL_VISIBLE`, lead | How each call ended after middleware, as the conversation receives it |
 
 The [contract](../../core/evidence/contract.py) also names `context_budget.v1`. The shipped test adapter supplies no observer for it. No built-in check uses the tool-result evidence yet. Tool scenarios join invocation IDs and receipts to state.
 
 ## Know where a tool result was taken
 
-The journal and the state hold the same tool message from different positions.
+DeerFlow records events during execution. Candle exports `events.jsonl` and `runs.json` after all turns. Without an `on_tool_end` callback, the journal can recover a result from a model request or the root graph output.
 
 | Source | Position | What it cannot prove |
 | --- | --- | --- |
-| `events.jsonl`, the tool returned | The raw return, before middleware. Usually without a stamp, although some tools such as `read_file` stamp their own result | The final status, or the content the conversation kept |
-| `events.jsonl`, the tool never returned: invalid arguments, unknown tool, refused write, exception | The next model request. Stamped, with a JSON envelope around the text. Without a next request, the final state and its plain text | What the tool itself did |
+| Journal, `on_tool_end` | Before middleware processes the result. `read_file` stamps its own result. `str_replace` handles a missing path and returns an unstamped error | Final status or retained content |
+| Journal, model request | For `ls` without a path, an unknown tool, a write blocked by read-before-write or a `present_files` exception, the request carries a stamped JSON envelope | Whether the tool ran |
+| Journal, root graph output | In this test, `ask_clarification` ends the turn without another model request. The stamped question is plain text | What a later model would see |
 | `state.json` | The thread after the last run. Processed content with the stamp | The raw return, or a message that a compaction removed |
 
-The stamp is `additional_kwargs.deerflow_tool_meta.status`. A tool can return the text `Error: ...` normally. Then `status` is `success` in both files and only the state stamp says `error`. A long result is moved to a file, so its state content differs from the journal and `deerflow_tool_transforms` names the change.
+The stamp is `additional_kwargs.deerflow_tool_meta.status`. For `ls` on a missing directory, both files say `status: success` and only the state stamp says `error`. A successful read can also start with `Error:`.
+
+With default settings, the test's `grep` result exceeds 12,000 characters. The journal text matches the saved file. State holds a preview and `deerflow_tool_transforms` records `externalized`.
 
 - Join the two by message `id`, never by content.
 - Take a final status from the state stamp, not from the journal or from `status`.
 - A message missing from the state is unknown there. It is not a success.
 
-`TOOL_RAW` and `TOOL_VISIBLE` are the matching observer positions. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it once more in a JSON envelope. The `test_position_*` tests check the journal, state and observer facts on a real run.
+`TOOL_RAW` misses calls blocked by outer middleware. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it in JSON. The `test_position_*` tests check the journal, state and observer records in one paired run.
 
 ### Read a tool-result record
 
@@ -44,12 +47,13 @@ Both evidences share one record shape. It holds hashes, lengths and labels, neve
 | --- | --- | --- |
 | The tool returned | `returned`, usually with `stamp: null` | `returned`, with the final stamp and any transforms |
 | The tool raised | `raised` with the exception class | `returned`, a message with `source: exception` |
-| Invalid arguments or unknown tool | `returned` with `status: error`, although no tool ran | `returned` with an error stamp |
-| A middleware refused the call | No record | `returned` with an error stamp |
+| Invalid arguments or unknown tool, answered by the tool node | `returned` with `status: error`, although no tool ran | `returned` with an error stamp |
+| `ask_clarification`, answered by inner middleware | `returned` with a `command` and `stamp: null`, although no tool ran | `returned` with the same message and a success stamp |
+| Outer middleware refused the call | No record | `returned` with an error stamp |
 | Interrupt or cancellation | `interrupted`, if the call got this far | `interrupted` |
 
 - The `tool` identity names run, turn, caller, `response_id`, `tool_call_id`, `attempt` and placement. A provider can reuse a `tool_call_id` in every response, so join by `response_id` and `tool_call_id` together.
-- `message_id` is null when the tool did not return the message itself. The conversation assigns that ID later.
+- `message_id` is null when the message had no ID yet: a refused call, an exception, invalid arguments or an unknown tool. The conversation assigns that ID later.
 - A null `stamp` means no stamp. It is not a success.
 - `result` says whether a message, a command or a list was returned. `other` is a value the record cannot describe.
 - `complete` means that the observer was mounted and noted no gap. No other source confirms the count. A call with no recorded end makes the evidence partial.
