@@ -96,6 +96,8 @@ class CompactionSources(BaseModel):
     message_hashes: tuple[str, ...] = ()
     tools: tuple[_JournalTool, ...] = ()
     remaining_ids: frozenset[str] = frozenset()
+    # Journal position and state hash for a tool message with a unique id on both sides.
+    linked_tools: tuple[tuple[int, str], ...] = ()
     # The canonical hash of each message the conversation state still holds.
     remaining_hashes: tuple[str, ...] = ()
     # The canonical hash of the state's ``summary_text``; ``None`` when the state holds none.
@@ -174,6 +176,7 @@ def compaction_sources(events: Iterable[Mapping[str, Any]] | None, state: Mappin
     summary = None
     remaining: list[str] = []
     remaining_ids = frozenset()
+    linked_tools = ()
     if state is None:
         unreadable.append("the conversation state is missing")
     else:
@@ -186,12 +189,18 @@ def compaction_sources(events: Iterable[Mapping[str, Any]] | None, state: Mappin
             unreadable.append("the conversation state has missing or malformed messages")
         else:
             remaining = [canonical_sha256(message["content"]) for message in held]
-            remaining_ids = frozenset(message["id"] for message in held if isinstance(message.get("id"), str))
+            ids = [message.get("id") if isinstance(message.get("id"), str) else None for message in held]
+            held_ids = Counter(ids)
+            tool_ids = Counter(tool.message_id for tool in tools if tool.message_id)
+            remaining_ids = frozenset(key for key in held_ids if key)
+            positions = {tool.message_id: tool.position for tool in tools if held_ids[tool.message_id] == tool_ids[tool.message_id] == 1}
+            linked_tools = tuple((positions[key], digest) for key, digest in zip(ids, remaining, strict=True) if key in positions)
     return CompactionSources(
         passes=tuple(passes),
         message_hashes=tuple(digest for _, _, digest in messages),
         tools=tuple(tools),
         remaining_ids=remaining_ids,
+        linked_tools=linked_tools,
         remaining_hashes=tuple(remaining),
         summary_sha256=summary,
         unreadable=tuple(unreadable),
@@ -236,8 +245,16 @@ def reconcile_compactions(records: Sequence[ObservationRecord], sources: Compact
     named: Counter[str] = Counter()
     alternatives = _visible_hashes(sources, visible) if visible else {}
     remaining = Counter(sources.remaining_hashes)
-    # Both hashes identify one message. It can be removed only once across all passes.
-    used = {tool.position for tool in sources.tools if tool.position in alternatives and (tool.message_id in sources.remaining_ids or alternatives[tool.position] in remaining)}
+    # A retained tool result with a unique id rules out only its own position.
+    # An unlinked copy still makes every matching visible hash ambiguous.
+    unlinked = remaining - Counter(digest for _, digest in sources.linked_tools)
+    # Count a linked preview or refusal under its journal hash, just as for removed messages.
+    for position, digest in sources.linked_tools:
+        if alternatives.get(position) == digest:
+            remaining[digest] -= 1
+            remaining[sources.message_hashes[position]] += 1
+    used = {tool.position for tool in sources.tools if tool.message_id in sources.remaining_ids or alternatives.get(tool.position) in unlinked}
+    visible_hashes = set(alternatives.values())
     if len(records) != expected:
         reasons.append(f"the run journal reports {expected} completed compaction passes and the observer recorded {len(records)}")
     for index, (record, journal) in enumerate(zip(records, sources.passes), start=1):
@@ -251,8 +268,9 @@ def reconcile_compactions(records: Sequence[ObservationRecord], sources: Compact
         rest = enumerate(journal.candidates)
         for digest in facts.source_content_hashes:
             for position, original in rest:
-                if position < journal.before and position in alternatives:
-                    if position in used or digest not in (original, alternatives[position]):
+                # A plain result can have the same hash as another result's visible text.
+                if position < journal.before and (position in alternatives or original in visible_hashes):
+                    if position in used or digest not in (original, alternatives.get(position)):
                         continue
                     used.add(position)
                 elif digest != original:

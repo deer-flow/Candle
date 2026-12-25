@@ -5798,6 +5798,36 @@ def test_compaction_visible_tool_replays_from_its_own_journal_position(tmp_path,
     assert evidence.verify_manifest(tmp_path, _TRIAL, plan) is None
 
 
+@pytest.mark.parametrize("first_wrapped", [False, True], ids=["first-plain", "first-envelope"])
+@pytest.mark.parametrize("second_wrapped", [False, True], ids=["second-plain", "second-envelope"])
+def test_compaction_distinguishes_identical_refusals_by_message_id(first_wrapped, second_wrapped):
+    log = synthetic.EventLog(run_id="run-01")
+    log.start("U1")
+    visible = []
+    for i, wrapped in enumerate((first_wrapped, second_wrapped), 1):
+        (call,) = log.ai(tool_calls=[{"name": "ls"}])
+        response = log.events[-1]["content"]["id"]
+        log.tool_result(call, "ls", '{"content":"refused"}' if wrapped else "refused", error_type="refused")
+        tool = _tool_identity(_VISIBLE, turn=1, response_id=response, tool_call_id=call)
+        facts = evidence.tool_result_facts(_tool_message("refused", id=None, tool_call_id=call, status="error"))
+        visible.append(evidence.ObservationRecord(evidence=_VISIBLE, provider="fixture:tool-visible-results", seq=i, trial=_TRIAL, tool=tool, facts=facts.model_dump(mode="json")))
+
+    def confirmed(records, held):
+        state = {"values": {"summary_text": _SUMMARY, "messages": held}}
+        return evidence.reconcile_compactions(records, evidence.compaction_sources(log.events, state), visible=visible).complete
+
+    second_result = log.events[-1]["content"] | {"content": "refused"}
+    log.events.append(_journal(("run-03", 2))[-1])
+    first = evidence.ObservationRecord.model_validate(_event_row(sources=("U1", "refused")))
+    assert confirmed([first], [second_result])
+    assert not confirmed([first], [second_result, {"content": "refused"}])
+
+    log.events.append(_journal(("run-03", 1))[-1])
+    second = evidence.ObservationRecord.model_validate(_event_row(2, sources=("refused",)))
+    assert confirmed([first, second], [])
+    assert not confirmed([first, second], [second_result])
+
+
 def test_compaction_cannot_reuse_a_visible_tool_by_its_original_hash_in_a_later_pass(tmp_path):
     _, entries = _compact_tool(tmp_path)
     path = evidence_manifest.observations_dir(tmp_path) / entries[_VISIBLE].file
