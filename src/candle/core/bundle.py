@@ -338,6 +338,9 @@ class TrialMetrics(BaseModel):
     response events. ``lead_input_tokens`` is the input of those same responses,
     so a cache hit ratio divides by it. Missing even one lead cache count
     makes the trial cache total unknown, independent of total usage coverage.
+
+    One unknown tool outcome makes ``tool_errors`` unknown. The breakdown
+    in ``tool_error_types`` still counts every known error.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -345,7 +348,7 @@ class TrialMetrics(BaseModel):
     llm_calls: int = 0
     lead_turns: int = 0
     tool_calls: int = 0
-    tool_errors: int = 0
+    tool_errors: int | None = 0
     tool_error_types: dict[str, int] = Field(default_factory=dict)
     input_tokens: int = 0
     output_tokens: int = 0

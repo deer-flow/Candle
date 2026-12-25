@@ -964,7 +964,7 @@ def triage_trial(
 
     stop_reason = select_stop_reason(runs) or metrics.stop_reason
 
-    if metrics.tool_errors > 0:
+    if metrics.tool_errors or metrics.tool_error_types:
         _add_flag(flags, "tool_errors")
     if stop_reason:
         _add_flag(flags, stop_reason)

@@ -61,6 +61,7 @@ PY
 - Providers may omit usage on subagent or middleware calls. The HTTP record cannot reveal every omission. Complete cost coverage here means **no detected gap**. Scripted tokens are estimates. Neither is a billing statement.
 - An explicit zero cache read is measured. A missing count on any lead response gives `cache_read_tokens: null` and excludes that trial from cache aggregates. Inspect `cache_measured` and `cache_unreported`. Cache reads above input get `invalid_cache_read` and no ratio. Total-token coverage is independent. Regrade older evidence to distinguish omissions from zeros.
 - The first arm can face a cold cache. When reads occur compare `cache_by_position` within the same position. With one repetition A always goes first. A second repetition reverses the order.
+- In `grades.jsonl`, one [unknown tool outcome](evidence.md) makes `metrics.tool_errors` `null`. Known errors still appear in `tool_error_types` and set the `tool_errors` flag.
 
 ## Decide what to claim
 
