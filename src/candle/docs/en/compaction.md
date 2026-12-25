@@ -79,12 +79,14 @@ Callbacks are asynchronous. A clean Gateway shutdown alone cannot prove delivery
 | Partial | `partial`, `partial_evidence` | Treat the recorded count as unconfirmed |
 | Verification failed | `unverified` | Inspect seals, identity and scope |
 
-Grade recomputes counts, run associations, compacted counts, source hashes and the final output from sealed `events.jsonl` and `state.json`. It checks the caller against the plan. Inspect `basis`, `expected` and any `reason`. A malformed record, missing message list or wrong scope invalidates the affected trial. Other eligible pairs can still produce a report.
+Grade repeats the checks offline using sealed `events.jsonl`, `state.json` and any verified [visible tool records](evidence.md). It checks the caller against the plan. Inspect `basis`, `expected` and any `reason`. A malformed record, missing message list or wrong scope invalidates the affected trial. Other eligible pairs can still produce a report.
+
+A large `grep` result can enter the conversation as a preview. A refused call can enter as plain text while the journal holds a JSON envelope. Either hash can identify the same journal entry. It must precede the pass and can be used only once. A missing or partial visible entry supplies no extra hashes.
 
 ## Limits of the observation
 
 - Check `gateway.log` for a callback drain timeout and the worker log for arrivals after closure. The journal is best effort. A lost entry, failed or abandoned summary, inconsistent receipt, incomplete turn or another task's event can leave partial coverage. A completed scripted lead and summarizer are needed here.
-- An injected reminder, an uploaded message with a preamble in state, or indistinguishable duplicate content can prevent reconciliation. Redaction that changes the journal or summary breaks verification.
+- Injected reminders, upload preambles, AI messages changed after journaling and indistinguishable duplicates can prevent reconciliation. Redaction that changes the journal or summary breaks verification.
 - The host is the only source for kept counts and transform fields. With several passes or another history remover, source membership cannot prove which pass removed each message. Only the last summary has a second output hash.
 - Some completion conditions are known only to the worker. Grade cannot independently rederive all of them. A party able to rewrite and reseal the entire archive can misrepresent them. Keep the original private.
 

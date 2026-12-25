@@ -31,7 +31,7 @@ from typing import Literal, TextIO
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .compaction import EVIDENCE as COMPACTION_EVIDENCE
-from .compaction import compaction_sources, event_ownership_problems, reconcile_compactions
+from .compaction import VISIBLE, compaction_sources, event_ownership_problems, reconcile_compactions
 from .records import ObservationRecord, TrialIdentity, identity_kind, tool_records_error
 from .resolve import EvidencePlan, LoadedObserver, check_loaded_observers
 
@@ -200,7 +200,10 @@ def verify_manifest(trial_directory: Path, trial: TrialIdentity, plan: EvidenceP
     if loaded:
         return "; ".join(loaded)
     named = {MANIFEST_FILE}
-    for evidence, entry in sorted(entries.items()):
+    # Reconcile only after the visible records have passed file, origin and run checks.
+    visible = []
+    for evidence in sorted(entries, key=lambda key: (key == COMPACTION_EVIDENCE, key)):
+        entry = entries[evidence]
         if entry.provider != observed[evidence].provider:
             return f"{evidence} names provider {entry.provider}, the plan selected {observed[evidence].provider}"
         if identity_kind(evidence) != "event" and (entry.expected is not None or entry.basis):
@@ -221,8 +224,10 @@ def verify_manifest(trial_directory: Path, trial: TrialIdentity, plan: EvidenceP
         if identity_kind(evidence) == "tool":
             if problem := tool_records_error(records, run_ids=manifest.run_ids, complete=entry.status == "complete"):
                 return f"{evidence}: {problem}"
+            if evidence == VISIBLE and entry.status == "complete":
+                visible = records
         if identity_kind(evidence) == "event":
-            reason = _verify_events(Path(trial_directory), entry, records, run_ids if run_ids is not None else manifest.run_ids, thread_id)
+            reason = _verify_events(Path(trial_directory), entry, records, run_ids if run_ids is not None else manifest.run_ids, thread_id, visible)
             if reason:
                 return reason
     present = {path.name for path in directory.iterdir()}
@@ -290,7 +295,7 @@ def _read_native(trial_directory: Path) -> tuple[list[dict] | None, dict | None]
     return events, state
 
 
-def _verify_events(trial_directory: Path, entry: ManifestEntry, records: list[ObservationRecord], run_ids: tuple[str, ...], thread_id: str | None) -> str | None:
+def _verify_events(trial_directory: Path, entry: ManifestEntry, records: list[ObservationRecord], run_ids: tuple[str, ...], thread_id: str | None, visible: list[ObservationRecord]) -> str | None:
     name = f"{OBSERVATIONS_DIR}/{entry.file}"
     problems = event_ownership_problems(records, run_ids=run_ids, thread_id=thread_id, turns_required=entry.status == "complete")
     if problems:
@@ -305,7 +310,7 @@ def _verify_events(trial_directory: Path, entry: ManifestEntry, records: list[Ob
         return f"{entry.evidence} is complete and {EVENTS_FILE} or {STATE_FILE} cannot be read to confirm it"
     if entry.evidence != COMPACTION_EVIDENCE:
         return f"{entry.evidence} is complete and no source apart from its observer can confirm it"
-    derived = reconcile_compactions(records, compaction_sources(events, state))
+    derived = reconcile_compactions(records, compaction_sources(events, state), visible=visible)
     if not derived.complete:
         return f"{entry.evidence} is complete and the sealed files do not confirm it: {'; '.join(derived.unconfirmed)}"
     if (derived.expected, derived.basis) != (entry.expected, entry.basis):

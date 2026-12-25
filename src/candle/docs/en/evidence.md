@@ -61,6 +61,8 @@ Both observers record hashes and lengths in place of content. They omit argument
 
 Verification checks the run, turn, caller and placement. Complete records also need a response ID, consecutive attempts and a matching call ID for a direct message. A command can carry messages for several calls. If someone replaces the records and recomputes both the manifest and seal, the rows alone cannot expose consistent changes to IDs, attempt assignments or content hashes.
 
+For [compaction](compaction.md), the plan requests `tool_visible_results.v1` as optional evidence when a provider is approved. Its `requested_by` includes `context_compaction.v1`. Only complete entries contribute hashes. Within the run, match by message ID. If the visible message has no ID, its `tool_call_id` must identify one journal result after the issuing `response_id` and before the next use of that call ID. Use each message's own call ID even inside a command.
+
 ## Declare the requirement
 
 The [retry check](../../tasks/system-stable-tool-result/task.yaml) requests both model requests and thread state. Task-level `requires` is reserved for environment capabilities.

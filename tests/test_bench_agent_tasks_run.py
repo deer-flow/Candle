@@ -3323,7 +3323,7 @@ def tool_run(tmp_path_factory):
     spec = _spec(
         declared_lever="summarization.enabled",
         arms={arm: {"config": {"summarization": {"enabled": enabled}}} for arm, enabled in [("control", False), ("treatment", True)]},
-        evidence={"required": list(TOOL_EVIDENCE)},
+        evidence={"required": [*TOOL_EVIDENCE, "context_compaction.v1"]},
     )
     # The compaction removes scripted ids from the conversation, so the script keeps its own position.
     script = {"position": "ledger", "summary": {"text": "SYNTHETIC SUMMARY"}, "turns": [[*steps.values(), {"text": "Done."}]]}
@@ -3514,6 +3514,27 @@ def test_position_state_lacks_what_a_compaction_removed(tool_results):
     assert pairs["returned"][0]["id"] not in state_ids
     assert pairs["clarification"][0]["id"] in state_ids
     assert all(journal["id"] == state["id"] for journal, state in pairs.values() if state is not None)
+
+
+def test_position_compaction_confirms_an_invalid_call_journaled_as_an_envelope(tool_results, tool_records):
+    from candle.core.evidence import canonical_sha256, read_manifest
+    from candle.core.evidence.manifest import open_record_file
+
+    bundle = tool_results.bundles["treatment"]
+    journal, state = tool_results["treatment"]["invalid-arguments"]
+    assert state is None
+    _, visible = tool_records["treatment"]["invalid-arguments"]
+    (message,) = visible.facts["messages"]
+    assert message["message_id"] is None
+    assert canonical_sha256(json.loads(journal["content"])["content"]) == message["content_sha256"] != canonical_sha256(journal["content"])
+    entry = next(item for item in read_manifest(bundle.directory).entries if item.evidence == "context_compaction.v1")
+    with open_record_file(bundle.directory / "observations" / entry.file) as handle:
+        passes = [json.loads(line)["facts"]["source_content_hashes"] for line in handle]
+    index = next(i for i, hashes in enumerate(passes) if message["content_sha256"] in hashes)
+    written = next(i for i, row in enumerate(bundle.events) if row["event_type"] == "llm.tool.result" and row["content"]["id"] == journal["id"])
+    summaries = [i for i, row in enumerate(bundle.events) if row["event_type"] == "middleware:summarize" and row["content"]["action"] == "summary_result"]
+    assert written < summaries[index]
+    assert entry.status == "complete", entry.reason
 
 
 @pytest.mark.parametrize("arm", ["control", "treatment"])
@@ -4387,6 +4408,51 @@ def test_compaction_interrupted_process_never_salvages_complete_evidence(tmp_pat
     assert entry.status in ("missing", "partial") and NOT_CLOSED in entry.reason
     assert entry.expected is None and not entry.basis
     _sealed(directory)
+
+
+def test_compaction_grades_both_arms_when_only_treatment_externalizes_grep(tmp_path: Path):
+    from candle.adapters.deerflow import offline
+    from candle.core.evidence import canonical_sha256, read_manifest
+    from candle.core.evidence.manifest import open_record_file
+
+    settings = {"enabled": True, "trigger": {"type": "messages", "value": 7}, "keep": {"type": "messages", "value": 1}}
+    check = {"id": "externalized", "kind": "python", "fn": "probe:externalized", "requires": ["context_compaction.v1", "conversation_state.v1", "run_events.v1"]}
+    directory = _write_task(tmp_path / "tasks", "big-tool", turns=["Write and grep.", "Answer now."], config={"summarization": settings}, checks=[check])
+    (directory / "probe.py").write_text(
+        """def externalized(ctx):
+    ctx.evidence.get("context_compaction.v1").require()
+    files = [p for p in (ctx.user_data / "outputs").rglob("*") if p.is_file()]
+    return dict(passed=bool(files), fields={"files": len(files)}, detail="")
+""",
+        encoding="utf-8",
+    )
+    spec = _spec(declared_lever="tool_output.externalize_min_chars", arms={arm: {"config": {"tool_output": {"externalize_min_chars": threshold}}} for arm, threshold in (("control", 0), ("treatment", 12000))})
+    workspace = "/mnt/user-data/workspace"
+    log = "\n".join(f"{i:03d} ERROR " + "abcdefghi " * 17 for i in range(95))
+    write = {"tool_calls": [{"name": "write_file", "args": {"description": "synthetic", "path": f"{workspace}/app.txt", "content": log}}]}
+    grep = {"tool_calls": [{"name": "grep", "args": {"description": "synthetic", "pattern": "ERROR", "path": workspace}}]}
+    script = _write_script(tmp_path / "scripts", "big-tool", [[write, grep, {"text": "Found."}], [{"text": "Answer."}]])
+    script.write_bytes(b"position: ledger\nsummary: {text: 'SYNTHETIC SUMMARY'}\n" + script.read_bytes())
+    out = tmp_path / "out"
+    with offline.approved():
+        records = run_experiment(spec, [load_task(directory)], out=out, scripts_dir=script.parent)
+    assert [record.status for record in records] == ["completed", "completed"]
+    for bundle in iter_trials(out):
+        entries = {item.evidence: item for item in read_manifest(bundle.directory).entries}
+        entry = entries["context_compaction.v1"]
+        assert (entry.status, entry.records, entry.expected) == ("complete", 1, 1), entry.reason
+        journal = next(row["content"] for row in bundle.events if row["event_type"] == "llm.tool.result" and row["content"]["name"] == "grep")
+        with open_record_file(bundle.directory / "observations" / entries["tool_visible_results.v1"].file) as handle:
+            (message,) = [m for line in handle for m in json.loads(line)["facts"]["messages"] if m["message_id"] == journal["id"]]
+        with open_record_file(bundle.directory / "observations" / entry.file) as handle:
+            hashes = json.loads(handle.readline())["facts"]["source_content_hashes"]
+        externalized = bundle.record.arm == "treatment"
+        assert [t["kind"] for t in message["transforms"]] == (["externalized"] if externalized else [])
+        assert len(hashes) == 6 and message["content_sha256"] in hashes
+        assert (canonical_sha256(journal["content"]) in hashes) == (not externalized)
+    assert {g.arm: (g.triage, g.passed) for g in grade_output(out)} == {"control": ("behavior", False), "treatment": ("behavior", True)}
+    paired = build_report(out)["paired"]
+    assert paired["pairs"] == paired["discordant"]["treatment_only_count"] == 1
 
 
 @pytest.mark.parametrize(("with_requests", "trigger"), [(False, 100), (True, 3)])

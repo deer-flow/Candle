@@ -9,16 +9,16 @@ means:
 - the run journal writes one ``summary_result`` entry for each completed
   summarization pass, before the host dispatches the compaction;
 - the conversation state holds the summary the last pass produced;
-- the run journal holds the conversation's messages, so the content hash of
-  every message a compaction removed is there before its pass;
+- the journal fixes each message's position. A complete visible tool record
+  can give that same position a second content hash after middleware;
 - the conversation state holds the messages that no compaction removed.
 
 ``compaction_sources`` reads them from a trial's events and state.
 ``reconcile_compactions`` compares the records with them and says what count
 the sources establish and why the records are not confirmed, if they are not.
 A record with the right count and wrong facts is unconfirmed too. Its source
-hashes must be, in order, contents of journal messages written before its
-pass, or of its own run's requests. Across all records a journal message is
+hashes must match, in order, journal entries written before its pass or
+its own run's requests. Across all records a journal message is
 named once at most, and never while the state still holds it. This confirms
 that each source is a message the conversation lost. It cannot confirm which
 pass removed a message when a trial has several compactions, or when something
@@ -40,7 +40,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
@@ -48,6 +48,7 @@ from .contract import canonical_sha256
 from .records import CompactionFacts, ObservationRecord
 
 EVIDENCE = "context_compaction.v1"
+VISIBLE = "tool_visible_results.v1"
 
 # The sources a manifest entry can name in ``basis``. Each can be derived
 # again from a sealed file of the trial.
@@ -74,6 +75,16 @@ class CompactionPass(BaseModel):
     # The hashes of the journal messages this pass can have removed, in journal
     # order: each message written before it, then the later requests of its run.
     candidates: tuple[str, ...] = ()
+    # Later requests appended to candidates cannot name tool results.
+    before: int = 0
+
+
+class _JournalTool(NamedTuple):
+    position: int
+    run_id: str
+    response_id: str | None
+    call_id: str
+    message_id: str | None
 
 
 class CompactionSources(BaseModel):
@@ -83,6 +94,8 @@ class CompactionSources(BaseModel):
     passes: tuple[CompactionPass, ...] = ()
     # The canonical hash of each conversation message the journal holds, in journal order.
     message_hashes: tuple[str, ...] = ()
+    tools: tuple[_JournalTool, ...] = ()
+    remaining_ids: frozenset[str] = frozenset()
     # The canonical hash of each message the conversation state still holds.
     remaining_hashes: tuple[str, ...] = ()
     # The canonical hash of the state's ``summary_text``; ``None`` when the state holds none.
@@ -119,6 +132,9 @@ def compaction_sources(events: Iterable[Mapping[str, Any]] | None, state: Mappin
     found: list[dict[str, Any]] = []
     # ``(run, event type, hash)`` of each conversation message, in journal order.
     messages: list[tuple[str, str, str]] = []
+    tools = []
+    # A call id belongs to its most recent issuing response within the run.
+    issuers: dict[tuple[str, str], str | None] = {}
     if events is None:
         unreadable.append("the run events are missing")
     else:
@@ -132,7 +148,17 @@ def compaction_sources(events: Iterable[Mapping[str, Any]] | None, state: Mappin
                 continue
             run_id = str(event.get("run_id") or "")
             caller = (event.get("metadata") or {}).get("caller") if isinstance(event.get("metadata"), Mapping) else None
-            if kind in _MESSAGE_EVENTS and "content" in content and not str(caller or "").startswith("middleware:"):
+            if kind in _MESSAGE_EVENTS and not str(caller or "").startswith("middleware:"):
+                identifier = content.get("id")
+                identifier = identifier if isinstance(identifier, str) and identifier else None
+                if kind == "llm.ai.response" and isinstance(calls := content.get("tool_calls"), list):
+                    ids = Counter(call["id"] for call in calls if isinstance(call, Mapping) and isinstance(call.get("id"), str))
+                    for call_id, count in ids.items():
+                        issuers[run_id, call_id] = identifier if count == 1 else None
+                if "content" not in content:
+                    continue
+                if kind == "llm.tool.result" and isinstance(call_id := content.get("tool_call_id"), str):
+                    tools.append(_JournalTool(len(messages), run_id, issuers.get((run_id, call_id)), call_id, identifier))
                 messages.append((run_id, kind, canonical_sha256(content["content"])))
             if kind != _JOURNAL_EVENT or content.get("action") != _JOURNAL_ACTION:
                 continue
@@ -142,11 +168,12 @@ def compaction_sources(events: Iterable[Mapping[str, Any]] | None, state: Mappin
             found.append({"run_id": run_id, "thread_id": str(thread) if thread else None, "summarized_message_count": count, "before": len(messages)})
     passes = []
     for item in found:
-        before = item.pop("before")
+        before = item["before"]
         own_requests = [digest for run_id, kind, digest in messages[before:] if run_id == item["run_id"] and kind == _REQUEST_EVENT]
         passes.append(CompactionPass(**item, candidates=(*(digest for _, _, digest in messages[:before]), *own_requests)))
     summary = None
     remaining: list[str] = []
+    remaining_ids = frozenset()
     if state is None:
         unreadable.append("the conversation state is missing")
     else:
@@ -159,28 +186,58 @@ def compaction_sources(events: Iterable[Mapping[str, Any]] | None, state: Mappin
             unreadable.append("the conversation state has missing or malformed messages")
         else:
             remaining = [canonical_sha256(message["content"]) for message in held]
+            remaining_ids = frozenset(message["id"] for message in held if isinstance(message.get("id"), str))
     return CompactionSources(
         passes=tuple(passes),
         message_hashes=tuple(digest for _, _, digest in messages),
+        tools=tuple(tools),
+        remaining_ids=remaining_ids,
         remaining_hashes=tuple(remaining),
         summary_sha256=summary,
         unreadable=tuple(unreadable),
     )
 
 
-def _in_order(wanted: Sequence[str], available: Sequence[str]) -> bool:
-    """Whether ``wanted`` is a subsequence of ``available``."""
-    rest = iter(available)
-    return all(any(item == digest for item in rest) for digest in wanted)
+def _visible_hashes(sources: CompactionSources, records: Sequence[ObservationRecord]) -> dict[int, str]:
+    """One alternative per journal position. A command can return messages for several calls."""
+    by_id = {}
+    by_call = {}
+    for tool in sources.tools:
+        if tool.message_id:
+            by_id.setdefault((tool.run_id, tool.message_id), []).append(tool)
+        if tool.response_id:
+            by_call.setdefault((tool.run_id, tool.response_id, tool.call_id), []).append(tool)
+    matches: dict[int, list[str]] = {}
+    for record in records:
+        identity = record.tool
+        if record.evidence != VISIBLE or identity is None or identity.caller != "lead":
+            continue
+        for message in record.facts.get("messages", ()):
+            call_id, message_id = message["tool_call_id"], message["message_id"]
+            if message_id is not None:
+                found = by_id.get((identity.run_id, message_id), [])
+            else:
+                found = by_call.get((identity.run_id, identity.response_id, call_id), [])
+            if len(found) != 1:
+                continue
+            tool = found[0]
+            if tool.call_id != call_id or (tool.response_id and tool.response_id != identity.response_id):
+                continue
+            matches.setdefault(tool.position, []).append(message["content_sha256"])
+    return {position: hashes[0] for position, hashes in matches.items() if len(hashes) == 1 and hashes[0] != sources.message_hashes[position]}
 
 
-def reconcile_compactions(records: Sequence[ObservationRecord], sources: CompactionSources) -> CompactionReconciliation:
+def reconcile_compactions(records: Sequence[ObservationRecord], sources: CompactionSources, *, visible: Sequence[ObservationRecord] = ()) -> CompactionReconciliation:
     """Compare the observer's records, in order, with what the sources establish."""
     if sources.unreadable:
         return CompactionReconciliation(expected=None, unconfirmed=sources.unreadable)
     expected = len(sources.passes)
     reasons = []
     named: Counter[str] = Counter()
+    alternatives = _visible_hashes(sources, visible) if visible else {}
+    remaining = Counter(sources.remaining_hashes)
+    # Both hashes identify one message. It can be removed only once across all passes.
+    used = {tool.position for tool in sources.tools if tool.position in alternatives and (tool.message_id in sources.remaining_ids or alternatives[tool.position] in remaining)}
     if len(records) != expected:
         reasons.append(f"the run journal reports {expected} completed compaction passes and the observer recorded {len(records)}")
     for index, (record, journal) in enumerate(zip(records, sources.passes), start=1):
@@ -191,12 +248,23 @@ def reconcile_compactions(records: Sequence[ObservationRecord], sources: Compact
         counted = facts.compacted_message_count
         if journal.summarized_message_count is not None and counted != journal.summarized_message_count:
             reasons.append(f"record {index} counts {counted} compacted messages and the run journal counts {journal.summarized_message_count}")
-        if not _in_order(facts.source_content_hashes, journal.candidates):
-            reasons.append(f"record {index} names sources that are not, in order, messages the run journal holds before its pass")
-        named.update(facts.source_content_hashes)
+        rest = enumerate(journal.candidates)
+        for digest in facts.source_content_hashes:
+            for position, original in rest:
+                if position < journal.before and position in alternatives:
+                    if position in used or digest not in (original, alternatives[position]):
+                        continue
+                    used.add(position)
+                elif digest != original:
+                    continue
+                named[original] += 1
+                break
+            else:
+                reasons.append(f"record {index} names sources that are not, in order, messages the run journal holds before its pass")
+                break
     # A removed message is gone from the state, and one journal message is removed once.
     # A state message the journal never recorded counts too, so its twin among the sources is unconfirmed.
-    held, remaining = Counter(sources.message_hashes), Counter(sources.remaining_hashes)
+    held = Counter(sources.message_hashes)
     surplus = sum(max(0, count + remaining[digest] - held[digest]) for digest, count in named.items() if held[digest])
     if surplus:
         reasons.append(f"the records name {surplus} sources that the conversation state still holds or that are named twice")

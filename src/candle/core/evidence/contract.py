@@ -122,7 +122,7 @@ class EvidenceRequirement(BaseModel):
     evidence: str
     required: bool = True
     scope: tuple[Caller, ...] = ("lead",)
-    # Who asked: an evaluator id, or ``designer`` for exploratory evidence.
+    # An evaluator id, another evidence id, or ``designer`` for exploratory evidence.
     requested_by: str
     # A provider name, when more than one approved provider offers the evidence.
     provider: str | None = None

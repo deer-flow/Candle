@@ -24,6 +24,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .compaction import EVIDENCE as COMPACTION
+from .compaction import VISIBLE
 from .contract import CALLERS, Caller, EvidenceRequirement, ProviderDescriptor, canonical_sha256, parse_evidence_id
 from .records import ObservationRecord, caller_kind
 
@@ -187,7 +189,11 @@ def resolve_evidence(requirements: Iterable[EvidenceRequirement], providers: Ite
         names[item.name] = item
     entries: list[ResolvedEvidence] = []
     selected: dict[str, ProviderDescriptor] = {}
-    for want in merge_requirements(requirements):
+    requests = list(requirements)
+    merged = merge_requirements(requests)
+    if any(item.approved and VISIBLE in item.provides for item in catalog) and any(want.evidence == COMPACTION and _choose(want, catalog)[0] for want in merged):
+        merged = merge_requirements([*requests, EvidenceRequirement(evidence=VISIBLE, required=False, requested_by=COMPACTION)])
+    for want in merged:
         chosen, problem = _choose(want, catalog)
         common = {"evidence": want.evidence, "required": want.required, "scope": want.scope, "requested_by": want.requested_by}
         if problem is not None:

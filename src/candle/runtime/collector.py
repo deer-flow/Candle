@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any
 
 from ..core.evidence.compaction import EVIDENCE as COMPACTION
-from ..core.evidence.compaction import CompactionReconciliation, CompactionSources, compaction_sources, event_ownership_problems, reconcile_compactions
+from ..core.evidence.compaction import VISIBLE, CompactionReconciliation, CompactionSources, compaction_sources, event_ownership_problems, reconcile_compactions
 from ..core.evidence.manifest import ManifestEntry, ObservationManifest, observations_dir, open_record_file, record_file_name, write_manifest
 from ..core.evidence.records import CallIdentity, EventIdentity, ObservationRecord, ToolIdentity, TrialIdentity, identity_kind, tool_records_error
 from ..core.evidence.resolve import EvidencePlan, LoadedObserver, check_loaded_observers
@@ -222,14 +222,18 @@ class ObservationCollector:
             for evidence, calls in self._open_tools.items():
                 if calls:
                     self._gaps.setdefault(evidence, []).append(OPEN_TOOL_CALL)
-            for evidence in self._observed:
+            # Check the visible results before using any to confirm a compaction.
+            visible = []
+            for evidence in sorted(self._observed, key=lambda key: key == COMPACTION):
                 records = self._fill_turns(evidence, order)
                 if identity_kind(evidence) == "tool":
                     gaps = self._gaps.setdefault(evidence, [])
                     if problem := tool_records_error(records, run_ids=order, complete=not gaps):
                         gaps.append(problem)
+                    if evidence == VISIBLE and not gaps and self._observed[evidence].provider in self._registrations:
+                        visible = records
                 if evidence == COMPACTION:
-                    reconciliation = reconcile_compactions(records, sources or compaction_sources(None, None))
+                    reconciliation = reconcile_compactions(records, sources or compaction_sources(None, None), visible=visible)
                     gaps = self._gaps.setdefault(evidence, [])
                     if not gateway_exited:
                         gaps.append("the collector closed before the Gateway shut down")

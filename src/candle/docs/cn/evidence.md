@@ -61,6 +61,8 @@ DeerFlow 在执行时记录事件。所有轮次结束后，Candle 导出 `event
 
 校验会核对 Run、轮次、调用方和挂载位置。完整记录还要有响应 ID，尝试序号必须连续。直接返回的消息须与调用 ID 一致，命令可以包含多次调用的消息。如果有人替换记录、更新清单并重新封存，且修改后的 ID、尝试序号或内容摘要仍然自洽，仅靠记录本身无法发现这些改动。
 
+若工具观察器已获批，[压缩](compaction.md)会自动请求可选证据 `tool_visible_results.v1`，其 `requested_by` 包含 `context_compaction.v1`。只有完整记录才提供额外的哈希。同一 Run 内按消息 ID 匹配。可见消息还没有 ID 时，按它的 `tool_call_id` 在发起调用的响应（`response_id`）之后、该调用 ID 再次使用之前查找日志结果，且必须唯一。命令中的每条消息也用各自的调用 ID。
+
 ## 声明需求
 
 [重试检查](../../tasks/system-stable-tool-result/task.yaml)同时声明模型请求与会话状态。任务顶层的 `requires` 用于声明环境能力。
