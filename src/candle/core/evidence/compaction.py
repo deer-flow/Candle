@@ -275,9 +275,16 @@ def _assignment_problem(sources: CompactionSources, alternatives: dict[int, str]
             candidates.setdefault(digest, []).append(i)
             if i < deadlines.get(digest, 0) or (message.kind == _REQUEST_EVENT and (message.run_id, digest) in requests):
                 competing.update(hashes)
-    # An injected state copy matters only if it could occupy a source's position.
-    wanted: list[tuple[int | None, str]] = list(removed)
-    wanted.extend((None, digest) for key, digest in sources.remaining if key not in reserved and digest in competing)
+    # An injected state copy matters only if it could occupy a source's position,
+    # or push another copy onto one. Follow the hashes that share a position.
+    copies = [digest for key, digest in sources.remaining if key not in reserved]
+    pending = competing.intersection(copies)
+    linked = set(pending)
+    while pending:
+        shared = {digest for i in candidates[pending.pop()] for digest in (messages[i].digest, alternatives.get(i, messages[i].digest))}
+        pending |= shared.intersection(copies) - linked
+        linked |= pending
+    wanted: list[tuple[int | None, str]] = [*removed, *((None, digest) for digest in copies if digest in linked)]
 
     def order(position: int) -> tuple[int, int]:
         return messages[position].order

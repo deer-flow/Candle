@@ -5846,6 +5846,8 @@ def _check_compaction_close_and_replay(directory, journal, visible, passes, held
         pytest.param([("a", "x"), ["x"], ("late", "x")], [(None, "late"), (None, "late")], 1, True, id="late-echo"),
         pytest.param([("raw", "x"), ["raw"]], [(None, "x")], 1, False, id="competing-visible"),
         pytest.param([("raw", "x"), ["x"]], [(None, "raw")], 1, False, id="competing-raw"),
+        pytest.param([("x", "y"), ("y", "z"), ["x"]], [(None, "y"), (None, "z")], 1, False, id="competing-indirectly"),
+        pytest.param([("x", "y"), ("y", "z"), ("q", "z"), ["x"]], [(None, "y"), (None, "z")], 1, True, id="room-for-all"),
         pytest.param([("x", "x"), ["x"]], [(1, "changed")], 1, False, id="same-id"),
         pytest.param([("a", "first"), ("b", "second"), ["second", "first"]], [], 1, False, id="reversed-responses"),
         pytest.param([("x", "y"), ["y"]], [], 0, False, id="zero"),
