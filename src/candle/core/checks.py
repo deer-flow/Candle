@@ -27,6 +27,7 @@ from .bundle import (
     user_data_path,
 )
 from .evidence import NATIVE_EVIDENCE, EvidencePlan, EvidenceReader, EvidenceView, ObservationRecord, TrialIdentity, identity_kind
+from .evidence.records import tool_records_error
 from .repository import host_configured
 from .spec import CheckSpec, TaskSpec, seed_name_problems
 
@@ -632,6 +633,11 @@ class _FixtureReader(EvidenceReader):
                 rows = tuple(ObservationRecord.model_validate(row) for row in data[name])
                 if any(row.trial != identity or row.evidence != name or row.seq != seq for seq, row in enumerate(rows, 1)):
                     raise ValueError("invalid fixture identity or sequence")
+                if identity_kind(name) == "tool":
+                    if any(row.tool.caller != "lead" for row in rows):
+                        raise ValueError("tool fixtures require a lead caller")
+                    if problem := tool_records_error(rows, run_ids=None, complete=True):
+                        raise ValueError(problem)
                 # A fixture of event evidence stands for a confirmed count: its rows are all there were.
                 expected = len(rows) if identity_kind(name) == "event" else None
                 self._cache[name] = EvidenceView(evidence=name, status="available", complete=True, records=rows, expected=expected)

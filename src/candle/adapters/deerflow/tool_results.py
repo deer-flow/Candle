@@ -59,14 +59,16 @@ def _run_id(request: Any) -> str | None:
     return str(value) if value else None
 
 
-def _response_id(request: Any) -> str | None:
-    """The newest AI message that made this call. A provider may reuse the call id in every response."""
+def _response(request: Any) -> tuple[str | None, bool]:
+    """The issuing response and whether the call id is ambiguous within it."""
     state = request.state
     messages = state.get("messages") if isinstance(state, Mapping) else getattr(state, "messages", None)
     for message in reversed(messages or ()):
-        if isinstance(message, AIMessage) and any(call.get("id") == request.tool_call["id"] for call in message.tool_calls):
-            return message.id or None
-    return None
+        if isinstance(message, AIMessage):
+            matches = sum(call.get("id") == request.tool_call["id"] for call in message.tool_calls)
+            if matches:
+                return message.id or None, matches > 1
+    return None, False
 
 
 class ToolResultObserver(AgentMiddleware):
@@ -81,7 +83,10 @@ class ToolResultObserver(AgentMiddleware):
         if active is None:
             return None
         try:
-            run_id, response_id = _run_id(request), _response_id(request)
+            run_id = _run_id(request)
+            response_id, ambiguous = _response(request)
+            if ambiguous:
+                active.note_gap(self.evidence, "a tool call id occurs twice in one response")
             if run_id is None or response_id is None:
                 # Without both, calls that share an id cannot be told apart.
                 active.note_gap(self.evidence, "a tool call does not identify its run and response")

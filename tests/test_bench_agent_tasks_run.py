@@ -3300,7 +3300,8 @@ def tool_run(tmp_path_factory):
         "long-source": call("write_file", path=f"{outputs}/long.txt", content="\n".join(f"line {i} {'x' * 190}" for i in range(90))),
         "error-text": call("ls", path=f"{outputs}/missing"),
         "invalid-arguments": call("ls"),
-        "unknown-tool": call("no_such_tool"),
+        # A Unicode line separator inside the name is still part of one JSONL record.
+        "unknown-tool": call("oops\u2028no_such_tool"),
         "refused-write": call("write_file", path=note, content="final"),
         # present_files answers a ValueError itself; a home that does not exist is a RuntimeError.
         "raised": call("present_files", filepaths=["~no-such-user-candle/note.txt"]),
@@ -3365,6 +3366,9 @@ def tool_records(tool_run):
         raw, visible = ({tool_run.calls[r.tool.tool_call_id]: r for r in view.records} for view in views)
         assert (len(raw), len(visible)) == tuple(len(view.records) for view in views)
         assert list(visible) == list(tool_run.calls.values())
+        assert set(raw) == set(visible) - {"refused-write"}
+        for record in raw.values():
+            assert all(message["tool_call_id"] == record.tool.tool_call_id for message in record.facts["messages"])
         records[bundle.record.arm] = {call: (raw.get(call), visible[call]) for call in visible}
     return records
 
@@ -3532,6 +3536,8 @@ def test_position_raw_record_is_what_came_back_before_middleware(tool_results, t
 
 
 def test_position_raw_record_tells_a_refused_call_from_one_that_failed(tool_results, tool_records):
+    from candle.core.evidence import canonical_sha256
+
     # A middleware refused the write, so nothing came back from the tool. The visible record is there.
     assert tool_records["control"]["refused-write"][0] is None
     # The tool node answers these inside TOOL_RAW, without running a tool: a raw record is no proof of a run.
@@ -3539,7 +3545,8 @@ def test_position_raw_record_tells_a_refused_call_from_one_that_failed(tool_resu
         raw, _ = tool_records["control"][call]
         (message,) = raw.facts["messages"]
         assert (raw.facts["outcome"], message["message_id"], message["status"], message["stamp"]) == ("returned", None, "error", None)
-        assert message["chars"] == len(tool_results["control"][call][1]["content"])
+        content = tool_results["control"][call][1]["content"]
+        assert (message["chars"], message["content_sha256"]) == (len(content), canonical_sha256(content))
 
 
 def test_position_clarification_is_answered_inside_the_raw_position(tool_results, tool_records):

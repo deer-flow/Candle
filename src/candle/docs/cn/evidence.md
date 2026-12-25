@@ -27,7 +27,7 @@ DeerFlow 在执行时记录事件。所有轮次结束后，Candle 导出 `event
 | 日志，`on_tool_end` | 中间件处理结果之前。`read_file` 自行标记结果。`str_replace` 自行处理缺少路径的情况，返回未标记的错误 | 最终状态或会话保留的内容 |
 | 日志，模型请求 | `ls` 缺少路径、工具不存在、写前未读被拦截或 `present_files` 抛出异常时，请求中的结果带状态标记，正文外包一层 JSON | 工具是否执行 |
 | 日志，根图输出 | 测试中，`ask_clarification` 结束本轮，不再请求模型。问题是带状态标记的纯文本 | 后续模型会看到什么 |
-| `state.json` | 最后一次 Run 之后的会话。内容已经过处理，带状态标记 | 原始返回，以及被压缩移除的消息 |
+| `state.json` | 最后一次 Run 之后的会话。已处理的内容和已有的状态标记 | 原始返回，以及被压缩移除的消息 |
 
 状态标记指 `additional_kwargs.deerflow_tool_meta.status`。`ls` 查询不存在的目录时，两个文件都显示 `status: success`，只有会话状态中的标记为 `error`。成功读取的文件内容也可能以 `Error:` 开头。
 
@@ -41,22 +41,25 @@ DeerFlow 在执行时记录事件。所有轮次结束后，Candle 导出 `event
 
 ### 读取工具结果记录
 
-两种证据使用同一种记录结构，只保存摘要、长度和标签，不保存正文、参数或异常文本。
+两个观察器都用摘要和长度代替正文，省略参数和异常文本。它们信任工具和宿主提供的 ID 和标签只用作标识。如果把秘密写成符合格式的 ID 或标签，记录中仍会保留它。
 
 | 调用 | `tool_raw_results.v1` | `tool_visible_results.v1` |
 | --- | --- | --- |
-| 工具正常返回 | `returned`，通常 `stamp: null` | `returned`，带最终状态标记和变换记录 |
+| 工具正常返回 | `returned`，通常 `stamp: null` | `returned`，如有状态标记和变换记录则一并保留 |
 | 工具抛出异常 | `raised` 和异常类名 | `returned`，消息的 `source` 为 `exception` |
 | 参数无效或工具不存在，由工具节点应答 | `returned`，`status: error`，但没有工具运行过 | `returned`，带错误标记 |
 | `ask_clarification`，由内层中间件应答 | `returned`，`command`，`stamp: null`，但没有工具运行过 | `returned`，同一条消息，带成功标记 |
 | 外层中间件拒绝调用 | 没有记录 | `returned`，带错误标记 |
 | 中断或取消 | 调用到达此处时为 `interrupted` | `interrupted` |
 
-- `tool` 身份包含 Run、轮次、调用方、`response_id`、`tool_call_id`、`attempt` 和挂载位置。供应商可能在每次响应中重复使用同一个 `tool_call_id`，因此要同时用 `response_id` 和 `tool_call_id` 关联。
-- 消息还没有 ID 时，`message_id` 为空：调用被拒、抛出异常、参数无效或工具不存在。会话稍后才分配这个 ID。
+- 在同一 Run、同一调用方内，用 `response_id` 和 `tool_call_id` 一起关联。不同响应可以复用调用 ID，同一响应中重复的调用 ID 会导致记录缺口。
+- `attempt` 从 1 开始，按同一次调用到达该挂载位置的次数编号。并行执行时，结束顺序可能不同。`seq` 按写入顺序编号。
+- 消息还没有 ID 时，`message_id` 为空。调用被拒、抛出异常、参数无效或工具不存在时，会话稍后才分配这个 ID。
 - `stamp` 为空表示没有状态标记，不能当作成功。
 - `result` 说明返回的是消息、命令还是列表。`other` 表示记录无法描述的值。
 - `complete` 表示观察器已挂载且没有记录缺口，调用次数没有其他来源可以确认。某次调用没有结束记录时，证据为部分完整。
+
+校验会核对 Run、轮次、调用方和挂载位置。完整记录还要有响应 ID，尝试序号必须连续。直接返回的消息须与调用 ID 一致，命令可以包含多次调用的消息。如果有人替换记录、更新清单并重新封存，且修改后的 ID、尝试序号或内容摘要仍然自洽，仅靠记录本身无法发现这些改动。
 
 ## 声明需求
 

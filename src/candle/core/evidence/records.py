@@ -109,6 +109,7 @@ class EventIdentity(BaseModel):
 
 
 ToolPlacement = Literal["tool_raw", "tool_visible"]
+OpaqueId = Annotated[str, Field(min_length=1, max_length=512, pattern=r"^\S+$")]
 
 
 class ToolIdentity(BaseModel):
@@ -123,13 +124,17 @@ class ToolIdentity(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    run_id: str | None = None
-    turn: int | None = Field(default=None, ge=1)
+    run_id: str | None = Field(default=None, min_length=1)
+    turn: int | None = Field(default=None, ge=1, strict=True)
     caller: str = Field(min_length=1)
-    response_id: str | None = Field(default=None, min_length=1)
-    tool_call_id: str = Field(min_length=1)
-    attempt: int = Field(ge=1)
+    response_id: OpaqueId | None = None
+    tool_call_id: OpaqueId
+    attempt: int = Field(ge=1, strict=True)
     placement: ToolPlacement
+
+    def attempt_key(self) -> ToolIdentity:
+        """The same call before and after the collector fills its turn."""
+        return self.model_copy(update={"turn": None, "attempt": 1})
 
     @model_validator(mode="after")
     def _known_caller(self) -> ToolIdentity:
@@ -220,8 +225,7 @@ class CompactionFacts(BaseModel):
         return self
 
 
-# A tool can write any value into a result's metadata. A label is an
-# identifier, so text in its place is refused and never recorded.
+# Tools and the host supply opaque labels. New labels need no schema change.
 Label = Annotated[str, Field(pattern=r"^[A-Za-z0-9_.:-]{1,80}$")]
 
 
@@ -258,8 +262,8 @@ class ToolMessageFact(BaseModel):
     # call, an exception, invalid arguments or an unknown tool. The conversation
     # gives it one later, so such a record is joined to the state by its
     # response and tool-call ids.
-    message_id: str | None
-    tool_call_id: str
+    message_id: OpaqueId | None
+    tool_call_id: OpaqueId
     name: str | None
     chars: int = Field(ge=0)
     # ``contract.canonical_sha256`` of the content, as compaction records use.
@@ -308,6 +312,8 @@ class ToolResultFacts(BaseModel):
             raise ValueError("a raised outcome, and no other, names its exception class")
         if (self.outcome == "returned") != (self.result is not None):
             raise ValueError("a returned outcome, and no other, says what was returned")
+        if self.result == "message" and (len(self.messages) != 1 or self.other_messages):
+            raise ValueError("a direct tool result holds exactly one tool message")
         if (self.messages or self.other_messages) and self.result in (None, "other"):
             raise ValueError("only a message, a command or a list holds messages")
         return self
@@ -363,6 +369,36 @@ class ObservationRecord(BaseModel):
         if shape is not None:
             shape.model_validate(self.facts)
         return self
+
+
+def tool_records_error(records: Sequence[ObservationRecord], *, run_ids: Sequence[str] | None, complete: bool) -> str | None:
+    """Check available run bindings even after salvage. Fixtures have no external run order."""
+    turns = dict(enumerate(run_ids or (), 1))
+    runs = {run: turn for turn, run in turns.items()}
+    if len(turns) != len(runs):
+        return "duplicate run in the run order"
+    attempts: dict[ToolIdentity, list[int]] = {}
+    for record in records:
+        tool = record.tool
+        assert tool is not None
+        run, turn = tool.run_id, tool.turn
+        if complete and (run is None or turn is None):
+            return "a complete tool record must identify its run and turn"
+        if run_ids is not None and ((run is not None and run not in runs) or (turn is not None and turn not in turns)):
+            return "tool run and turn outside the trial"
+        if run and turn and (runs.setdefault(run, turn) != turn or turns.setdefault(turn, run) != run):
+            return "inconsistent tool run and turn"
+        if not complete:
+            continue
+        if tool.response_id is None:
+            return "a complete tool record must identify its response"
+        if record.facts.get("result") == "message" and record.facts["messages"][0]["tool_call_id"] != tool.tool_call_id:
+            return "the returned message has a different tool_call_id"
+        attempts.setdefault(tool.attempt_key(), []).append(tool.attempt)
+    # Attempts are assigned on entry, records are written on return.
+    if any(sorted(group) != list(range(1, len(group) + 1)) for group in attempts.values()):
+        return "tool attempts must start at 1 without gaps or duplicates"
+    return None
 
 
 def sha256_text(text: str) -> str:
@@ -456,20 +492,32 @@ def model_request_facts(
 
 
 def _tool_message_fact(message: Any) -> ToolMessageFact:
-    kwargs = message.additional_kwargs or {}
+    if isinstance(message, Mapping):
+        # LangGraph accepts message dictionaries inside Command updates.
+        kwargs = {**message, **message.get("additional_kwargs", {})}
+        message_id, call_id, name = message.get("id"), message["tool_call_id"], message.get("name")
+        content, status = message["content"] or "", kwargs.get("status", "success")
+    else:
+        kwargs = message.additional_kwargs or {}
+        message_id, call_id, name = message.id, message.tool_call_id, message.name
+        content, status = message.content, message.status
     # Read as they are: a stamp or a trail of another shape fails validation
     # and becomes a gap. It must not read as a result without one.
     stamp = kwargs.get("deerflow_tool_meta")
     if stamp is not None:
         stamp = ToolStamp(status=stamp["status"], error_type=stamp.get("error_type"), source=stamp.get("source"))
-    transforms = tuple(ToolTransform(kind=item["kind"], by=item.get("by"), version=item.get("version"), source_sha256=item.get("source_sha256")) for item in kwargs.get("deerflow_tool_transforms") or ())
+    trail = kwargs.get("deerflow_tool_transforms", [])
+    # Never consume an iterator belonging to the caller.
+    if not isinstance(trail, list) or not all(isinstance(item, dict) for item in trail):
+        raise ValueError("a tool transform trail must be a list of objects")
+    transforms = tuple(ToolTransform(kind=item["kind"], by=item.get("by"), version=item.get("version"), source_sha256=item.get("source_sha256")) for item in trail)
     return ToolMessageFact(
-        message_id=message.id or None,
-        tool_call_id=message.tool_call_id,
-        name=message.name,
-        chars=len(_content_text(message.content)),
-        content_sha256=canonical_sha256(message.content),
-        status=message.status,
+        message_id=message_id,
+        tool_call_id=call_id,
+        name=name,
+        chars=len(_content_text(content)),
+        content_sha256=canonical_sha256(content),
+        status=status,
         stamp=stamp,
         transforms=transforms,
     )
@@ -509,5 +557,5 @@ def tool_result_facts(result: Any) -> ToolResultFacts:
         else:
             return ToolResultFacts(outcome="returned", result="other")
     kind = "list" if listed else "message" if messages and messages[0] is result else "command"
-    tools = [message for message in messages if _role(message) == "tool" and hasattr(message, "tool_call_id")]
+    tools = [message for message in messages if (message.get("role", message.get("type")) if isinstance(message, Mapping) else _role(message)) == "tool"]
     return ToolResultFacts(outcome="returned", result=kind, messages=tuple(_tool_message_fact(message) for message in tools), other_messages=len(messages) - len(tools))

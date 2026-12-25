@@ -5677,6 +5677,7 @@ def test_tool_records_refuse_another_identity_placement_and_unknown_facts(tmp_pa
         {"tool": None, "call": call},
         {"evidence": _VISIBLE},
         {"evidence": "model_requests.v1"},
+        *({"facts": {**row["facts"], "messages": messages}} for messages in ([], [message, message])),
         *({"tool": {**row["tool"], **change}} for change in ({"attempt": 0}, {"tool_call_id": ""}, {"caller": "subagent:"}, {"placement": "tool_visible"}, {"placement": "model_physical"}, {"logical_call": 1})),
         *({"facts": {**row["facts"], **change}} for change in ({"content": "ok"}, {"outcome": "raised"}, {"outcome": "interrupted"}, {"exception": "ValueError"}, {"result": None}, {"result": "other"})),
         *({"facts": {**row["facts"], "messages": [{**message, **change}]}} for change in ({"content": "ok"}, {"content_sha256": "ok"}, {"stamp": {"status": "a text, not a status"}}, {"stamp": {"status": "error", "detail": "x"}})),
@@ -5687,12 +5688,27 @@ def test_tool_records_refuse_another_identity_placement_and_unknown_facts(tmp_pa
             evidence.ObservationRecord.model_validate(row | change)
 
 
+@pytest.mark.parametrize("bad", ["private answer", "id\n", "x" * 1024], ids=["text", "newline", "long"])
+def test_tool_ids_are_bounded_and_opaque(bad):
+    for field in ("response_id", "tool_call_id"):
+        with pytest.raises(ValueError):
+            _tool_identity(**{field: bad})
+    for field in ("id", "tool_call_id"):
+        with pytest.raises(ValueError):
+            evidence.tool_result_facts(_tool_message(**{field: bad}))
+
+
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
         ({"turn": 2}, "run and turn"),
         ({"turn": None}, "run and turn"),
         ({"run_id": "run-other"}, "run and turn"),
+        ({"response_id": None}, "response"),
+        ({"response_id": "ai-2"}, "attempt"),
+        ({"attempt": 17}, "attempt"),
+        ({"attempt": True}, "is not an observation record"),
+        ({"tool_call_id": "call_1"}, "tool_call_id"),
         ({"caller": "subagent:general"}, "outside the planned scope"),
         ({"placement": "tool_visible"}, "is not an observation record"),
     ],
@@ -5708,9 +5724,11 @@ def test_manifest_verification_binds_tool_records_to_run_turn_caller_and_placeme
     assert "was changed" in evidence.verify_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
     evidence.restamp_manifest(tmp_path)
     assert reason in evidence.verify_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
+    with pytest.raises(evidence.EvidenceIntegrityError, match=reason):
+        evidence.open_evidence(tmp_path, _TRIAL, plan, [_RAW])
 
 
-def test_tool_records_with_a_tampered_hash_do_not_verify(tmp_path: Path):
+def test_original_manifest_detects_a_changed_tool_content_hash(tmp_path: Path):
     plan = _tool_plan()
     _collect_tools(tmp_path, plan)
     path = tmp_path / f"observations/{_VISIBLE}.jsonl"
@@ -5730,8 +5748,9 @@ def test_a_probe_fixture_of_tool_evidence_is_checked_like_a_record(tmp_path: Pat
     view = _FixtureReader(tmp_path, "t", check, {_RAW: [row]}).get(_RAW)
     # A tool result has no count from other sources, so no expected count is made up.
     assert (view.state, view.expected, len(view.records)) == ("complete", None, 1)
-    with pytest.raises(ValueError):
-        _FixtureReader(tmp_path, "t", check, {_RAW: [{**row, "tool": {**row["tool"], "placement": "tool_visible"}}]})
+    for change in ({"placement": "tool_visible"}, {"caller": "subagent:foreign"}, {"run_id": None}, {"turn": None}, {"response_id": None}, {"attempt": 2}):
+        with pytest.raises(ValueError):
+            _FixtureReader(tmp_path, "t", check, {_RAW: [{**row, "tool": {**row["tool"], **change}}]})
 
 
 def test_collector_binds_tool_records_to_the_plan(tmp_path: Path):
@@ -5744,9 +5763,63 @@ def test_collector_binds_tool_records_to_the_plan(tmp_path: Path):
         (_RAW, "fixture:other", _tool_identity(), "planned from"),
         (_RAW, provider, _tool_identity(caller="subagent:general"), "planned scope"),
         (_RAW, provider, _tool_identity(_VISIBLE), "is taken at"),
+        (_RAW, provider, _tool_identity(attempt=17), "open"),
+        (_RAW, provider, _tool_identity(), "open"),  # Already recorded.
     ):
         with pytest.raises(ValueError, match=reason):
             collector.record_tool(item, name, identity, facts)
+
+
+@pytest.mark.parametrize("wrong", [{"turn": 23}, {"run_id": "foreign"}])
+def test_tool_run_contradictions_are_gaps_and_refused_even_in_partial_files(tmp_path: Path, wrong):
+    plan = _tool_plan(_RAW)
+    collector = _collect_tools(tmp_path, plan, close=False)
+    opened = collector.open_tool_call(_RAW, _tool_identity(**wrong))
+    collector.record_tool(_RAW, plan.observed()[0].provider, opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+    assert collector.close(["run-01"]).entries[0].status == "partial"
+    assert "run and turn" in evidence.verify_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
+
+
+def test_tool_call_with_a_mismatched_direct_return_keeps_both_ids_as_partial(tmp_path: Path):
+    plan = _tool_plan(_RAW)
+    collector = _collect_tools(tmp_path, plan, close=False)
+    opened = collector.open_tool_call(_RAW, _tool_identity())
+    facts = evidence.tool_result_facts(_tool_message(tool_call_id="other"))
+    collector.record_tool(_RAW, plan.observed()[0].provider, opened, facts.model_dump(mode="json"))
+    collector.close(["run-01"])
+    (view,) = _tool_views(tmp_path, plan)
+    row = view.records[-1]
+    assert (view.state, row.tool.tool_call_id, row.facts["messages"][0]["tool_call_id"]) == ("partial", "call_0", "other")
+
+
+def test_tool_attempts_ignore_the_filled_turn_and_can_finish_out_of_order(tmp_path: Path):
+    plan = _tool_plan(_RAW)
+    collector = _collect_tools(tmp_path, plan, close=False)
+    first = collector.open_tool_call(_RAW, _tool_identity())
+    second = collector.open_tool_call(_RAW, _tool_identity(turn=1))
+    for opened in (second, first):
+        collector.record_tool(_RAW, plan.observed()[0].provider, opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+    collector.close(["run-01"])
+    (view,) = _tool_views(tmp_path, plan)
+    assert view.complete and [r.tool.attempt for r in view.records] == [1, 1, 3, 2]
+
+
+@pytest.mark.parametrize("salvage", [True, False])
+def test_tool_jsonl_has_only_physical_line_breaks(tmp_path: Path, salvage):
+    plan = _tool_plan(_RAW)
+    collector = collector_module.ObservationCollector(tmp_path, _TRIAL, plan)
+    collector.register(plan.observers[0])
+    name = "a\u2028b\u2029c\u0085d"
+    for _ in range(2):
+        opened = collector.open_tool_call(_RAW, _tool_identity())
+        collector.record_tool(_RAW, plan.observed()[0].provider, opened, evidence.tool_result_facts(_tool_message(name=name)).model_dump(mode="json"))
+    if salvage:
+        collector_module.salvage_manifest(tmp_path, _TRIAL, plan, run_ids=("run-01",))
+    else:
+        collector.close(["run-01"])
+    (view,) = _tool_views(tmp_path, plan)
+    assert view.complete == (not salvage)
+    assert [r.facts["messages"][0]["name"] for r in view.records] == [name, name]
 
 
 def test_a_tool_call_without_a_record_never_leaves_complete_evidence(tmp_path: Path):
@@ -5771,6 +5844,24 @@ def test_salvaged_tool_records_are_kept_up_to_the_damage_and_never_complete(tmp_
         assert (view.state, view.reason, len(view.records)) == ("partial", collector_module.NOT_CLOSED, 2)
 
 
+@pytest.mark.deerflow
+def test_parent_salvages_the_run_order_with_only_tool_evidence(tmp_path: Path):
+    from candle.runtime.process import _finish
+
+    plan = synthetic.write_plan(tmp_path, load_tasks([SALES]))
+    plan.evidence_plan = _tool_plan(_RAW)
+    write_json(tmp_path / EXPERIMENT_FILE, plan)
+    directory = synthetic.write_trial(tmp_path, task_id=SALES, events=synthetic.delivery_events("go", []), seal=False)
+    record = TrialBundle(directory).record
+    trial = _TRIAL.model_copy(update={"execution_id": plan.execution_id, "task_id": SALES})
+    collector = collector_module.ObservationCollector(directory, trial, plan.evidence_plan)
+    opened = collector.open_tool_call(_RAW, _tool_identity(run_id=record.run_ids[0]))
+    collector.record_tool(_RAW, plan.evidence_plan.observed()[0].provider, opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+    _finish(tmp_path, directory, {}, record)
+    assert evidence.read_manifest(directory).run_ids == tuple(record.run_ids)
+    assert verify_seal(tmp_path, directory, plan) is None
+
+
 def test_parallel_tool_calls_keep_attempts_and_a_gapless_sequence(tmp_path: Path):
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
@@ -5783,7 +5874,8 @@ def test_parallel_tool_calls_keep_attempts_and_a_gapless_sequence(tmp_path: Path
         barrier.wait()
         # Four calls of one response, each run twice.
         opened = collector.open_tool_call(_RAW, _tool_identity(response_id="ai-3", tool_call_id=f"call_{index % 4}"))
-        collector.record_tool(_RAW, "fixture:tool-raw-results", opened, evidence.tool_result_facts(_tool_message()).model_dump(mode="json"))
+        message = _tool_message(tool_call_id=opened.tool_call_id)
+        collector.record_tool(_RAW, "fixture:tool-raw-results", opened, evidence.tool_result_facts(message).model_dump(mode="json"))
         return opened.attempt
 
     with ThreadPoolExecutor(8) as pool:
@@ -5791,7 +5883,17 @@ def test_parallel_tool_calls_keep_attempts_and_a_gapless_sequence(tmp_path: Path
     collector.close(["run-01"])
     (view,) = _tool_views(tmp_path, plan)
     assert view.complete and [r.seq for r in view.records] == list(range(1, 11))
+    assert all(r.facts["messages"][0]["tool_call_id"] == r.tool.tool_call_id for r in view.records)
     assert sorted((r.tool.tool_call_id, r.tool.attempt) for r in view.records[2:]) == [(f"call_{index}", attempt) for index in range(4) for attempt in (1, 2)]
+
+
+def test_tool_labels_from_a_newer_host_are_preserved():
+    stamp = {"status": "error", "error_type": "NewError", "source": "new.source"}
+    trail = [{"kind": "new-kind", "by": "Future:Middleware"}]
+    message = _tool_message(additional_kwargs={"deerflow_tool_meta": stamp, "deerflow_tool_transforms": trail})
+    (fact,) = evidence.tool_result_facts(message).messages
+    assert fact.stamp.model_dump() == stamp
+    assert [item.model_dump(exclude_none=True) for item in fact.transforms] == trail
 
 
 @pytest.mark.deerflow
@@ -5872,6 +5974,75 @@ def tool_graph(tmp_path: Path):
 
 def _outcomes(view: evidence.EvidenceView) -> list[tuple]:
     return sorted((r.tool.tool_call_id, r.tool.attempt, r.facts["outcome"], r.facts["exception"]) for r in view.records)
+
+
+@pytest.mark.deerflow
+def test_tool_command_dictionaries_are_the_messages_that_reach_state(tool_graph):
+    from langchain_core.messages import ToolMessage
+    from langchain_core.tools import tool
+    from langgraph.types import Command
+
+    @tool
+    def give():
+        """Return tool messages as dictionaries."""
+        return Command(update={"messages": [{"role": "tool", "name": "give", "tool_call_id": "a", "content": "ok"}, {"type": "tool", "tool_call_id": "b", "content": "failed", "status": "error"}]})
+
+    agent = tool_graph.build([give], ("give", "a"))
+    with collector_module.activate(tool_graph.collector):
+        state = agent.invoke({"messages": [("user", "go")]}, **tool_graph.options)
+    messages = [m for m in state["messages"] if isinstance(m, ToolMessage)]
+    assert [m.tool_call_id for m in messages] == ["a", "b"]
+    for view in tool_graph.read():
+        (record,) = view.records
+        assert view.complete and record.facts["other_messages"] == 0
+        assert [(m["tool_call_id"], m["name"], m["content_sha256"], m["status"], m["stamp"]) for m in record.facts["messages"]] == [(m.tool_call_id, m.name, evidence.canonical_sha256(m.content), m.status, None) for m in messages]
+
+
+@pytest.mark.deerflow
+def test_tool_observers_flag_two_different_calls_with_one_id_in_a_response(tool_graph):
+    from langchain_core.tools import tool
+
+    @tool
+    def one() -> str:
+        """First call."""
+        return "one"
+
+    @tool
+    def two() -> str:
+        """Second call."""
+        return "two"
+
+    agent = tool_graph.build([one, two], ("one", "a"), ("two", "a"))
+    with collector_module.activate(tool_graph.collector):
+        state = agent.invoke({"messages": [("user", "go")]}, **tool_graph.options)
+    assert {m.content for m in state["messages"] if m.type == "tool"} == {"one", "two"}
+    for view in tool_graph.read():
+        assert view.state == "partial" and len(view.records) == 2
+
+
+@pytest.mark.deerflow
+def test_tool_observer_refuses_malformed_trails_without_consuming_them(tool_graph):
+    import asyncio
+
+    from langchain_core.messages import AIMessage, ToolMessage
+
+    from candle.adapters.deerflow import tool_results
+
+    def trail():
+        yield {"kind": "sanitized", "by": "Sanitizer", "version": "1"}
+        raise asyncio.CancelledError
+
+    raw = tool_results.ToolResultObserver(tool_results.raw_descriptor())
+    ai = AIMessage(content="", id="ai-1", tool_calls=[{"id": "a", "name": "x", "args": {}}])
+    request = SimpleNamespace(tool_call=ai.tool_calls[0], state={"messages": [ai]}, runtime=SimpleNamespace(context={"run_id": "run-01"}))
+    items = trail()
+    with collector_module.activate(tool_graph.collector):
+        for value in (False, 0, "", {}, items):
+            message = ToolMessage(content="ok", tool_call_id="a", additional_kwargs={"deerflow_tool_transforms": value})
+            assert raw.wrap_tool_call(request, lambda _: message) is message
+    assert next(items)["kind"] == "sanitized"
+    raw_view, _ = tool_graph.read()
+    assert raw_view.state == "partial" and not raw_view.records
 
 
 @pytest.mark.deerflow

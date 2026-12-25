@@ -27,7 +27,7 @@ DeerFlow records events during execution. Candle exports `events.jsonl` and `run
 | Journal, `on_tool_end` | Before middleware processes the result. `read_file` stamps its own result. `str_replace` handles a missing path and returns an unstamped error | Final status or retained content |
 | Journal, model request | For `ls` without a path, an unknown tool, a write blocked by read-before-write or a `present_files` exception, the request carries a stamped JSON envelope | Whether the tool ran |
 | Journal, root graph output | In this test, `ask_clarification` ends the turn without another model request. The stamped question is plain text | What a later model would see |
-| `state.json` | The thread after the last run. Processed content with the stamp | The raw return, or a message that a compaction removed |
+| `state.json` | The thread after the last run. Processed content and any stamp present | The raw return, or a message that a compaction removed |
 
 The stamp is `additional_kwargs.deerflow_tool_meta.status`. For `ls` on a missing directory, both files say `status: success` and only the state stamp says `error`. A successful read can also start with `Error:`.
 
@@ -41,22 +41,25 @@ With default settings, the test's `grep` result exceeds 12,000 characters. The j
 
 ### Read a tool-result record
 
-Both evidences share one record shape. It holds hashes, lengths and labels, never content, arguments or exception text.
+Both observers record hashes and lengths in place of content. They omit arguments and exception text. They trust the tool and host to supply opaque IDs and labels. A secret that looks like a valid ID or label can still be recorded.
 
 | Call | `tool_raw_results.v1` | `tool_visible_results.v1` |
 | --- | --- | --- |
-| The tool returned | `returned`, usually with `stamp: null` | `returned`, with the final stamp and any transforms |
+| The tool returned | `returned`, usually with `stamp: null` | `returned`, with any stamp and transforms present |
 | The tool raised | `raised` with the exception class | `returned`, a message with `source: exception` |
 | Invalid arguments or unknown tool, answered by the tool node | `returned` with `status: error`, although no tool ran | `returned` with an error stamp |
 | `ask_clarification`, answered by inner middleware | `returned` with a `command` and `stamp: null`, although no tool ran | `returned` with the same message and a success stamp |
 | Outer middleware refused the call | No record | `returned` with an error stamp |
 | Interrupt or cancellation | `interrupted`, if the call got this far | `interrupted` |
 
-- The `tool` identity names run, turn, caller, `response_id`, `tool_call_id`, `attempt` and placement. A provider can reuse a `tool_call_id` in every response, so join by `response_id` and `tool_call_id` together.
-- `message_id` is null when the message had no ID yet: a refused call, an exception, invalid arguments or an unknown tool. The conversation assigns that ID later.
+- Within a run and caller, join by `response_id` and `tool_call_id` together. Different responses can reuse a call ID. Two calls with the same ID in one response leave a gap.
+- `attempt` counts executions of that call at this placement from 1. Parallel attempts can finish out of order. `seq` follows recording order.
+- `message_id` is null when the message had no ID yet. For a refused call, an exception, invalid arguments or an unknown tool, the conversation assigns it later.
 - A null `stamp` means no stamp. It is not a success.
 - `result` says whether a message, a command or a list was returned. `other` is a value the record cannot describe.
 - `complete` means that the observer was mounted and noted no gap. No other source confirms the count. A call with no recorded end makes the evidence partial.
+
+Verification checks the run, turn, caller and placement. Complete records also need a response ID, consecutive attempts and a matching call ID for a direct message. A command can carry messages for several calls. If someone replaces the records and recomputes both the manifest and seal, the rows alone cannot expose consistent changes to IDs, attempt assignments or content hashes.
 
 ## Declare the requirement
 
