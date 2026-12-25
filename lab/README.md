@@ -21,3 +21,5 @@ $P lab/parity.py <archives of the present pipeline> <archives made here>    # sa
 ```
 
 Run tests on a still copy of the tree. The runner's own code is part of every plan, so an edit during a run is refused as drift.
+
+In the records under `lab/`, `<scratch>`, `<deer-flow>` and `<home>` stand for local folders: working copies of this tree and the captures, a DeerFlow checkout, and the home folder.

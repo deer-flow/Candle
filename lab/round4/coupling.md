@@ -4,10 +4,10 @@
 
 ## Reproduction and limits
 
-Run from the frozen tree. The one import check resolved `candle.__file__` to `/private/tmp/claude-501/s/654335460600/scratchpad/frozen-coupling/src/candle/__init__.py`. Paths beginning `chp/`, `hosts/`, `runtime/` and `core/` below are relative to `src/candle/`.
+Run from the frozen tree. The one import check resolved `candle.__file__` to `<scratch>/frozen-coupling/src/candle/__init__.py`. Paths beginning `chp/`, `hosts/`, `runtime/` and `core/` below are relative to `src/candle/`.
 
 ```sh
-ROOT=/private/tmp/claude-501/s/654335460600/scratchpad/frozen-coupling
+ROOT=<scratch>/frozen-coupling
 cd "$ROOT"
 coupling_probe() {
   PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$ROOT/src" TMPDIR="$ROOT/lab/round4/coupling" \

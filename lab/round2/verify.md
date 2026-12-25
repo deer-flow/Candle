@@ -34,7 +34,7 @@ The difference was +100 percentage points on prompt stability.
 For old captures I ran the parity helper without starting a host.
 
 ```sh
-PYTHONPATH=tests/chp .venv/bin/python -c 'from pathlib import Path; from host_deerflow import parity; parity(Path("/private/tmp/claude-501/s/654335460600/scratchpad/base"))'
+PYTHONPATH=tests/chp .venv/bin/python -c 'from pathlib import Path; from host_deerflow import parity; parity(Path("<scratch>/base"))'
 10 archived trials matched
 ```
 

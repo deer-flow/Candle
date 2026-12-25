@@ -6,10 +6,10 @@ The clearest failures were a script that stopped one turn early, two agreeing ho
 
 ## Reproduction
 
-Run from the frozen root. I confirmed `candle.__file__` was `/private/tmp/claude-501/s/654335460600/scratchpad/frozen-liar/src/candle/__init__.py`. No suite, external model, Codex CLI or DeerFlow process was run.
+Run from the frozen root. I confirmed `candle.__file__` was `<scratch>/frozen-liar/src/candle/__init__.py`. No suite, external model, Codex CLI or DeerFlow process was run.
 
 ```sh
-ROOT=/private/tmp/claude-501/s/654335460600/scratchpad/frozen-liar
+ROOT=<scratch>/frozen-liar
 PY="$ROOT/.venv/bin/python"
 D=lab/round4/liar
 export PYTHONPATH="$ROOT/src" PYTHONDONTWRITEBYTECODE=1 TMPDIR="$ROOT/$D"

@@ -21,7 +21,7 @@ I compared **136 distinct single edits** against **78 named tests** in **138 com
 Run from the frozen root. The setup below applies to every command in this report and both appendices.
 
 ~~~sh
-ROOT=/private/tmp/claude-501/s/654335460600/scratchpad/frozen-ledger
+ROOT=<scratch>/frozen-ledger
 PY="$ROOT/.venv/bin/python"
 export PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$ROOT/src"
 L=lab/round4/ledger

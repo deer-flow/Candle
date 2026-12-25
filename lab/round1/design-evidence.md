@@ -14,7 +14,7 @@ Assume a trusted Candle supervisor, its private archive and approval registry, a
 
 Consider two executions with identical outputs, traffic and receipts. In one the host folds its history, reverses the fold and suppresses all internal evidence. No offline algorithm can distinguish them. The verifier must catch observable lies, refuse unsupported upgrades and say **unknown** to a question requiring independence in this case. A frozen *reported* count from a reviewed host can still answer a narrower question. Every number below is labeled with that distinction, including zero.
 
-This is a design. Paths below are repository-relative, with `src/candle/` implicit for `core/`, `runtime/`, `adapters/`, `experiments/`, `tasks/` and `scripted/`. `API/` denotes the read-only `/Users/congyu/nan/dev/deer-flow/backend/packages/extension-api/deerflow_extension_api/`. The transcripts are constructed examples. Runtime parity, bridge implementation, isolation strength and behavior of any installed CLI are **not verified**.
+This is a design. Paths below are repository-relative, with `src/candle/` implicit for `core/`, `runtime/`, `adapters/`, `experiments/`, `tasks/` and `scripted/`. `API/` denotes the read-only `<deer-flow>/backend/packages/extension-api/deerflow_extension_api/`. The transcripts are constructed examples. Runtime parity, bridge implementation, isolation strength and behavior of any installed CLI are **not verified**.
 
 ## One boundary
 

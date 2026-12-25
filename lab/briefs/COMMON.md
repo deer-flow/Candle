@@ -17,5 +17,5 @@ Existing standards (ATIF v2.0, OTel GenAI, ACP, A2A, AG-UI, UHP) were surveyed. 
 - Be concrete: record shapes, state machines, field names. No filler, no praise, no restating this brief.
 - Stay in the repository. Write only to the output path you are given. Do not touch git, `src/`, `tests/` or other people's files in `lab/`.
 - Do not read other files in `lab/round1/`. Independent work is the point of this round.
-- A read-only DeerFlow checkout is at `/Users/congyu/nan/dev/deer-flow` (its extension API: `backend/packages/extension-api/deerflow_extension_api`). Never write there.
+- A read-only DeerFlow checkout is at `<deer-flow>` (its extension API: `backend/packages/extension-api/deerflow_extension_api`). Never write there.
 - The machine has 8 cores and 8 GB of memory and other agents are working on it. Do not run the test suite.

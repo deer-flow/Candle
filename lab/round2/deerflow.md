@@ -5,7 +5,7 @@ I used 2d352bccfb5a362958313ef62a51c8856e8619ff, local files and a loopback Chat
 The checkout, legacy runtime, core and observer packages were left alone.
 
 ```sh
-SP=/private/tmp/claude-501/s/654335460600/scratchpad
+SP=<scratch>
 DF=$SP/deer-flow
 HOST="$PWD/.venv/bin/python -m candle.hosts.deerflow --root $DF"
 .venv/bin/python -m pytest -q tests/chp/test_deerflow_translate.py
