@@ -3239,6 +3239,116 @@ def test_read_before_write_pair_keeps_recovery_separate_from_delivery(tmp_path: 
         ExperimentRecord.model_validate(data)
 
 
+# --------------------------------------------------------------------------
+# Where each evidence is taken: the declarations of core/evidence/contract.py
+# --------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def tool_results(tmp_path_factory):
+    """One paired run, read by every test below: ``results[arm][call] == (journal, state)``.
+
+    The control arm keeps the whole conversation. The treatment arm plays the
+    same script and compacts, so its state lacks the early messages.
+    """
+    root = tmp_path_factory.mktemp("positions")
+    outputs = "/mnt/user-data/outputs"
+    note = f"{outputs}/note.txt"
+
+    def call(name, **args):
+        return {"tool_calls": [{"name": name, "args": args}]}
+
+    steps = {
+        "returned": call("write_file", path=note, content="draft"),
+        "long-source": call("write_file", path=f"{outputs}/long.txt", content="\n".join(f"line {i} {'x' * 190}" for i in range(90))),
+        "error-text": call("ls", path=f"{outputs}/missing"),
+        "invalid-arguments": call("ls"),
+        "unknown-tool": call("no_such_tool"),
+        "refused-write": call("write_file", path=note, content="final"),
+        # present_files answers a ValueError itself; a home that does not exist is a RuntimeError.
+        "raised": call("present_files", filepaths=["~no-such-user-candle/note.txt"]),
+        "stamped-by-tool": call("read_file", path=note),
+        "long": call("grep", path=outputs, pattern="line"),
+    }
+    summarization = {"trigger": {"type": "messages", "value": 12}, "keep": {"type": "messages", "value": 2}}
+    task = load_task(_write_task(root / "tasks", "positions", config={"summarization": summarization}))
+    spec = _spec(declared_lever="summarization.enabled", arms={arm: {"config": {"summarization": {"enabled": enabled}}} for arm, enabled in [("control", False), ("treatment", True)]})
+    # The compaction removes scripted ids from the conversation, so the script keeps its own position.
+    script = {"position": "ledger", "summary": {"text": "SYNTHETIC SUMMARY"}, "turns": [[*steps.values(), {"text": "Done."}]]}
+    (root / "scripts").mkdir()
+    (root / "scripts/positions.yaml").write_text(yaml.safe_dump(script), encoding="utf-8", newline="\n")
+    records = run_experiment(spec, [task], out=root / "out", scripts_dir=root / "scripts")
+    assert [record.status for record in records] == ["completed", "completed"]
+    # The scripted model names a call by its turn, step and index.
+    calls = {f"call_0_{index}_0": key for index, key in enumerate(steps)}
+    results = {}
+    for bundle in iter_trials(root / "out"):
+        journal = [event["content"] for event in bundle.events if event["event_type"] == "llm.tool.result"]
+        state = {message["tool_call_id"]: message for message in bundle.state["values"]["messages"] if message["type"] == "tool"}
+        assert [message["tool_call_id"] for message in journal] == list(calls)
+        results[bundle.record.arm] = {calls[message["tool_call_id"]]: (message, state.get(message["tool_call_id"])) for message in journal}
+    return results
+
+
+def _stamp(message: dict) -> str | None:
+    return message["additional_kwargs"].get("deerflow_tool_meta", {}).get("status")
+
+
+def test_position_journal_takes_a_returned_result_before_middleware(tool_results):
+    journal, state = tool_results["control"]["returned"]
+    assert (journal["content"], journal["status"], journal["additional_kwargs"]) == ("OK", "success", {})
+    assert (state["content"], state["status"], _stamp(state)) == ("OK", "success", "success")
+
+
+def test_position_only_the_state_stamp_marks_a_returned_error_text(tool_results):
+    journal, state = tool_results["control"]["error-text"]
+    assert journal["content"] == state["content"]
+    assert journal["content"].startswith("Error: ")
+    assert (journal["status"], _stamp(journal)) == ("success", None)
+    assert (state["status"], _stamp(state)) == ("success", "error")
+
+
+def test_position_a_stamp_in_the_journal_can_come_from_the_tool_itself(tool_results):
+    journal, state = tool_results["control"]["stamped-by-tool"]
+    assert journal["content"] == state["content"] == "draft"
+    assert _stamp(journal) == _stamp(state) == "success"
+
+
+@pytest.mark.parametrize(
+    "call",
+    ["invalid-arguments", "unknown-tool", "refused-write", pytest.param("raised", marks=pytest.mark.skipif(os.name == "nt", reason="Windows guesses the home of an unknown user"))],
+)
+def test_position_journal_takes_a_result_the_tool_never_returned_from_the_request(tool_results, call: str):
+    journal, state = tool_results["control"][call]
+    assert (journal["status"], _stamp(journal)) == (state["status"], _stamp(state)) == ("error", "error")
+    envelope = json.loads(journal["content"])
+    source = "exception" if call == "raised" else "tool_return"
+    assert envelope == {"deerflow_tool_meta": {"status": "error", "source": source}, "content": state["content"]}
+
+
+def test_position_state_holds_a_long_result_as_middleware_left_it(tool_results):
+    journal, state = tool_results["control"]["long"]
+    assert len(journal["content"]) > 12_000 > len(state["content"])
+    assert "deerflow_tool_transforms" not in journal["additional_kwargs"]
+    assert [item["kind"] for item in state["additional_kwargs"]["deerflow_tool_transforms"]] == ["externalized"]
+    assert _stamp(state) == "success"
+
+
+def test_position_journal_and_state_share_the_message_id(tool_results):
+    ids = {call: (journal["id"], state["id"]) for call, (journal, state) in tool_results["control"].items()}
+    assert all(journal and journal == state for journal, state in ids.values()), ids
+    assert len(set(ids.values())) == len(ids)
+
+
+def test_position_state_lacks_what_a_compaction_removed(tool_results):
+    pairs = tool_results["treatment"]
+    kept = [call for call, (_, state) in pairs.items() if state is not None]
+    # The journal lists every call, which the fixture asserts; the state keeps only the newest.
+    assert kept and kept == list(pairs)[-len(kept) :]
+    assert "returned" not in kept
+    assert all(journal["id"] == state["id"] for journal, state in pairs.values() if state is not None)
+
+
 def _skill_definition():
     return ExperimentSpec.model_validate(
         {

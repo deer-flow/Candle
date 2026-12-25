@@ -43,13 +43,26 @@ ObserverPlacement = Literal["model_logical", "model_physical", "tool_visible", "
 ObserverRegistration = Literal["context_compaction_observer"]
 
 # Evidence the trial already collects. They need no observer and add nothing
-# to the evidence plan's observer list.
+# to the evidence plan's observer list. The text says where each is taken and
+# what it cannot prove; it is descriptive and enters no provider identity.
 # The scope is what the file can show: the files any caller wrote, but only
 # the lead agent's own events and thread.
 NATIVE_EVIDENCE: dict[str, tuple[str, tuple[Caller, ...]]] = {
-    "artifacts.v1": ("user-data/ and user-data.manifest.json", ("lead", "subagent")),
-    "run_events.v1": ("events.jsonl and runs.json", ("lead",)),
-    "conversation_state.v1": ("state.json; a trial may lack it", ("lead",)),
+    "artifacts.v1": ("user-data/ and user-data.manifest.json, taken after the last run; not who wrote a file, when, or whether it was presented", ("lead", "subagent")),
+    # The journal has no single position for a tool result. A tool that returns is
+    # recorded by its callback, before any middleware. A result the tool never
+    # returned (invalid arguments, an unknown tool, a refused write, an
+    # exception) has no such callback. The journal takes it from the next model
+    # request, where DeerFlow has wrapped it, or unwrapped from the final state
+    # when no request follows.
+    "run_events.v1": (
+        "events.jsonl and runs.json, written while a run goes on; a tool result is the raw return, or what a later request or the final state held when the tool never returned; not its final status, nor the content the conversation kept",
+        ("lead",),
+    ),
+    "conversation_state.v1": (
+        "state.json, the thread after the last run, with tool results as middleware left them; a trial may lack it; not the raw return, and not a message a compaction removed",
+        ("lead",),
+    ),
 }
 
 # Evidence an approved observer can add. The value says what it can and cannot
@@ -57,8 +70,8 @@ NATIVE_EVIDENCE: dict[str, tuple[str, tuple[Caller, ...]]] = {
 OBSERVED_EVIDENCE: dict[str, str] = {
     "model_requests.v1": "the model request after every request-transforming middleware (MODEL_PHYSICAL); not the serialized HTTP body",
     "context_budget.v1": "the budget a trimming middleware applied, as the observer recorded it; calibration is recorded apart",
-    "tool_raw_results.v1": "a tool's return before truncation and wrapping (TOOL_RAW)",
-    "tool_visible_results.v1": "a tool result as the model sees it (TOOL_VISIBLE)",
+    "tool_raw_results.v1": "a tool's return before any middleware works on it (TOOL_RAW); not its final status, and no record of a call a middleware refused",
+    "tool_visible_results.v1": "a tool result as it enters the conversation (TOOL_VISIBLE); not the request text, which may wrap it once more in a JSON envelope",
     "context_compaction.v1": "a completed compaction as the host reported it to a context-compaction observer: content hashes and counts; never the summary text or the summary model call",
 }
 

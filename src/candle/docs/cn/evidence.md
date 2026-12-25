@@ -16,6 +16,24 @@
 
 [契约](../../core/evidence/contract.py)还定义了 `context_budget.v1`、`tool_raw_results.v1` 和 `tool_visible_results.v1`。现有测试入口不提供这些观察器。工具场景按调用 ID 和回执关联会话状态。
 
+## 分清工具结果的采集位置
+
+日志和会话状态保存的是同一条工具消息，但采集位置不同。
+
+| 来源 | 位置 | 不能证明什么 |
+| --- | --- | --- |
+| `events.jsonl`，工具正常返回 | 中间件处理之前的原始返回。通常没有状态标记，但 `read_file` 等工具会自行标记 | 最终状态，以及会话保留的内容 |
+| `events.jsonl`，工具没有返回：参数无效、工具不存在、写入被拒、抛出异常 | 下一次模型请求。带状态标记，正文外包一层 JSON。没有下一次请求时取自最终状态，正文为纯文本 | 工具本身做了什么 |
+| `state.json` | 最后一次 Run 之后的会话。内容已经过处理，带状态标记 | 原始返回，以及被压缩移除的消息 |
+
+状态标记指 `additional_kwargs.deerflow_tool_meta.status`。工具可以正常返回 `Error: ...` 文本。此时两个文件中的 `status` 都是 `success`，只有会话状态中的标记为 `error`。过长的结果会转存到文件，因此会话状态中的内容与日志不同，`deerflow_tool_transforms` 会注明这次变换。
+
+- 用消息 `id` 关联两者，不要用内容关联。
+- 最终状态以会话状态中的标记为准，不要取自日志或 `status`。
+- 会话状态中缺少某条消息时，其最终状态未知，不能当作成功。
+
+观察器的对应位置是 `TOOL_RAW` 和 `TOOL_VISIBLE`。`TOOL_VISIBLE` 看到的是进入会话时的结果，模型请求可能再包一层 JSON。`test_position_*` 测试在真实运行中核对日志和会话状态的上述事实。
+
 ## 声明需求
 
 [重试检查](../../tasks/system-stable-tool-result/task.yaml)同时声明模型请求与会话状态。任务顶层的 `requires` 用于声明环境能力。
