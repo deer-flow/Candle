@@ -796,7 +796,8 @@ def _sealed_pair(tmp_path: Path, name: str = "out") -> tuple[Path, ExperimentRec
     out = tmp_path / name
     plan = synthetic.write_plan(out, [task])
     events = synthetic.delivery_events("summarize", ["outputs/summary.json"])
-    control, treatment = (synthetic.write_trial(out, task_id=task.id, arm=arm, events=events, files={"outputs/summary.json": "{}"}) for arm in ("control", "treatment"))
+    # These seal tests add state.json after sealing.
+    control, treatment = (synthetic.write_trial(out, task_id=task.id, arm=arm, events=events, state=None, files={"outputs/summary.json": "{}"}) for arm in ("control", "treatment"))
     return out, plan, control, treatment
 
 
@@ -964,6 +965,9 @@ def test_synthetic_trial_round_trips_through_the_bundle_reader(tmp_path: Path):
     # result, and a successful result without deerflow_tool_meta.
     results = [event["content"] for event in delivered.events if event["event_type"] == "llm.tool.result"]
     assert [(result["name"], "deerflow_tool_meta" in result["additional_kwargs"], result["status"]) for result in results] == [("write_file", False, "success"), (None, False, "success")]
+    tools = [message for message in delivered.state["values"]["messages"] if message["type"] == "tool"]
+    assert [tool["id"] for tool in tools] == [result["id"] for result in results]
+    assert [(tool["name"], tool["additional_kwargs"]["deerflow_tool_meta"]["status"]) for tool in tools] == [("write_file", "success"), ("present_files", "success")]
     assert delivered.record.run_ids == [delivered.runs[0]["run_id"]]
     assert delivered.runs[0]["llm_call_count"] == 3
     assert delivered.runs[0]["total_tokens"] == 3300

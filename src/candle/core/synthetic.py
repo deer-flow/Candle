@@ -11,8 +11,9 @@ Three things a reader must not assume, because real runs break them:
 - A tool result's ``name`` can be ``None`` (``present_files`` returns its message
   through a state update). Resolve the tool by ``tool_call_id`` from the
   response that made the call.
-- ``deerflow_tool_meta`` is missing on some successful results. ``status`` on
-  the message itself is always there.
+- The journal can record a returned error as an unstamped ``success``.
+  Only the state then has the ``deerflow_tool_meta`` error stamp. Some
+  tools stamp their own results, including successful reads of error text.
 - ``usage`` has ``input_token_details`` only when the provider reports cache use.
 """
 
@@ -22,7 +23,7 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from .bundle import (
     EVENTS_FILE,
@@ -145,8 +146,11 @@ class EventLog:
         )
         return [call["id"] for call in calls]
 
-    def tool_result(self, tool_call_id: str, name: str | None, content: str = "OK", *, error_type: str | None = None, stamped: bool = True) -> None:
-        """Add one tool result. ``stamped=False`` leaves out ``deerflow_tool_meta``."""
+    def tool_result(self, tool_call_id: str, name: str | None, content: str = "OK", *, error_type: str | None = None, stamped: bool | None = None) -> str:
+        """Return the message id. Use ``error_type`` for an immediate error and ``tool_state`` for a later stamp."""
+        if stamped is None:
+            stamped = error_type is not None
+        message_id = f"tool_{self.run_id}_{len(self.events) + 1}"
         meta = {
             "status": "error" if error_type else "success",
             "error_type": error_type,
@@ -159,16 +163,17 @@ class EventLog:
             "message",
             {
                 "type": "tool",
-                "id": f"tool_{tool_call_id}",
+                "id": message_id,
                 "name": name,
                 "content": content,
                 "tool_call_id": tool_call_id,
                 "artifact": None,
                 "status": "error" if error_type else "success",
-                "additional_kwargs": {"deerflow_tool_meta": meta} if stamped or error_type else {},
+                "additional_kwargs": {"deerflow_tool_meta": meta} if stamped else {},
                 "response_metadata": {},
             },
         )
+        return message_id
 
     def llm_error(self, message: str = "Error code: 429 - rate limit exceeded", *, error_type: str = "RateLimitError") -> None:
         """A model call that raised. ``error_type`` is the exception class; the content is its message."""
@@ -361,6 +366,31 @@ def thread_state(
     }
 
 
+def tool_state(events: list[dict[str, Any]], *, errors: dict[str, str] | None = None) -> dict[str, Any]:
+    """Build the conversation with late error stamps keyed by message id. Other returns default to success."""
+    messages = []
+    names = {}
+    for event in events:
+        message = event.get("content")
+        if not isinstance(message, dict):
+            continue
+        if event.get("event_type") == "llm.human.input":
+            message = message | {"additional_kwargs": {"run_id": event["run_id"], "timestamp": CLOCK}}
+        elif event.get("event_type") == "llm.ai.response":
+            names = {call["id"]: call["name"] for call in message.get("tool_calls") or []}
+        elif event.get("event_type") == "llm.tool.result":
+            additional = dict(message.get("additional_kwargs") or {})
+            if "deerflow_tool_meta" not in additional:
+                error = (errors or {}).get(message.get("id"))
+                status = "error" if error else message.get("status")
+                additional["deerflow_tool_meta"] = {"status": status, "error_type": error, "source": "tool_return"}
+            message = message | {"name": message.get("name") or names.get(message.get("tool_call_id")), "additional_kwargs": additional}
+        else:
+            continue
+        messages.append(message)
+    return thread_state(messages=messages)
+
+
 def fallback_state(
     prompt: str = "go",
     *,
@@ -511,7 +541,7 @@ def write_trial(
     wall_seconds: float = 12.5,
     budget: Budget | None = None,
     fingerprint: str | None = "",
-    state: dict[str, Any] | None = None,
+    state: dict[str, Any] | None | Literal["auto"] = "auto",
     exit_code: int | None = 0,
     redacted_files: list[str] | None = None,
     seal: bool | None = None,
@@ -523,6 +553,8 @@ def write_trial(
     user-data path. With neither ``events`` nor ``runs`` the trial has no run.
     ``fingerprint`` defaults to a value that depends only on the arm, as in a
     valid experiment; pass the same value for both arms to model identical arms.
+    A trial with tool results gets ``tool_state(events)`` by default. Pass
+    ``state=None`` to omit the file or supply a snapshot to model compaction.
 
     When ``out`` holds a plan (``write_plan``), the trial gets the plan's
     execution id and is sealed, as a trial of ``run`` is. ``seal=False`` leaves
@@ -574,6 +606,8 @@ def write_trial(
     write_json(directory / TRIAL_FILE, record)
     write_json(directory / RUNS_FILE, runs)
     write_jsonl(directory / EVENTS_FILE, events)
+    if state == "auto":
+        state = tool_state(events) if any(event.get("event_type") == "llm.tool.result" for event in events) else None
     if state is not None:
         write_json(directory / STATE_FILE, state)
     write_json(directory / USER_DATA_MANIFEST_FILE, user_data_manifest(target))

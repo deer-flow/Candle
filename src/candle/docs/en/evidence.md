@@ -33,9 +33,9 @@ The stamp is `additional_kwargs.deerflow_tool_meta.status`. For `ls` on a missin
 
 With default settings, the test's `grep` result exceeds 12,000 characters. The journal text matches the saved file. State holds a preview and `deerflow_tool_transforms` records `externalized`.
 
-- Join the two by message `id`, never by content.
-- Take a final status from the state stamp, not from the journal or from `status`.
-- A message missing from the state is unknown there. It is not a success.
+- Grade matches each journal result to state by message `id`. If either ID is missing, it uses `tool_call_id` only when it occurs once on each side.
+- The state stamp takes precedence. If it is missing, Grade uses the journal stamp. Without either stamp, `status: error` counts as an error. Other outcomes are unknown.
+- The `tool_result_seen` checks require a `success` or `partial_success` stamp in state.
 
 `TOOL_RAW` misses calls blocked by outer middleware. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it in JSON. The `test_position_*` tests check the journal, state and observer records in one paired run.
 

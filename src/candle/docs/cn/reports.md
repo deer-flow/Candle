@@ -61,6 +61,7 @@ PY
 - 供应商可能遗漏子 Agent 或中间件的用量。HTTP 记录无法揭示所有遗漏。成本覆盖完整只表示**未检测到缺口**。脚本 token 是估算值，不能据此推算实际账单。
 - 显式上报零次缓存读取才是实测零。任意主 Agent 响应缺少计数会得到 `cache_read_tokens: null`，该次试验不参与缓存聚合。查看 `cache_measured` 和 `cache_unreported`。读取超过输入量会标记 `invalid_cache_read` 且不计命中率。总 token 覆盖独立计算。旧证据可通过重评区分遗漏和零。
 - 先跑的一组可能遇到冷缓存。发生缓存读取时，在 `cache_by_position` 内按相同位置比较。只有一次重复时总是 A 组先跑，第二次会反转顺序。
+- 只要有一次[工具调用结果](evidence.md)未知，`grades.jsonl` 中的 `metrics.tool_errors` 就为 `null`。已知错误仍计入 `tool_error_types`，并触发 `tool_errors` 标记。
 
 ## 限定结论
 

@@ -147,6 +147,7 @@
           "content": "/mnt/user-data/uploads/note.txt",
           "tool_call_id": "call_0_0_0",
           "status": "success",
+          "additional_kwargs": {"deerflow_tool_meta": {"status": "success"}},
           "id": "t1"
         },
         {
