@@ -3263,6 +3263,17 @@ def test_read_before_write_pair_keeps_recovery_separate_from_delivery(tmp_path: 
 # --------------------------------------------------------------------------
 
 
+TOOL_EVIDENCE = ("tool_raw_results.v1", "tool_visible_results.v1")
+# How each step of the ``tool_run`` script is answered. ON_TOOL_END: the tool
+# returned, so the journal has its raw return. IN_TOOL_NODE: the tool node
+# answered inside TOOL_RAW and no tool ran.
+ON_TOOL_END = ("returned", "long-source", "error-text", "stamped-by-tool", "long", "handled-validation", "missing-read", "write-error-data", "read-error-data")
+IN_TOOL_NODE = ("invalid-arguments", "unknown-tool")
+# No one has given these messages an id by TOOL_VISIBLE. The journal callback
+# does for ON_TOOL_END, and the clarification middleware does for its own answer.
+WITHOUT_ID = (*IN_TOOL_NODE, "refused-write", "raised")
+
+
 class _ToolResults(dict):
     def __init__(self):
         super().__init__()
@@ -3271,8 +3282,8 @@ class _ToolResults(dict):
 
 
 @pytest.fixture(scope="module")
-def tool_results(tmp_path_factory):
-    """One paired run, read by every test below: ``results[arm][call] == (journal, state)``.
+def tool_run(tmp_path_factory):
+    """One paired run with both tool-result observers, read by every test below.
 
     The control arm keeps the whole conversation. The treatment arm plays the
     same script and compacts, so its state lacks the early messages.
@@ -3291,7 +3302,8 @@ def tool_results(tmp_path_factory):
         "long-source": call("write_file", path=f"{outputs}/long.txt", content="\n".join(f"line {i} {'x' * 190}" for i in range(90))),
         "error-text": call("ls", path=f"{outputs}/missing"),
         "invalid-arguments": call("ls"),
-        "unknown-tool": call("no_such_tool"),
+        # A Unicode line separator inside the name is still part of one JSONL record.
+        "unknown-tool": call("oops\u2028no_such_tool"),
         "refused-write": call("write_file", path=note, content="final"),
         # present_files answers a ValueError itself; a home that does not exist is a RuntimeError.
         "raised": call("present_files", filepaths=["~no-such-user-candle/note.txt"]),
@@ -3308,7 +3320,11 @@ def tool_results(tmp_path_factory):
     directory = _write_task(root / "tasks", "positions", config={"summarization": summarization}, checks=[check])
     shutil.copyfile(load_tasks(["system-stable-tool-result"])[0].probe_path, directory / "probe.py")
     task = load_task(directory)
-    spec = _spec(declared_lever="summarization.enabled", arms={arm: {"config": {"summarization": {"enabled": enabled}}} for arm, enabled in [("control", False), ("treatment", True)]})
+    spec = _spec(
+        declared_lever="summarization.enabled",
+        arms={arm: {"config": {"summarization": {"enabled": enabled}}} for arm, enabled in [("control", False), ("treatment", True)]},
+        evidence={"required": list(TOOL_EVIDENCE)},
+    )
     # The compaction removes scripted ids from the conversation, so the script keeps its own position.
     script = {"position": "ledger", "summary": {"text": "SYNTHETIC SUMMARY"}, "turns": [[*steps.values(), {"text": "Done."}]]}
     (root / "scripts").mkdir()
@@ -3317,16 +3333,50 @@ def tool_results(tmp_path_factory):
         records = run_experiment(spec, [task], out=root / "out", scripts_dir=root / "scripts")
     assert [record.status for record in records] == ["completed", "completed"]
     # The scripted model names a call by its turn, step and index.
-    calls = {f"call_0_{index}_0": key for index, key in enumerate(steps)}
+    return SimpleNamespace(out=root / "out", calls={f"call_0_{index}_0": key for index, key in enumerate(steps)})
+
+
+@pytest.fixture(scope="module")
+def tool_results(tool_run):
+    """``results[arm][call] == (journal, state)``."""
+    calls = tool_run.calls
     results = _ToolResults()
-    results.grades = {grade.arm: grade for grade in grade_output(root / "out")}
-    for bundle in iter_trials(root / "out"):
+    results.grades = {grade.arm: grade for grade in grade_output(tool_run.out)}
+    for bundle in iter_trials(tool_run.out):
         results.bundles[bundle.record.arm] = bundle
         journal = [event["content"] for event in bundle.events if event["event_type"] == "llm.tool.result"]
         state = {message["tool_call_id"]: message for message in bundle.state["values"]["messages"] if message["type"] == "tool"}
         assert [message["tool_call_id"] for message in journal] == list(calls)
         results[bundle.record.arm] = {calls[message["tool_call_id"]]: (message, state.get(message["tool_call_id"])) for message in journal}
     return results
+
+
+@pytest.fixture(scope="module")
+def tool_records(tool_run):
+    """``records[arm][call] == (raw, visible)``, read through the verified manifest; ``None`` without a record."""
+    from candle.core.evidence import TrialIdentity, open_evidence
+
+    plan = read_experiment(tool_run.out)
+    records = {}
+    for bundle in iter_trials(tool_run.out):
+        assert verify_seal(tool_run.out, bundle.directory, plan) is None
+        trial = TrialIdentity(execution_id=plan.execution_id, task_id="positions", arm=bundle.record.arm, rep=1)
+        reader = open_evidence(bundle.directory, trial, plan.evidence_plan, TOOL_EVIDENCE, run_ids=tuple(bundle.record.run_ids), thread_id=bundle.record.thread_id)
+        views = [reader.get(evidence) for evidence in TOOL_EVIDENCE]
+        assert [view.state for view in views] == ["complete", "complete"]
+        for view, placement in zip(views, ("tool_raw", "tool_visible"), strict=True):
+            # The scripted model names a response by its turn and step, as it names the calls.
+            identities = {(r.tool.run_id, r.tool.turn, r.tool.caller, r.tool.attempt, r.tool.placement) for r in view.records}
+            assert identities == {(bundle.record.run_ids[0], 1, "lead", 1, placement)}
+            assert all(r.tool.response_id.replace("scripted:", "call_").replace(":", "_") + "_0" == r.tool.tool_call_id for r in view.records)
+        raw, visible = ({tool_run.calls[r.tool.tool_call_id]: r for r in view.records} for view in views)
+        assert (len(raw), len(visible)) == tuple(len(view.records) for view in views)
+        assert list(visible) == list(tool_run.calls.values())
+        assert set(raw) == set(visible) - {"refused-write"}
+        for record in raw.values():
+            assert all(message["tool_call_id"] == record.tool.tool_call_id for message in record.facts["messages"])
+        records[bundle.record.arm] = {call: (raw.get(call), visible[call]) for call in visible}
+    return records
 
 
 def _stamp(message: dict) -> str | None:
@@ -3464,6 +3514,85 @@ def test_position_state_lacks_what_a_compaction_removed(tool_results):
     assert pairs["returned"][0]["id"] not in state_ids
     assert pairs["clarification"][0]["id"] in state_ids
     assert all(journal["id"] == state["id"] for journal, state in pairs.values() if state is not None)
+
+
+@pytest.mark.parametrize("arm", ["control", "treatment"])
+def test_position_visible_record_is_the_message_the_state_keeps(tool_results, tool_records, arm: str):
+    from candle.core.evidence import canonical_sha256
+
+    compared = 0
+    for call, (_, state) in tool_results[arm].items():
+        if state is None:
+            continue
+        compared += 1
+        _, visible = tool_records[arm][call]
+        (message,) = visible.facts["messages"]
+        assert visible.facts["outcome"] == "returned"
+        assert message["message_id"] == (None if call in WITHOUT_ID else state["id"])
+        assert (message["tool_call_id"], message["name"], message["status"]) == (state["tool_call_id"], state["name"], state["status"])
+        assert (message["chars"], message["content_sha256"]) == (len(state["content"]), canonical_sha256(state["content"]))
+        meta = state["additional_kwargs"]["deerflow_tool_meta"]
+        assert message["stamp"] == {key: meta[key] for key in ("status", "error_type", "source")}
+        trail = state["additional_kwargs"].get("deerflow_tool_transforms", [])
+        assert message["transforms"] == [{"source_sha256": None, **item} for item in trail]
+    assert compared == len(tool_results[arm]) if arm == "control" else 0 < compared < len(tool_results[arm])
+
+
+def test_position_raw_record_is_what_came_back_before_middleware(tool_results, tool_records):
+    from candle.core.evidence import canonical_sha256
+
+    # The groups cover every step, so a new one cannot go unchecked.
+    assert {*ON_TOOL_END, *WITHOUT_ID, "clarification"} == set(tool_results["control"])
+    stamps = {}
+    for call in ON_TOOL_END:
+        journal, _ = tool_results["control"][call]
+        raw, _ = tool_records["control"][call]
+        (message,) = raw.facts["messages"]
+        assert raw.facts["outcome"] == "returned"
+        assert (message["message_id"], message["content_sha256"], message["status"], message["transforms"]) == (journal["id"], canonical_sha256(journal["content"]), journal["status"], [])
+        stamps[call] = message["stamp"] and message["stamp"]["status"]
+    # Only read_file stamps its own result. An absent stamp is null, also for an error that str_replace answered.
+    assert {call: stamp for call, stamp in stamps.items() if stamp} == {"stamped-by-tool": "success", "read-error-data": "success", "missing-read": "error"}
+    assert tool_records["control"]["handled-validation"][0].facts["messages"][0]["status"] == "error"
+    raw, visible = tool_records["control"]["long"]
+    assert raw.facts["messages"][0]["chars"] > 12_000 > visible.facts["messages"][0]["chars"]
+
+
+def test_position_raw_record_tells_a_refused_call_from_one_that_failed(tool_results, tool_records):
+    from candle.core.evidence import canonical_sha256
+
+    # A middleware refused the write, so nothing came back from the tool. The visible record is there.
+    assert tool_records["control"]["refused-write"][0] is None
+    # The tool node answers these inside TOOL_RAW, without running a tool: a raw record is no proof of a run.
+    for call in IN_TOOL_NODE:
+        raw, _ = tool_records["control"][call]
+        (message,) = raw.facts["messages"]
+        assert (raw.facts["outcome"], message["message_id"], message["status"], message["stamp"]) == ("returned", None, "error", None)
+        content = tool_results["control"][call][1]["content"]
+        assert (message["chars"], message["content_sha256"]) == (len(content), canonical_sha256(content))
+
+
+def test_position_clarification_is_answered_inside_the_raw_position(tool_results, tool_records):
+    from candle.core.evidence import canonical_sha256
+
+    _, state = tool_results["control"]["clarification"]
+    raw, visible = tool_records["control"]["clarification"]
+    # The middleware's own command, with the id it chose, is the raw result. No tool ran.
+    assert (raw.facts["outcome"], raw.facts["result"]) == (visible.facts["outcome"], visible.facts["result"]) == ("returned", "command")
+    (before,), (after,) = raw.facts["messages"], visible.facts["messages"]
+    assert before["message_id"] == after["message_id"] == state["id"]
+    assert before["content_sha256"] == after["content_sha256"] == canonical_sha256(state["content"])
+    assert before["stamp"] is None
+    # The final stamp calls it a success of the tool, so neither record tells that a middleware answered.
+    assert after["stamp"] == {"status": "success", "error_type": None, "source": "tool_return"}
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows guesses the home of an unknown user")
+def test_position_an_exception_is_raised_raw_and_a_stamped_message_when_visible(tool_records):
+    raw, visible = tool_records["control"]["raised"]
+    assert raw.facts == {"outcome": "raised", "exception": "RuntimeError", "result": None, "messages": [], "other_messages": 0}
+    assert (visible.facts["outcome"], visible.facts["exception"]) == ("returned", None)
+    assert visible.facts["messages"][0]["stamp"]["source"] == "exception"
 
 
 def _skill_definition():
@@ -3992,7 +4121,7 @@ def test_offline_observer_adapter_refuses_live_and_restores_approval(tmp_path, m
     assert not (tmp_path / "out").exists()
 
     def inspect_binding(args):
-        assert config.approved_observers() == (offline.binding(), offline.compaction_binding())
+        assert config.approved_observers() == (offline.binding(), offline.compaction_binding(), *offline.tool_bindings())
         assert args.command == "run" and args.offline_observers
         return 0
 
@@ -4001,7 +4130,7 @@ def test_offline_observer_adapter_refuses_live_and_restores_approval(tmp_path, m
     assert config.approved_observers() is original
 
 
-@pytest.mark.parametrize("evidence", ["model_requests.v1", "context_compaction.v1"])
+@pytest.mark.parametrize("evidence", ["model_requests.v1", "context_compaction.v1", *TOOL_EVIDENCE])
 def test_missing_required_evidence_precedes_assembly_and_optional_is_explicit(tmp_path: Path, evidence):
     spec = _spec(evidence={"required": [evidence]})
     tasks = load_tasks(["deliver-csv-summary"])
@@ -4418,6 +4547,9 @@ def test_validate_request_budget_examples_use_declared_views(tmp_path: Path):
 
 
 def test_physical_observation_preserves_model_inputs_tool_arguments_and_delivery(tmp_path: Path, monkeypatch):
+    from candle.adapters.deerflow import offline
+    from candle.core import config
+
     task = load_task(_write_task(tmp_path / "tasks", "equivalence", checks=[{"id": "file", "kind": "delivered", "path": "outputs/result.txt"}]))
     path = "/mnt/user-data/outputs/result.txt"
     calls = [
@@ -4426,28 +4558,36 @@ def test_physical_observation_preserves_model_inputs_tool_arguments_and_delivery
     ]
     script = _write_script(tmp_path / "scripts", task.id, [[*({"tool_calls": [call]} for call in calls), {"text": "Done."}]])
     script.write_bytes(b"position: ledger\n" + script.read_bytes())
-    spec = _spec(evidence={"optional": ["model_requests.v1"]})
+    spec = _spec(evidence={"optional": ["model_requests.v1", *TOOL_EVIDENCE]})
     inputs = {}
+    results = {}
     for enabled in (False, True):
         if enabled:
-            _approve_fixture(monkeypatch)
+            monkeypatch.setattr(config, "APPROVED_OBSERVERS", (offline.binding(), *offline.tool_bindings()))
         out = tmp_path / str(enabled)
         records = run_experiment(spec, [task], out=out, scripts_dir=script.parent)
         assert [r.status for r in records] == ["completed", "completed"]
         assert [g.passed for g in grade_output(out)] == [True, True]
         coverage = build_report(out)["observations"]
-        assert len(coverage) == 2
-        assert {(r["status"], r["records"]) for r in coverage} == ({("observed", 3)} if enabled else {("unobserved", None)})
+        assert len(coverage) == 6
+        counts = {"model_requests.v1": 3, "tool_raw_results.v1": 2, "tool_visible_results.v1": 2}
+        assert {(r["evidence"], r["status"], r["records"]) for r in coverage} == {(evidence, "observed", count) if enabled else (evidence, "unobserved", None) for evidence, count in counts.items()}
         for trial in iter_trials(out):
             messages = trial.state["values"]["messages"]
             actual = [{"name": call["name"], "args": call["args"]} for m in messages for call in m.get("tool_calls", [])]
             assert actual == calls
+            kept = [m for m in messages if m["type"] == "tool"]
+            for message in kept:
+                # The host's receipt says when it was made, which no two runs share.
+                message["additional_kwargs"]["deerflow_tool_receipt"].pop("created_at")
+            results[enabled, trial.record.arm] = [{key: m[key] for key in ("content", "name", "status", "additional_kwargs")} for m in kept]
             assert (trial.user_data / "outputs/result.txt").read_bytes().strip() == b"consistent"
             ledger = (trial.directory / "script-progress.jsonl").read_text(encoding="utf-8").splitlines()
             assert len(ledger) == 3
             inputs[enabled, trial.record.arm] = [json.loads(line)["input_sha256"] for line in ledger]
     for arm in spec.arms:
         assert inputs[True, arm] == inputs[False, arm]
+        assert results[True, arm] == results[False, arm] and len(results[True, arm]) == 2
 
 
 def test_public_source_comparisons_resolve_the_checkout_and_apply_the_control_patch(tmp_path: Path):

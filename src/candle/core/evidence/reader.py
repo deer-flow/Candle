@@ -29,7 +29,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from .contract import NATIVE_EVIDENCE
-from .manifest import ObservationManifest, observations_dir, read_manifest, verify_manifest
+from .manifest import ObservationManifest, observations_dir, open_record_file, read_manifest, verify_manifest
 from .records import ObservationRecord, TrialIdentity
 from .resolve import EvidencePlan
 
@@ -114,8 +114,8 @@ class EvidenceReader:
         entry = next(item for item in self._manifest.entries if item.evidence == evidence)
         if entry.status == "missing" or entry.file is None:
             return EvidenceView(evidence=evidence, status="unobserved", reason=entry.reason or "the collector wrote no records")
-        lines = (observations_dir(self._directory) / entry.file).read_text(encoding="utf-8").splitlines()
-        records = tuple(ObservationRecord.model_validate(json.loads(line)) for line in lines if line.strip())
+        with open_record_file(observations_dir(self._directory) / entry.file) as handle:
+            records = tuple(ObservationRecord.model_validate(json.loads(line)) for line in handle if line.strip())
         return EvidenceView(evidence=evidence, status="available", complete=entry.status == "complete", reason=entry.reason, records=records, expected=entry.expected, basis=entry.basis)
 
 

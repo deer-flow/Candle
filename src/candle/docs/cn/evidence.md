@@ -13,8 +13,10 @@
 | `conversation_state.v1` | 采集到的原生 `state.json`，主 Agent | 持久化会话状态。有的试验可能缺少可用状态 |
 | `model_requests.v1` | 已批准的[请求观察器](../../adapters/deerflow/observer.py) | 经过变换、到达物理模型调用边界的请求事实 |
 | `context_compaction.v1` | 已批准的[事件观察器](../../adapters/deerflow/compaction.py) | 由宿主报告，并与日志和状态核对过的压缩事件 |
+| `tool_raw_results.v1` | 已批准的[工具观察器](../../adapters/deerflow/tool_results.py)，位于 `TOOL_RAW`，主 Agent | 到达此位置的每次调用如何结束，早于外层中间件处理结果 |
+| `tool_visible_results.v1` | 同一观察器，位于 `TOOL_VISIBLE`，主 Agent | 每次调用在中间件处理之后如何结束，即会话收到的结果 |
 
-[契约](../../core/evidence/contract.py)还定义了 `context_budget.v1`、`tool_raw_results.v1` 和 `tool_visible_results.v1`。现有测试入口不提供这些观察器。工具场景按调用 ID 和回执关联会话状态。
+[契约](../../core/evidence/contract.py)还定义了 `context_budget.v1`，现有测试入口不提供它的观察器。内置检查尚未使用工具结果证据。工具场景按调用 ID 和回执关联会话状态。
 
 ## 分清工具结果的采集位置
 
@@ -25,7 +27,7 @@ DeerFlow 在执行时记录事件。所有轮次结束后，Candle 导出 `event
 | 日志，`on_tool_end` | 中间件处理结果之前。`read_file` 自行标记结果。`str_replace` 自行处理缺少路径的情况，返回未标记的错误 | 最终状态或会话保留的内容 |
 | 日志，模型请求 | `ls` 缺少路径、工具不存在、写前未读被拦截或 `present_files` 抛出异常时，请求中的结果带状态标记，正文外包一层 JSON | 工具是否执行 |
 | 日志，根图输出 | 测试中，`ask_clarification` 结束本轮，不再请求模型。问题是带状态标记的纯文本 | 后续模型会看到什么 |
-| `state.json` | 最后一次 Run 之后的会话。内容已经过处理，带状态标记 | 原始返回，以及被压缩移除的消息 |
+| `state.json` | 最后一次 Run 之后的会话。已处理的内容和已有的状态标记 | 原始返回，以及被压缩移除的消息 |
 
 状态标记指 `additional_kwargs.deerflow_tool_meta.status`。`ls` 查询不存在的目录时，两个文件都显示 `status: success`，只有会话状态中的标记为 `error`。成功读取的文件内容也可能以 `Error:` 开头。
 
@@ -35,7 +37,29 @@ DeerFlow 在执行时记录事件。所有轮次结束后，Candle 导出 `event
 - 优先采用会话状态中的标记，缺少时用日志中的标记。两边都没有标记时，`status: error` 计为错误，其余结果未知。
 - `tool_result_seen` 检查要求会话状态中的标记为 `success` 或 `partial_success`。
 
-`TOOL_RAW` 看不到被外层中间件拦截的调用。内层的澄清中间件可以自行应答。`TOOL_VISIBLE` 看到的是进入会话时的结果，模型请求可能再包一层 JSON。`test_position_*` 测试在一次配对运行中核对日志和会话状态。
+`TOOL_RAW` 看不到被外层中间件拦截的调用。`TOOL_VISIBLE` 看到的是进入会话时的结果，模型请求可能再包一层 JSON。`test_position_*` 测试在一次配对运行中核对日志、会话状态和观察器记录。
+
+### 读取工具结果记录
+
+两个观察器都用摘要和长度代替正文，省略参数和异常文本。它们信任工具和宿主提供的 ID 和标签只用作标识。如果把秘密写成符合格式的 ID 或标签，记录中仍会保留它。
+
+| 调用 | `tool_raw_results.v1` | `tool_visible_results.v1` |
+| --- | --- | --- |
+| 工具正常返回 | `returned`，通常 `stamp: null` | `returned`，如有状态标记和变换记录则一并保留 |
+| 工具抛出异常 | `raised` 和异常类名 | `returned`，消息的 `source` 为 `exception` |
+| 参数无效或工具不存在，由工具节点应答 | `returned`，`status: error`，但没有工具运行过 | `returned`，带错误标记 |
+| `ask_clarification`，由内层中间件应答 | `returned`，`command`，`stamp: null`，但没有工具运行过 | `returned`，同一条消息，带成功标记 |
+| 外层中间件拒绝调用 | 没有记录 | `returned`，带错误标记 |
+| 中断或取消 | 调用到达此处时为 `interrupted` | `interrupted` |
+
+- 在同一 Run、同一调用方内，用 `response_id` 和 `tool_call_id` 一起关联。不同响应可以复用调用 ID，同一响应中重复的调用 ID 会导致记录缺口。
+- `attempt` 从 1 开始，按同一次调用到达该挂载位置的次数编号。并行执行时，结束顺序可能不同。`seq` 按写入顺序编号。
+- 消息还没有 ID 时，`message_id` 为空。调用被拒、抛出异常、参数无效或工具不存在时，会话稍后才分配这个 ID。
+- `stamp` 为空表示没有状态标记，不能当作成功。
+- `result` 说明返回的是消息、命令还是列表。`other` 表示记录无法描述的值。
+- `complete` 表示观察器已挂载且没有记录缺口，调用次数没有其他来源可以确认。某次调用没有结束记录时，证据为部分完整。
+
+校验会核对 Run、轮次、调用方和挂载位置。完整记录还要有响应 ID，尝试序号必须连续。直接返回的消息须与调用 ID 一致，命令可以包含多次调用的消息。如果有人替换记录、更新清单并重新封存，且修改后的 ID、尝试序号或内容摘要仍然自洽，仅靠记录本身无法发现这些改动。
 
 ## 声明需求
 
@@ -78,7 +102,7 @@ candle report "$NEW_DIR/run"
 
 - `MODEL_LOGICAL` 包围一次逻辑决策。`MODEL_PHYSICAL` 看到请求变换后的各次尝试。重试可能再次经过物理边界。两者都看不到最终序列化的 HTTP 正文、SDK 内部重试、供应商接受情况或中间件内部的临时变量。
 - [采集器](../../runtime/collector.py)记录 Run、轮次、调用方、逻辑调用、尝试序号和挂载位置。请求观察器记录按顺序排列的角色、内容与工具摘要、长度以及获准的标记次数，省略消息正文。系统提示摘要保留内容和块顺序，排除动态生成的消息 ID。
-- 默认范围为主 Agent。标为 `subagent:<name>` 的调用方必须在计划范围内。采集和离线读取都会拒绝错误的调用方或挂载位置。宿主事件通过 `event` 身份和观察器 `registration` 关联，模型调用使用 `call` 和挂载位置。
+- 默认范围为主 Agent。标为 `subagent:<name>` 的调用方必须在计划范围内。采集和离线读取都会拒绝错误的调用方或挂载位置。宿主事件通过 `event` 身份和观察器 `registration` 关联，模型调用使用 `call` 和挂载位置，工具结果使用 `tool` 和挂载位置。
 - 试验内包含 `observations/manifest.json` 和选中的 `<证据 ID>.jsonl` 文件。[清单校验](../../core/evidence/manifest.py)核对成员、提供方、摘要、序列和试验身份。删除、增加、改写、链接文件，或观察器集合与计划不符，都会使该次试验失效。未受影响的配对仍可评分。
 
 ## 读取已验证的视图

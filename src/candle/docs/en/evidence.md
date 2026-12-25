@@ -13,8 +13,10 @@ Ask for the fact the check needs. An evidence ID names a meaning and major versi
 | `conversation_state.v1` | Native `state.json`, lead, when collected | Stored thread state. A trial can lack usable state |
 | `model_requests.v1` | Approved [request fixture](../../adapters/deerflow/observer.py) | Request facts after transformations at the physical model boundary |
 | `context_compaction.v1` | Approved [event fixture](../../adapters/deerflow/compaction.py) | Host-reported compactions reconciled with journal and state |
+| `tool_raw_results.v1` | Approved [tool fixture](../../adapters/deerflow/tool_results.py) at `TOOL_RAW`, lead | How each call that reached this position ended, before outer middleware works on the result |
+| `tool_visible_results.v1` | The same fixture at `TOOL_VISIBLE`, lead | How each call ended after middleware, as the conversation receives it |
 
-The [contract](../../core/evidence/contract.py) also names `context_budget.v1`, `tool_raw_results.v1` and `tool_visible_results.v1`. The shipped test adapter supplies no such observers. Tool scenarios join invocation IDs and receipts to state.
+The [contract](../../core/evidence/contract.py) also names `context_budget.v1`. The shipped test adapter supplies no observer for it. No built-in check uses the tool-result evidence yet. Tool scenarios join invocation IDs and receipts to state.
 
 ## Know where a tool result was taken
 
@@ -25,7 +27,7 @@ DeerFlow records events during execution. Candle exports `events.jsonl` and `run
 | Journal, `on_tool_end` | Before middleware processes the result. `read_file` stamps its own result. `str_replace` handles a missing path and returns an unstamped error | Final status or retained content |
 | Journal, model request | For `ls` without a path, an unknown tool, a write blocked by read-before-write or a `present_files` exception, the request carries a stamped JSON envelope | Whether the tool ran |
 | Journal, root graph output | In this test, `ask_clarification` ends the turn without another model request. The stamped question is plain text | What a later model would see |
-| `state.json` | The thread after the last run. Processed content with the stamp | The raw return, or a message that a compaction removed |
+| `state.json` | The thread after the last run. Processed content and any stamp present | The raw return, or a message that a compaction removed |
 
 The stamp is `additional_kwargs.deerflow_tool_meta.status`. For `ls` on a missing directory, both files say `status: success` and only the state stamp says `error`. A successful read can also start with `Error:`.
 
@@ -35,7 +37,29 @@ With default settings, the test's `grep` result exceeds 12,000 characters. The j
 - The state stamp takes precedence. If it is missing, Grade uses the journal stamp. Without either stamp, `status: error` counts as an error. Other outcomes are unknown.
 - The `tool_result_seen` checks require a `success` or `partial_success` stamp in state.
 
-`TOOL_RAW` misses calls blocked by outer middleware. Inner clarification middleware can answer the call itself. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it in JSON. The `test_position_*` tests check the journal and state in one paired run.
+`TOOL_RAW` misses calls blocked by outer middleware. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it in JSON. The `test_position_*` tests check the journal, state and observer records in one paired run.
+
+### Read a tool-result record
+
+Both observers record hashes and lengths in place of content. They omit arguments and exception text. They trust the tool and host to supply opaque IDs and labels. A secret that looks like a valid ID or label can still be recorded.
+
+| Call | `tool_raw_results.v1` | `tool_visible_results.v1` |
+| --- | --- | --- |
+| The tool returned | `returned`, usually with `stamp: null` | `returned`, with any stamp and transforms present |
+| The tool raised | `raised` with the exception class | `returned`, a message with `source: exception` |
+| Invalid arguments or unknown tool, answered by the tool node | `returned` with `status: error`, although no tool ran | `returned` with an error stamp |
+| `ask_clarification`, answered by inner middleware | `returned` with a `command` and `stamp: null`, although no tool ran | `returned` with the same message and a success stamp |
+| Outer middleware refused the call | No record | `returned` with an error stamp |
+| Interrupt or cancellation | `interrupted`, if the call got this far | `interrupted` |
+
+- Within a run and caller, join by `response_id` and `tool_call_id` together. Different responses can reuse a call ID. Two calls with the same ID in one response leave a gap.
+- `attempt` counts executions of that call at this placement from 1. Parallel attempts can finish out of order. `seq` follows recording order.
+- `message_id` is null when the message had no ID yet. For a refused call, an exception, invalid arguments or an unknown tool, the conversation assigns it later.
+- A null `stamp` means no stamp. It is not a success.
+- `result` says whether a message, a command or a list was returned. `other` is a value the record cannot describe.
+- `complete` means that the observer was mounted and noted no gap. No other source confirms the count. A call with no recorded end makes the evidence partial.
+
+Verification checks the run, turn, caller and placement. Complete records also need a response ID, consecutive attempts and a matching call ID for a direct message. A command can carry messages for several calls. If someone replaces the records and recomputes both the manifest and seal, the rows alone cannot expose consistent changes to IDs, attempt assignments or content hashes.
 
 ## Declare the requirement
 
@@ -78,7 +102,7 @@ The ordinary entry point's approval list is empty. The adapter approves the test
 
 - `MODEL_LOGICAL` surrounds one decision. `MODEL_PHYSICAL` sees individual attempts after request transformations. Retries can return to the physical boundary. Neither shows the serialized HTTP body, retries inside the SDK, provider acceptance or hidden intermediate middleware variables.
 - [The collector](../../runtime/collector.py) records run, turn, caller, logical call, attempt and placement. The request fixture records ordered roles, content and tool hashes, lengths and approved marker counts. It omits message text. System digests keep content and block order while excluding generated message IDs.
-- The default scope is lead. A caller recorded as `subagent:<name>` must be covered by the plan. Collection and offline replay reject a wrong caller or placement. A host event has an `event` identity and observer `registration` in place of a model `call` and placement.
+- The default scope is lead. A caller recorded as `subagent:<name>` must be covered by the plan. Collection and offline replay reject a wrong caller or placement. A tool result has a `tool` identity and a placement. A host event has an `event` identity and observer `registration` in place of a model `call` and placement.
 - The trial has `observations/manifest.json` and selected `<evidence-id>.jsonl` members. [Manifest verification](../../core/evidence/manifest.py) checks membership, provider, digests, sequence and trial identity. Missing, added, changed or linked members, or an observer set differing from the plan, invalidate this trial. Unaffected pairs can still be scored.
 
 ## Read a verified view

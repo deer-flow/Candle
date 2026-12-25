@@ -26,13 +26,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TextIO
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .compaction import EVIDENCE as COMPACTION_EVIDENCE
 from .compaction import compaction_sources, event_ownership_problems, reconcile_compactions
-from .records import ObservationRecord, TrialIdentity, identity_kind
+from .records import ObservationRecord, TrialIdentity, identity_kind, tool_records_error
 from .resolve import EvidencePlan, LoadedObserver, check_loaded_observers
 
 OBSERVATIONS_DIR = "observations"
@@ -88,6 +88,11 @@ def observations_dir(trial_directory: Path) -> Path:
 
 def record_file_name(evidence: str) -> str:
     return f"{evidence}.jsonl"
+
+
+def open_record_file(path: Path, mode: Literal["r", "a", "w"] = "r", *, errors: str = "strict") -> TextIO:
+    """Iterate physical JSONL lines. Unicode separators inside JSON strings are data."""
+    return path.open(mode, encoding="utf-8", newline="\n", errors=errors)
 
 
 def _sha256(path: Path) -> tuple[str, int]:
@@ -198,8 +203,8 @@ def verify_manifest(trial_directory: Path, trial: TrialIdentity, plan: EvidenceP
     for evidence, entry in sorted(entries.items()):
         if entry.provider != observed[evidence].provider:
             return f"{evidence} names provider {entry.provider}, the plan selected {observed[evidence].provider}"
-        if identity_kind(evidence) == "call" and (entry.expected is not None or entry.basis):
-            return f"{evidence} observes model calls and claims a count from other sources"
+        if identity_kind(evidence) != "event" and (entry.expected is not None or entry.basis):
+            return f"{evidence} observes calls and claims a count from other sources"
         if entry.file is None:
             if entry.records or entry.status != "missing":
                 return f"{evidence} has no record file and claims {entry.records} records ({entry.status})"
@@ -213,6 +218,9 @@ def verify_manifest(trial_directory: Path, trial: TrialIdentity, plan: EvidenceP
         for record in records:
             if problem := plan.origin_error(observed[evidence], record):
                 return problem
+        if identity_kind(evidence) == "tool":
+            if problem := tool_records_error(records, run_ids=manifest.run_ids, complete=entry.status == "complete"):
+                return f"{evidence}: {problem}"
         if identity_kind(evidence) == "event":
             reason = _verify_events(Path(trial_directory), entry, records, run_ids if run_ids is not None else manifest.run_ids, thread_id)
             if reason:
@@ -237,7 +245,9 @@ def _verify_records(path: Path, entry: ManifestEntry, trial: TrialIdentity, run_
     if (digest, size) != (entry.sha256, entry.bytes):
         return f"{name} was changed after the collector closed", []
     records = []
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    with open_record_file(path) as handle:
+        lines = handle.readlines()
+    for number, line in enumerate(lines, start=1):
         if not line.strip():
             continue
         try:
@@ -247,9 +257,11 @@ def _verify_records(path: Path, entry: ManifestEntry, trial: TrialIdentity, run_
         records.append(record)
         if record.trial != trial or record.evidence != entry.evidence or record.provider != entry.provider:
             return f"{name} line {number} names another trial, evidence or provider", []
+        # Tool and event records are checked as a group.
         if run_ids is not None and entry.evidence == "model_requests.v1":
-            turn = record.call.turn
-            if not turn or turn > len(run_ids) or record.call.run_id != run_ids[turn - 1]:
+            made = record.call
+            assert made is not None
+            if not made.turn or made.turn > len(run_ids) or made.run_id != run_ids[made.turn - 1]:
                 return f"{name} line {number} does not identify its run and turn", []
         if record.seq != len(records):
             return f"{name} line {number} has seq {record.seq}; records are numbered from 1 without gaps", []
@@ -266,7 +278,8 @@ def _read_native(trial_directory: Path) -> tuple[list[dict] | None, dict | None]
     events = state = None
     path = trial_directory / EVENTS_FILE
     if path.is_file() and not path.is_symlink():
-        events = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        with open_record_file(path) as handle:
+            events = [json.loads(line) for line in handle if line.strip()]
         if not all(isinstance(event, dict) for event in events):
             raise ValueError("an event is not an object")
     path = trial_directory / STATE_FILE

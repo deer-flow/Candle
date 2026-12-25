@@ -12,6 +12,12 @@ once per provider call, so a retry gets the same logical call and the next
 attempt. Without a logical boundary every physical call opens a new logical
 call, and the entry says so instead of claiming that no call was retried.
 
+A tool observer calls ``open_tool_call`` before the tool and ``record_tool``
+when the call ends. The collector counts the attempts, since the calls of one
+response run at the same time. A call that is still open when the collector
+closes makes its evidence partial, so a call that never ended, or whose
+record failed, cannot be missing from a complete entry.
+
 Records are appended as they arrive, so a trial process that dies keeps what
 it saw. The parent then calls ``salvage_manifest``, which marks every entry
 partial with the reason, instead of leaving a directory that reads as
@@ -27,6 +33,7 @@ import hashlib
 import json
 import sys
 import threading
+from collections import Counter
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -35,12 +42,13 @@ from typing import Any
 
 from ..core.evidence.compaction import EVIDENCE as COMPACTION
 from ..core.evidence.compaction import CompactionReconciliation, CompactionSources, compaction_sources, event_ownership_problems, reconcile_compactions
-from ..core.evidence.manifest import ManifestEntry, ObservationManifest, observations_dir, record_file_name, write_manifest
-from ..core.evidence.records import CallIdentity, EventIdentity, ObservationRecord, TrialIdentity, identity_kind
+from ..core.evidence.manifest import ManifestEntry, ObservationManifest, observations_dir, open_record_file, record_file_name, write_manifest
+from ..core.evidence.records import CallIdentity, EventIdentity, ObservationRecord, ToolIdentity, TrialIdentity, identity_kind, tool_records_error
 from ..core.evidence.resolve import EvidencePlan, LoadedObserver, check_loaded_observers
 
 NO_LOGICAL_BOUNDARY = "no MODEL_LOGICAL boundary was observed; each physical call was counted as its own logical call"
 NOT_CLOSED = "the trial process ended before the collector closed"
+OPEN_TOOL_CALL = "a tool call has no record of how it ended"
 NOT_LOADED = "the planned observer was not loaded in this trial"
 
 _ACTIVE: ObservationCollector | None = None
@@ -80,6 +88,9 @@ class ObservationCollector:
         self._counts: dict[str, int] = dict.fromkeys(self._observed, 0)
         self._gaps: dict[str, list[str]] = {}
         self._calls: dict[str, _CallState] = {}
+        # How often each tool call reached each placement, and the calls that have not ended.
+        self._tool_attempts: Counter[ToolIdentity] = Counter()
+        self._open_tools: dict[str, set[ToolIdentity]] = {}
         self._run_ids: list[str] = []
         self._closed = False
         if self._observed and self.trial_directory is not None and persist:
@@ -114,6 +125,17 @@ class ObservationCollector:
             state.attempt += 1
             return state.logical, state.attempt, state.bounded
 
+    def open_tool_call(self, evidence: str, tool: ToolIdentity) -> ToolIdentity:
+        """``tool`` with the attempt this execution is. Pass the result to ``record_tool`` when the call ends."""
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("the collector is closed")
+            key = tool.attempt_key()
+            self._tool_attempts[key] += 1
+            opened = tool.model_copy(update={"attempt": self._tool_attempts[key]})
+            self._open_tools.setdefault(evidence, set()).add(opened)
+            return opened
+
     def preflight(self) -> list[str]:
         """Why the observers mounted so far are not the plan's, or ``[]``.
 
@@ -144,7 +166,10 @@ class ObservationCollector:
     def record_event(self, evidence: str, provider: str, event: EventIdentity, facts: Mapping[str, Any]) -> ObservationRecord:
         return self._append(evidence, provider, facts, event=event)
 
-    def _append(self, evidence: str, provider: str, facts: Mapping[str, Any], *, call: CallIdentity | None = None, event: EventIdentity | None = None) -> ObservationRecord:
+    def record_tool(self, evidence: str, provider: str, tool: ToolIdentity, facts: Mapping[str, Any]) -> ObservationRecord:
+        return self._append(evidence, provider, facts, tool=tool)
+
+    def _append(self, evidence: str, provider: str, facts: Mapping[str, Any], *, call: CallIdentity | None = None, event: EventIdentity | None = None, tool: ToolIdentity | None = None) -> ObservationRecord:
         with self._lock:
             if self._closed:
                 if event is not None:
@@ -159,13 +184,20 @@ class ObservationCollector:
                 raise ValueError(f"{evidence} is planned from {planned.provider}, not {provider}")
             if call is not None and call.turn is None and call.run_id in self._run_ids:
                 call = call.model_copy(update={"turn": self._run_ids.index(call.run_id) + 1})
-            record = ObservationRecord(evidence=evidence, provider=provider, seq=self._counts[evidence] + 1, trial=self.trial, call=call, event=event, facts=dict(facts))
+            opened = tool
+            if tool is not None and tool.turn is None and tool.run_id in self._run_ids:
+                tool = tool.model_copy(update={"turn": self._run_ids.index(tool.run_id) + 1})
+            record = ObservationRecord(evidence=evidence, provider=provider, seq=self._counts[evidence] + 1, trial=self.trial, call=call, event=event, tool=tool, facts=dict(facts))
             if problem := self.plan.origin_error(planned, record):
                 raise ValueError(problem)
+            if opened is not None and opened not in self._open_tools.get(evidence, ()):
+                raise ValueError("this tool call is not open")
             path = observations_dir(self.trial_directory) / record_file_name(evidence)
-            with path.open("a", encoding="utf-8", newline="\n") as handle:
+            with open_record_file(path, "a") as handle:
                 handle.write(json.dumps(record.model_dump(mode="json"), ensure_ascii=False) + "\n")
             self._counts[evidence] = record.seq
+            if opened is not None:
+                self._open_tools[evidence].remove(opened)
             return record
 
     def note_gap(self, evidence: str, reason: str) -> None:
@@ -187,8 +219,15 @@ class ObservationCollector:
                 return None
             order = list(run_ids) if run_ids is not None else list(self._run_ids)
             reconciliation = None
+            for evidence, calls in self._open_tools.items():
+                if calls:
+                    self._gaps.setdefault(evidence, []).append(OPEN_TOOL_CALL)
             for evidence in self._observed:
                 records = self._fill_turns(evidence, order)
+                if identity_kind(evidence) == "tool":
+                    gaps = self._gaps.setdefault(evidence, [])
+                    if problem := tool_records_error(records, run_ids=order, complete=not gaps):
+                        gaps.append(problem)
                 if evidence == COMPACTION:
                     reconciliation = reconcile_compactions(records, sources or compaction_sources(None, None))
                     gaps = self._gaps.setdefault(evidence, [])
@@ -222,7 +261,8 @@ class ObservationCollector:
         path = observations_dir(self.trial_directory) / record_file_name(evidence)
         if not path.is_file():
             return []
-        lines = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        with open_record_file(path) as handle:
+            lines = [json.loads(line) for line in handle if line.strip()]
         changed = False
         kind = identity_kind(evidence)
         for line in lines:
@@ -231,8 +271,9 @@ class ObservationCollector:
                 identity["turn"] = order.index(identity["run_id"]) + 1
                 changed = True
         if changed:
-            path.write_text("".join(json.dumps(line, ensure_ascii=False) + "\n" for line in lines), encoding="utf-8", newline="\n")
-        return [ObservationRecord.model_validate(line) for line in lines] if kind == "event" else []
+            with open_record_file(path, "w") as handle:
+                handle.writelines(json.dumps(line, ensure_ascii=False) + "\n" for line in lines)
+        return [ObservationRecord.model_validate(line) for line in lines] if kind != "call" else []
 
 
 def _manifest(
@@ -264,7 +305,7 @@ def _manifest(
             path.unlink(missing_ok=True)
             continue
         if not path.is_file():
-            path.write_text("", encoding="utf-8", newline="\n")
+            path.touch()
         content = path.read_bytes()
         entries.append(
             ManifestEntry(
@@ -299,15 +340,17 @@ def salvage_manifest(trial_directory: Path, trial: TrialIdentity, plan: Evidence
         path = observations_dir(trial_directory) / record_file_name(planned.evidence)
         kept = []
         if path.is_file():
-            for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-                try:
-                    record = ObservationRecord.model_validate(json.loads(line))
-                except ValueError:
-                    break
-                if record.trial != trial or record.seq != len(kept) + 1:
-                    break
-                kept.append(line)
-            path.write_text("".join(line + "\n" for line in kept), encoding="utf-8", newline="\n")
+            with open_record_file(path, errors="replace") as handle:
+                for line in handle:
+                    try:
+                        record = ObservationRecord.model_validate(json.loads(line))
+                    except ValueError:
+                        break
+                    if record.trial != trial or record.seq != len(kept) + 1:
+                        break
+                    kept.append(line.rstrip("\r\n") + "\n")
+            with open_record_file(path, "w") as handle:
+                handle.writelines(kept)
         counts[planned.evidence] = len(kept)
     observations_dir(trial_directory).mkdir(parents=True, exist_ok=True)
     manifest = _manifest(trial_directory, trial, plan, loaded, counts, {}, list(run_ids or ()), reason_if_absent=NOT_CLOSED, forced_gap=NOT_CLOSED if loaded else None)

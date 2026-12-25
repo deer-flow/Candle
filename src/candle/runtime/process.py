@@ -47,7 +47,7 @@ from ..core.bundle import (
     write_json,
 )
 from ..core.config import KILL_GRACE_SECONDS, env_references, isolated_env, observer_config, observer_environment, prepare_home, redact, redact_text, redact_tree, redaction_values, trial_budget, trial_config, trial_context, trial_model_name
-from ..core.evidence import MANIFEST_PATH, OBSERVATIONS_DIR, EvidencePlan, TrialIdentity, restamp_manifest, verify_manifest
+from ..core.evidence import MANIFEST_PATH, OBSERVATIONS_DIR, EvidencePlan, TrialIdentity, identity_kind, restamp_manifest, verify_manifest
 from ..core.materials.harness import SUBJECT_FILE, Receipt, validate_receipt
 from ..core.progress import Phase, ProgressCallback, emit
 from ..core.spec import ExperimentSpec, TaskSpec
@@ -397,9 +397,8 @@ def _finish(out: Path, directory: Path, values: dict[str, str], record: TrialRec
         plan = experiment.evidence_plan
         identity = TrialIdentity(execution_id=experiment.execution_id, task_id=record.task_id, arm=record.arm, rep=record.rep)
         observations = directory / OBSERVATIONS_DIR
-        # An interrupted event callback can have appended a record before the
-        # worker filled in its turn. Verify it against the parent's progress.
-        observed_runs = tuple(record.run_ids) if any(entry.evidence == collector.COMPACTION for entry in plan.observed()) else None
+        # Salvaged tool and event records may still be waiting for their turn number.
+        observed_runs = tuple(record.run_ids) if any(identity_kind(entry.evidence) in ("event", "tool") for entry in plan.observed()) else None
         try:
             if observations.is_symlink() or any(item.is_symlink() or not item.is_file() for item in observations.glob("*")):
                 raise ValueError("unexpected observation member")
