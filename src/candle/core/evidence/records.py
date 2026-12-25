@@ -278,10 +278,11 @@ class ToolMessageFact(BaseModel):
 class ToolResultFacts(BaseModel):
     """``tool_raw_results.v1`` and ``tool_visible_results.v1``: how one tool call ended at a placement.
 
-    TOOL_RAW shows what came back before the host worked on it. It cannot show
-    the final status or the content the conversation kept, and it does not
-    prove that the tool ran: the host can answer a call itself inside this
-    placement. A call refused before this placement has no record here.
+    TOOL_RAW shows the result at the observation point nearest the tool, before
+    outer middleware processes it. The host can already have normalized it or
+    answered the call itself, so it proves neither the tool's exact return nor
+    that the tool ran. It cannot show the final status or the content the
+    conversation kept. A call refused before this placement has no record here.
 
     TOOL_VISIBLE shows the result on its way into the conversation. It cannot
     show whether the tool ran, nor the text of a later model request. An
@@ -423,7 +424,7 @@ def system_digest(contents: Iterable[Any]) -> tuple[str | None, int]:
     return sha256_text(json.dumps(blocks, ensure_ascii=False)), len(blocks)
 
 
-def _role(message: Any) -> str:
+def message_role(message: Any) -> str:
     return str(getattr(message, "type", None) or (message.get("role") if isinstance(message, Mapping) else "unknown"))
 
 
@@ -442,9 +443,9 @@ def _call_ids(message: Any) -> tuple[str, ...]:
 
 def _token_split(messages: Sequence[Any], system: list[Any], counter: Callable[[list[Any]], int]) -> dict[str, int]:
     head = 0
-    while head < len(messages) and _role(messages[head]) == "system":
+    while head < len(messages) and message_role(messages[head]) == "system":
         head += 1
-    tail = next((index for index in range(len(messages) - 1, head - 1, -1) if _role(messages[index]) in ("human", "user")), len(messages))
+    tail = next((index for index in range(len(messages) - 1, head - 1, -1) if message_role(messages[index]) in ("human", "user")), len(messages))
     parts = {"system": [*system, *messages[:head]], "history": list(messages[head:tail]), "protected": list(messages[tail:])}
     split = {name: counter(part) if part else 0 for name, part in parts.items()}
     return {**split, "total": counter([*system, *messages]) if (system or messages) else 0}
@@ -469,14 +470,14 @@ def model_request_facts(
     adds the token split; it is applied to ``system_messages`` (the system
     message objects) and ``messages``, so it counts what a trimming guard counts.
     """
-    system_contents = [*system, *(_content(message) for message in messages if _role(message) == "system")]
+    system_contents = [*system, *(_content(message) for message in messages if message_role(message) == "system")]
     digest, blocks = system_digest(system_contents)
     facts = []
     texts = [content_text(content) for content in system_contents]
     for index, message in enumerate(messages):
         text = content_text(_content(message))
         texts.append(text)
-        facts.append(MessageFact(index=index, role=_role(message), chars=len(text), sha256=sha256_text(text), tool_call_ids=_call_ids(message)))
+        facts.append(MessageFact(index=index, role=message_role(message), chars=len(text), sha256=sha256_text(text), tool_call_ids=_call_ids(message)))
     names = []
     for tool in tools:
         name = tool.get("name") if isinstance(tool, Mapping) else getattr(tool, "name", None)

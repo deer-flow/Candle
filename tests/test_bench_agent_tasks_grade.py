@@ -6353,10 +6353,22 @@ def test_parallel_tool_calls_keep_attempts_and_a_gapless_sequence(tmp_path: Path
 
 
 def test_core_evidence_names_no_deerflow_detail():
-    # The adapter reads the host's fields and tools; the contract must hold without them.
+    # The adapter reads the host's fields, tools and command values; the contract must hold without them.
     for path in Path(evidence.__file__).parent.glob("*.py"):
-        found = re.findall(r"deerflow|str_replace|ask_clarification|on_tool_end", path.read_text(encoding="utf-8"), re.IGNORECASE)
+        found = re.findall(r"deerflow|langgraph|\bls\b|str_replace|ask_clarification|on_tool_end|\bgoto\b|\bcommand\.", path.read_text(encoding="utf-8"), re.IGNORECASE)
         assert not found, (path.name, found)
+
+
+def test_a_direct_dictionary_message_is_recognized_by_its_role():
+    class Message(dict):
+        tool_call_id = "call_0"
+
+    message = Message(role="tool", tool_call_id="call_0", content="ok")
+    facts = tool_facts.tool_result_facts(message)
+    assert (facts.result, facts.messages[0].tool_call_id) == ("message", "call_0")
+    # Its malformed stamp becomes a gap. It must not read as a value of another kind.
+    with pytest.raises(KeyError):
+        tool_facts.tool_result_facts(Message(message, additional_kwargs={"deerflow_tool_meta": {}}))
 
 
 def test_tool_labels_from_a_newer_host_are_preserved():

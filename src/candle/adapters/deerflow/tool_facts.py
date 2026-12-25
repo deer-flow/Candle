@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from candle.core.evidence import ToolResultFacts, canonical_sha256
-from candle.core.evidence.records import ToolMessageFact, ToolStamp, ToolTransform, content_text
+from candle.core.evidence.records import ToolMessageFact, ToolStamp, ToolTransform, content_text, message_role
 
 STAMP_KEY = "deerflow_tool_meta"
 TRANSFORMS_KEY = "deerflow_tool_transforms"
@@ -64,9 +64,9 @@ def _command_messages(command: Any) -> list[Any] | None:
 
 
 def _is_tool_message(message: Any) -> bool:
-    if isinstance(message, Mapping):
-        return message.get("role", message.get("type")) == "tool"
-    return getattr(message, "type", None) == "tool"
+    # A dictionary inside a Command names its role under either key.
+    role = message.get("role", message.get("type")) if isinstance(message, Mapping) else message_role(message)
+    return role == "tool"
 
 
 def tool_result_facts(result: Any) -> ToolResultFacts:
@@ -79,7 +79,7 @@ def tool_result_facts(result: Any) -> ToolResultFacts:
     listed = isinstance(result, list)
     messages: list[Any] = []
     for item in result if listed else [result]:
-        if getattr(item, "type", None) == "tool" and hasattr(item, "tool_call_id"):
+        if message_role(item) == "tool" and hasattr(item, "tool_call_id"):
             messages.append(item)
         elif hasattr(item, "update") and hasattr(item, "goto"):
             held = _command_messages(item)
