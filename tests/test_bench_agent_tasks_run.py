@@ -954,6 +954,24 @@ def test_a_credential_key_refuses_numbers_and_booleans_and_a_count_passes(tmp_pa
     assert started == [] and not (tmp_path / "out").exists()
 
 
+def test_plan_cli_preserves_each_arm_summary_budget(tmp_path: Path):
+    budgets = {"control": 4000, "treatment": 2000}
+    arms = {arm: {"config": {"summarization": {"trim_tokens_to_summarize": budget}}} for arm, budget in budgets.items()}
+    spec = _spec(name="summary-budget", declared_lever="summarization.trim_tokens_to_summarize", model={**SCRIPTED, "display_name": "Scripted"}, tasks=["compaction-single"], arms=arms)
+    path = tmp_path / "summary-budget.yaml"
+    path.write_text(yaml.safe_dump(spec.model_dump()), encoding="utf-8", newline="\n")
+    out = tmp_path / "plan"
+
+    assert cli_main(["plan", str(path), "--offline-observers", "--out", str(out)]) == 0
+
+    plan = read_json(out / EXPERIMENT_FILE)
+    for arm, budget in budgets.items():
+        assert plan["spec"]["arms"][arm]["config"]["summarization"]["trim_tokens_to_summarize"] == budget
+        middlewares = read_json(arm_dir(out, arm) / ARM_FILE)["descriptor"]["middlewares"]
+        summary = next(item for item in middlewares if item["name"] == "DeerFlowSummarizationMiddleware")
+        assert summary["policy_parameters"]["trim_tokens_to_summarize"] == budget
+
+
 def test_redaction_keeps_the_proxy_password_and_the_password_of_a_referenced_url():
     from candle.core.config import check_redactable, redact_text, redaction_values
 
@@ -3237,6 +3255,189 @@ def test_read_before_write_pair_keeps_recovery_separate_from_delivery(tmp_path: 
     del data["fingerprints"]["control"]["edit"]
     with pytest.raises(ValueError):
         ExperimentRecord.model_validate(data)
+
+
+# --------------------------------------------------------------------------
+# Where each evidence is taken: the declarations of core/evidence/contract.py
+# --------------------------------------------------------------------------
+
+
+class _ToolResults(dict):
+    def __init__(self):
+        super().__init__()
+        self.bundles: dict[str, TrialBundle] = {}
+
+
+@pytest.fixture(scope="module")
+def tool_results(tmp_path_factory):
+    """One paired run, read by every test below: ``results[arm][call] == (journal, state)``.
+
+    The control arm keeps the whole conversation. The treatment arm plays the
+    same script and compacts, so its state lacks the early messages.
+    """
+    root = tmp_path_factory.mktemp("positions")
+    outputs = "/mnt/user-data/outputs"
+    note = f"{outputs}/note.txt"
+
+    def call(name, **args):
+        return {"tool_calls": [{"name": name, "args": args}]}
+
+    steps = {
+        "returned": call("write_file", path=note, content="draft"),
+        "long-source": call("write_file", path=f"{outputs}/long.txt", content="\n".join(f"line {i} {'x' * 190}" for i in range(90))),
+        "error-text": call("ls", path=f"{outputs}/missing"),
+        "invalid-arguments": call("ls"),
+        "unknown-tool": call("no_such_tool"),
+        "refused-write": call("write_file", path=note, content="final"),
+        # present_files answers a ValueError itself; a home that does not exist is a RuntimeError.
+        "raised": call("present_files", filepaths=["~no-such-user-candle/note.txt"]),
+        "stamped-by-tool": call("read_file", path=note),
+        "long": call("grep", path=outputs, pattern="line"),
+        "handled-validation": call("str_replace"),
+        "missing-read": call("read_file", path=f"{outputs}/missing.txt"),
+        "write-error-data": call("write_file", path=f"{outputs}/error.txt", content="Error: just file data"),
+        "read-error-data": call("read_file", path=f"{outputs}/error.txt"),
+        "clarification": call("ask_clarification", question="Which output?"),
+    }
+    summarization = {"trigger": {"type": "messages", "value": 12}, "keep": {"type": "messages", "value": 2}}
+    task = load_task(_write_task(root / "tasks", "positions", config={"summarization": summarization}))
+    spec = _spec(declared_lever="summarization.enabled", arms={arm: {"config": {"summarization": {"enabled": enabled}}} for arm, enabled in [("control", False), ("treatment", True)]})
+    # The compaction removes scripted ids from the conversation, so the script keeps its own position.
+    script = {"position": "ledger", "summary": {"text": "SYNTHETIC SUMMARY"}, "turns": [[*steps.values(), {"text": "Done."}]]}
+    (root / "scripts").mkdir()
+    (root / "scripts/positions.yaml").write_text(yaml.safe_dump(script), encoding="utf-8", newline="\n")
+    records = run_experiment(spec, [task], out=root / "out", scripts_dir=root / "scripts")
+    assert [record.status for record in records] == ["completed", "completed"]
+    # The scripted model names a call by its turn, step and index.
+    calls = {f"call_0_{index}_0": key for index, key in enumerate(steps)}
+    results = _ToolResults()
+    for bundle in iter_trials(root / "out"):
+        results.bundles[bundle.record.arm] = bundle
+        journal = [event["content"] for event in bundle.events if event["event_type"] == "llm.tool.result"]
+        state = {message["tool_call_id"]: message for message in bundle.state["values"]["messages"] if message["type"] == "tool"}
+        assert [message["tool_call_id"] for message in journal] == list(calls)
+        results[bundle.record.arm] = {calls[message["tool_call_id"]]: (message, state.get(message["tool_call_id"])) for message in journal}
+    return results
+
+
+def _stamp(message: dict) -> str | None:
+    return message["additional_kwargs"].get("deerflow_tool_meta", {}).get("status")
+
+
+def _transforms(message: dict) -> list[str]:
+    return [item["kind"] for item in message["additional_kwargs"].get("deerflow_tool_transforms", [])]
+
+
+def test_position_journal_takes_a_returned_result_before_middleware(tool_results):
+    journal, state = tool_results["control"]["returned"]
+    assert (journal["content"], journal["status"], journal["additional_kwargs"]) == ("OK", "success", {})
+    assert (state["content"], state["status"], _stamp(state)) == ("OK", "success", "success")
+
+
+def test_position_only_the_state_stamp_marks_a_missing_directory_from_ls(tool_results):
+    journal, state = tool_results["control"]["error-text"]
+    assert journal["content"] == state["content"]
+    assert journal["content"].startswith("Error: Directory not found:")
+    assert (journal["status"], _stamp(journal)) == ("success", None)
+    assert (state["status"], _stamp(state)) == ("success", "error")
+
+
+def test_position_a_stamp_in_the_journal_can_come_from_the_tool_itself(tool_results):
+    journal, state = tool_results["control"]["stamped-by-tool"]
+    assert journal["content"] == state["content"] == "draft"
+    assert _stamp(journal) == _stamp(state) == "success"
+
+
+def test_position_read_file_stamps_the_read_even_when_file_text_starts_with_error(tool_results):
+    for message in tool_results["control"]["read-error-data"]:
+        assert message["content"] == "Error: just file data"
+        assert message["status"] == _stamp(message) == "success"
+    for message in tool_results["control"]["missing-read"]:
+        assert message["content"].startswith("Error: File not found:")
+        assert message["status"] == _stamp(message) == "error"
+
+
+def test_position_str_replace_reports_its_own_validation_error_to_on_tool_end(tool_results):
+    journal, state = tool_results["control"]["handled-validation"]
+    assert journal["content"] == state["content"] == "Error: Invalid path: Field required"
+    assert journal["status"] == state["status"] == _stamp(state) == "error"
+    assert "deerflow_tool_meta" not in journal["additional_kwargs"]
+
+
+@pytest.mark.parametrize(
+    "call",
+    ["invalid-arguments", "unknown-tool", "refused-write", pytest.param("raised", marks=pytest.mark.skipif(os.name == "nt", reason="Windows guesses the home of an unknown user"))],
+)
+def test_position_journal_takes_a_result_the_tool_never_returned_from_the_request(tool_results, call: str):
+    journal, state = tool_results["control"][call]
+    assert (journal["status"], _stamp(journal)) == (state["status"], _stamp(state)) == ("error", "error")
+    text = state["content"]
+    assert text.startswith("Error")
+    if call == "invalid-arguments":
+        assert "'ls'" in text and "path: Field required" in text
+    elif call == "unknown-tool":
+        assert "no_such_tool is not a valid tool" in text
+    elif call == "refused-write":
+        assert state["additional_kwargs"].get("deerflow_write_block") == {"tool": "write_file", "path": "/mnt/user-data/outputs/note.txt"}
+        assert text.startswith("Error: write_file blocked")
+    elif call == "raised":
+        assert "'present_files' failed with RuntimeError" in text
+    assert "structured_tool_result" in _transforms(journal)
+    assert "structured_tool_result" not in _transforms(state)
+    envelope = json.loads(journal["content"])
+    source = "exception" if call == "raised" else "tool_return"
+    assert journal["additional_kwargs"]["deerflow_tool_meta"]["source"] == state["additional_kwargs"]["deerflow_tool_meta"]["source"] == source
+    assert envelope == {"deerflow_tool_meta": {"status": "error", "source": source}, "content": state["content"]}
+
+
+def test_position_journal_takes_clarification_from_root_output_without_another_request(tool_results):
+    bundle = tool_results.bundles["control"]
+    journal, state = tool_results["control"]["clarification"]
+    assert journal["id"] == state["id"]
+    assert journal["name"] == state["name"] == "ask_clarification"
+    assert journal["content"] == state["content"] and journal["content"].endswith("Which output?")
+    assert journal["status"] == state["status"] == _stamp(journal) == _stamp(state) == "success"
+    assert "structured_tool_result" not in _transforms(journal)
+    # One lead call per step. The final scripted "Done." must never be requested.
+    assert len((bundle.directory / "script-progress.jsonl").read_bytes().splitlines()) == len(tool_results["control"])
+
+
+def test_position_state_holds_a_long_result_as_middleware_left_it(tool_results):
+    journal, state = tool_results["control"]["long"]
+    assert len(journal["content"]) > 12_000 > len(state["content"])
+    assert "deerflow_tool_transforms" not in journal["additional_kwargs"]
+    assert _transforms(state) == ["externalized"]
+    assert _stamp(state) == "success"
+    saved = re.search(r"/mnt/user-data/outputs/\.tool-results/grep-[\w.-]+\.txt", state["content"])
+    assert saved
+    path = tool_results.bundles["control"].user_data / user_data_path(saved.group())
+    assert path.is_file()
+    assert path.read_bytes() == journal["content"].encode("utf-8")
+
+
+def test_position_journal_and_state_share_the_message_id(tool_results):
+    ids = {call: (journal["id"], state["id"]) for call, (journal, state) in tool_results["control"].items()}
+    assert all(journal and journal == state for journal, state in ids.values()), ids
+    assert len(set(ids.values())) == len(ids)
+
+
+def test_position_state_lacks_what_a_compaction_removed(tool_results):
+    control, treatment = tool_results.bundles["control"], tool_results.bundles["treatment"]
+    summaries = [event["content"] for event in treatment.events if event["event_type"] == "middleware:summarize"]
+    assert any(item["action"] == "summary_result" and item["changes"]["summarized_message_count"] > 0 for item in summaries)
+    values = treatment.state["values"]
+    assert values["summary_text"] == "SYNTHETIC SUMMARY"
+    assert not any(event["event_type"] == "middleware:summarize" and event["content"]["action"] == "summary_result" for event in control.events)
+    assert "summary_text" not in control.state["values"]
+    pairs = tool_results["treatment"]
+    kept = [call for call, (_, state) in pairs.items() if state is not None]
+    # The journal lists every call, which the fixture asserts; the state keeps only the newest.
+    assert kept and kept == list(pairs)[-len(kept) :]
+    assert "returned" not in kept
+    state_ids = {message.get("id") for message in values["messages"]}
+    assert pairs["returned"][0]["id"] not in state_ids
+    assert pairs["clarification"][0]["id"] in state_ids
+    assert all(journal["id"] == state["id"] for journal, state in pairs.values() if state is not None)
 
 
 def _skill_definition():

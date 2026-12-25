@@ -16,6 +16,27 @@
 
 [契约](../../core/evidence/contract.py)还定义了 `context_budget.v1`、`tool_raw_results.v1` 和 `tool_visible_results.v1`。现有测试入口不提供这些观察器。工具场景按调用 ID 和回执关联会话状态。
 
+## 分清工具结果的采集位置
+
+DeerFlow 在执行时记录事件。所有轮次结束后，Candle 导出 `events.jsonl` 和 `runs.json`。没有 `on_tool_end` 回调时，日志可以从模型请求或根图输出中补录结果。
+
+| 来源 | 位置 | 不能证明什么 |
+| --- | --- | --- |
+| 日志，`on_tool_end` | 中间件处理结果之前。`read_file` 自行标记结果。`str_replace` 自行处理缺少路径的情况，返回未标记的错误 | 最终状态或会话保留的内容 |
+| 日志，模型请求 | `ls` 缺少路径、工具不存在、写前未读被拦截或 `present_files` 抛出异常时，请求中的结果带状态标记，正文外包一层 JSON | 工具是否执行 |
+| 日志，根图输出 | 测试中，`ask_clarification` 结束本轮，不再请求模型。问题是带状态标记的纯文本 | 后续模型会看到什么 |
+| `state.json` | 最后一次 Run 之后的会话。内容已经过处理，带状态标记 | 原始返回，以及被压缩移除的消息 |
+
+状态标记指 `additional_kwargs.deerflow_tool_meta.status`。`ls` 查询不存在的目录时，两个文件都显示 `status: success`，只有会话状态中的标记为 `error`。成功读取的文件内容也可能以 `Error:` 开头。
+
+使用默认配置时，测试中的 `grep` 结果超过 12,000 个字符。日志正文与保存的文件内容一致。会话状态保留预览，`deerflow_tool_transforms` 记录 `externalized`。
+
+- 用消息 `id` 关联两者，不要用内容关联。
+- 最终状态以会话状态中的标记为准，不要取自日志或 `status`。
+- 会话状态中缺少某条消息时，其最终状态未知，不能当作成功。
+
+`TOOL_RAW` 看不到被外层中间件拦截的调用。内层的澄清中间件可以自行应答。`TOOL_VISIBLE` 看到的是进入会话时的结果，模型请求可能再包一层 JSON。`test_position_*` 测试在一次配对运行中核对日志和会话状态。
+
 ## 声明需求
 
 [重试检查](../../tasks/system-stable-tool-result/task.yaml)同时声明模型请求与会话状态。任务顶层的 `requires` 用于声明环境能力。

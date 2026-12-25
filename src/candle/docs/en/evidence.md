@@ -16,6 +16,27 @@ Ask for the fact the check needs. An evidence ID names a meaning and major versi
 
 The [contract](../../core/evidence/contract.py) also names `context_budget.v1`, `tool_raw_results.v1` and `tool_visible_results.v1`. The shipped test adapter supplies no such observers. Tool scenarios join invocation IDs and receipts to state.
 
+## Know where a tool result was taken
+
+DeerFlow records events during execution. Candle exports `events.jsonl` and `runs.json` after all turns. Without an `on_tool_end` callback, the journal can recover a result from a model request or the root graph output.
+
+| Source | Position | What it cannot prove |
+| --- | --- | --- |
+| Journal, `on_tool_end` | Before middleware processes the result. `read_file` stamps its own result. `str_replace` handles a missing path and returns an unstamped error | Final status or retained content |
+| Journal, model request | For `ls` without a path, an unknown tool, a write blocked by read-before-write or a `present_files` exception, the request carries a stamped JSON envelope | Whether the tool ran |
+| Journal, root graph output | In this test, `ask_clarification` ends the turn without another model request. The stamped question is plain text | What a later model would see |
+| `state.json` | The thread after the last run. Processed content with the stamp | The raw return, or a message that a compaction removed |
+
+The stamp is `additional_kwargs.deerflow_tool_meta.status`. For `ls` on a missing directory, both files say `status: success` and only the state stamp says `error`. A successful read can also start with `Error:`.
+
+With default settings, the test's `grep` result exceeds 12,000 characters. The journal text matches the saved file. State holds a preview and `deerflow_tool_transforms` records `externalized`.
+
+- Join the two by message `id`, never by content.
+- Take a final status from the state stamp, not from the journal or from `status`.
+- A message missing from the state is unknown there. It is not a success.
+
+`TOOL_RAW` misses calls blocked by outer middleware. Inner clarification middleware can answer the call itself. `TOOL_VISIBLE` sees the result as it enters the conversation. The model request may wrap it in JSON. The `test_position_*` tests check the journal and state in one paired run.
+
 ## Declare the requirement
 
 The [retry check](../../tasks/system-stable-tool-result/task.yaml) requests both model requests and thread state. Task-level `requires` is reserved for environment capabilities.
