@@ -954,6 +954,24 @@ def test_a_credential_key_refuses_numbers_and_booleans_and_a_count_passes(tmp_pa
     assert started == [] and not (tmp_path / "out").exists()
 
 
+def test_plan_cli_preserves_each_arm_summary_budget(tmp_path: Path):
+    budgets = {"control": 4000, "treatment": 2000}
+    arms = {arm: {"config": {"summarization": {"trim_tokens_to_summarize": budget}}} for arm, budget in budgets.items()}
+    spec = _spec(name="summary-budget", declared_lever="summarization.trim_tokens_to_summarize", model={**SCRIPTED, "display_name": "Scripted"}, tasks=["compaction-single"], arms=arms)
+    path = tmp_path / "summary-budget.yaml"
+    path.write_text(yaml.safe_dump(spec.model_dump()), encoding="utf-8", newline="\n")
+    out = tmp_path / "plan"
+
+    assert cli_main(["plan", str(path), "--offline-observers", "--out", str(out)]) == 0
+
+    plan = read_json(out / EXPERIMENT_FILE)
+    for arm, budget in budgets.items():
+        assert plan["spec"]["arms"][arm]["config"]["summarization"]["trim_tokens_to_summarize"] == budget
+        middlewares = read_json(arm_dir(out, arm) / ARM_FILE)["descriptor"]["middlewares"]
+        summary = next(item for item in middlewares if item["name"] == "DeerFlowSummarizationMiddleware")
+        assert summary["policy_parameters"]["trim_tokens_to_summarize"] == budget
+
+
 def test_redaction_keeps_the_proxy_password_and_the_password_of_a_referenced_url():
     from candle.core.config import check_redactable, redact_text, redaction_values
 
