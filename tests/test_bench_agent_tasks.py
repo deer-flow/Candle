@@ -395,6 +395,42 @@ def test_registry_checks_directory_names_and_rejects_links(tmp_path, monkeypatch
         environment.load_profile(None)
 
 
+@pytest.mark.parametrize("budget", [4000, 2000])
+def test_literal_secrets_accepts_integer_summary_budgets(budget):
+    from candle.core.plan import literal_secrets
+
+    assert literal_secrets({"summarization": {"trim_tokens_to_summarize": budget}}) == []
+    assert literal_secrets({"summarization": {"trim_tokens_to_summarize": str(budget)}}) == ["summarization.trim_tokens_to_summarize"]
+
+
+@pytest.mark.parametrize("key, value, wrong_type", [("trim_tokens_to_summarize", 4000, True), ("tokens_per_minute", 1000, True), ("redact_api_key", True, 1), ("redact_api_key", False, 0)])
+def test_literal_secrets_limits_setting_exceptions_to_the_named_scalars(key, value, wrong_type):
+    from candle.core.plan import literal_secrets
+
+    assert literal_secrets({key: value}) == []
+    for invalid in (str(value), 1.5, wrong_type):
+        assert literal_secrets({key: invalid}) == [key]
+    assert literal_secrets({key: [value]}) == [f"{key}[0]"]
+    assert literal_secrets({"api_keys": {key: value}}) == [f"api_keys.{key}"]
+    assert literal_secrets({"headers": {key: value}}) == [f"headers.{key}"]
+
+
+def test_literal_secrets_refuses_credential_names_that_resemble_counts_or_flags():
+    from candle.core.plan import literal_secrets
+
+    keys = ["token", "api_token", "access_token", "tokens_secret", "trim_token", "bearer_tokens_to_use", "password_tokens_to_keep", "access_tokens_per_minute", "redact_api_key_secret", "api_key"]
+    for value in (12345678, True, "literal"):
+        assert literal_secrets(dict.fromkeys(keys, value)) == keys
+    assert literal_secrets({"access_tokens": ["literal", "$TOKEN"], "auth_tokens": True}) == ["access_tokens[0]", "auth_tokens"]
+
+
+def test_literal_secrets_keeps_provider_specific_numeric_token_counts():
+    from candle.core.plan import literal_secrets
+
+    assert literal_secrets({"provider_window_tokens": 3000, "models": [{"custom_output_tokens": 1500}]}) == []
+    assert literal_secrets({"auth_tokens": 5, "auth": {"custom_tokens": 1.5}, "headers": {"custom_tokens": 5}}) == ["headers.custom_tokens"]
+
+
 @pytest.mark.deerflow
 def test_plan_checks_task_capabilities_before_preflight(tmp_path, monkeypatch):
     from candle.core import environment, plan
