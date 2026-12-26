@@ -1,0 +1,5 @@
+[
+  {"op": "replace", "path": "/run_events.v1/16/content", "value": {"type": "ai", "content": "Done."}},
+  {"op": "remove", "path": "/run_events.v1/17"},
+  {"op": "remove", "path": "/tool_visible_results.v1/3"}
+]
