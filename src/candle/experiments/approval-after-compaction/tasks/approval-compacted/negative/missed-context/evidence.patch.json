@@ -1,0 +1,5 @@
+[
+  {"op": "replace", "path": "/context_compaction.v1", "value": []},
+  {"op": "replace", "path": "/conversation_state.v1", "value": {"values": {}}},
+  {"op": "remove", "path": "/run_events.v1/10"}
+]

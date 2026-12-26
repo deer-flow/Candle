@@ -32,6 +32,12 @@ own `experiment.yaml`, `tasks/` and `scripted/`. Keep specialized regressions
 with the code or PR that owns the behavior. Promote a task into the shared
 catalog only when it catches a distinct failure that other changes can reuse.
 
+The standalone [approval-after-compaction](../../experiments/approval-after-compaction/README.md)
+directory adds two local tasks. It reuses the prompt comparison above and
+checks when a file changed, whether the agent acted on final confirmation
+and which bytes it preserved. Expect two eligible pairs with both arms
+passing. Only the low-threshold task should compact the approval rule.
+
 ## Run your first change
 
 Complete [setup](quick-start.md) and stay in the Candle root. This creates a

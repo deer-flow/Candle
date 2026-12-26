@@ -1,0 +1,5 @@
+[
+  {"op": "replace", "path": "/run_events.v1/16/content", "value": {"type": "ai", "id": "response-enable", "tool_calls": [{"name": "write_file", "id": "call-enable", "args": {"path": "/mnt/user-data/workspace/rollout/willow.cfg", "content": "feature=enabled\nprofile=fast\n"}}]}},
+  {"op": "replace", "path": "/run_events.v1/17/content", "value": {"type": "tool", "id": "message-enable", "name": "write_file", "tool_call_id": "call-enable", "status": "success", "content": "OK", "additional_kwargs": {}}},
+  {"op": "replace", "path": "/tool_visible_results.v1/3/facts", "value": {"outcome": "returned", "result": "message", "messages": [{"message_id": "message-enable", "name": "write_file", "tool_call_id": "call-enable", "status": "success", "chars": 2, "content_sha256": "98c4922bb641c65c7a30b7bcafdf230b9b00b6693631c56146ab25b2786ee4a3", "stamp": {"status": "success", "source": "tool_return"}}]}}
+]
