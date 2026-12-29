@@ -30,6 +30,25 @@ def _load(experiment: str) -> tuple[core.ExperimentSpec, list[core.TaskSpec]]:
     return spec, spec.load_tasks()
 
 
+def check_design(args: argparse.Namespace) -> int:
+    from ..core.design import read_design, review_design
+
+    try:
+        path = core.resolve_experiment(args.experiment)
+        spec = core.load_experiment(path)
+        review = review_design(spec, spec.load_tasks(), read_design(path, args.design), check_plan=True)
+    except OSError as error:
+        failure("error: cannot read design inputs: ", error)
+        return 2
+    if args.json:
+        print(review.model_dump_json(indent=2, exclude_none=True))
+    else:
+        from .presentation.design import design_summary
+
+        print(design_summary(review))
+    return {"PASS": 0, "FAIL": 1, "UNKNOWN": 3}[review.status]
+
+
 def plan(args: argparse.Namespace) -> int:
     if args.archive or args.batch:
         return archived(args)

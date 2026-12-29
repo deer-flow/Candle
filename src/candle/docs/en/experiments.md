@@ -32,6 +32,80 @@ own `experiment.yaml`, `tasks/` and `scripted/`. Keep specialized regressions
 with the code or PR that owns the behavior. Promote a task into the shared
 catalog only when it catches a distinct failure that other changes can reuse.
 
+## Check a question
+
+After [setup](quick-start.md), run this optional check before Plan. It reads
+the merged settings, script and evidence requirements. It runs no probe,
+patch, container, Gateway or model. Plan and Pipeline keep their existing
+behavior. Save the JSON and declarations with your review if needed.
+
+```sh
+candle check-design compaction-observation --offline-observers --json
+```
+
+Expect `PASS` and two `zero_only` notes for the negative control. The
+[companion file](../../experiments/designs/compaction-observation.yaml)
+compares the template marker on one task and observes a confirmed zero on
+the other. To try a different question on those inputs, save this as
+`question.yaml` and append `--design question.yaml` to the command.
+
+```yaml
+version: 1
+factor: summarization.summary_prompt
+tasks:
+  compaction-single: {intent: compare, metric: 'count:compactions'}
+  compaction-none: {intent: observe, metric: no-compaction.compactions}
+```
+
+Expect `FAIL` with `fixed_outcome`. Every eligible pair on the first task
+already has exactly one event per arm. For a count comparison, admit all
+confirmed counts including zero. Incomplete evidence must remain unscored.
+
+- A directory uses `design.yaml`, a standalone `demo.yaml` uses `demo.design.yaml`,
+  and bundled cases use [designs](../../experiments/designs). An explicit
+  `--design` wins. Cover every selected task exactly once.
+- `factor` is one effective configuration path or `context.key` after the
+  task and arm merges. A list counts as one setting. Choose `whole` for a
+  joint intervention, source patch or Skill comparison. Plan separately
+  verifies resolved variables, materials and assemblies.
+- A metric names a check verdict, `check-id.report_field`, or the confirmed
+  count above. `compare` needs room for a difference in eligible pairs.
+  `observe` allows a fixed control or calibration. The goals `model:choice`,
+  `model:answer`, `model:summary` and `model:provider` require live behavior.
+  Scripted responses cannot establish it.
+- Optional `conditions: [scenario]` requests exclusion on a missed check.
+  A regular check can count a miss as failure. Optional `events: [middleware:skill_activation]`
+  asks for an explicit event check. Review any Python or external acceptance
+  policy separately. Event presence alone says nothing about ordering.
+- For a calibrated request budget, add
+  `match_calibration: {context_window: window, max_tokens: reserve}` to the
+  task's question. This checks both arms' merged model settings against
+  integer fields in `hidden/calibration.json`. A mismatch fails even if
+  both arms use the same wrong window. A saved budget calibration without
+  a binding needs review. Verify the actual token split during the run.
+- For a task requiring compaction evidence, review its probe and add
+  [eligibility.yaml](../../tasks/compaction-single/eligibility.yaml) beside
+  `task.yaml`. Bind `grader_sha256` to the corresponding `graders` entry in
+  the JSON. Set `compactions` to the required count or `any`. Identify a
+  reported count with `count_field`. The digest detects drift. The author
+  remains responsible for the declaration.
+
+Opt into `message_model: plain-chat-v1` only for text-only scripts with at
+most one initial system message, one user message and one reply per turn,
+no extra messages, replay, forced compaction or alternate trigger. Before
+reply t the count is at most 2t. Six messages in three turns cannot reach
+seven. Reaching the bound does not guarantee a compaction.
+
+When the grader needs exactly one event and the threshold fits before
+the last turn, `early_trigger` asks for a pilot. A second event could
+exclude the trial. The bound does not model retention after compaction.
+For a zero-event control, check the bound or verify the receipt in a pilot.
+
+`PASS` covers these static checks only. `FAIL` identifies a contradiction
+under the declared assumptions. `UNKNOWN` calls for review, including absent
+questions, changed graders and unsupported message models. A description
+alone supplies no question. Always check observed coverage and acceptance.
+
 ## Run your first change
 
 Complete [setup](quick-start.md) and stay in the Candle root. This creates a

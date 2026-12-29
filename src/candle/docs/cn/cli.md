@@ -15,6 +15,7 @@ candle report --help
 | --- | --- | --- |
 | `validate-tasks [ID ...]` | 自检指定内置任务，省略 ID 时检查全部五题 | `pipeline` 自检选中的任务 |
 | `validate-tasks --experiment EXP` | 按实验选择自检，支持本地任务及正反例。不能同时指定任务 ID | Plan 还检查脚本并装配两组 |
+| `check-design EXP [--design FILE] [--json]` | 使用已准备的宿主[检查实验问题](experiments.md#检查实验问题)，不启动 Gateway | 独立运行，不写归档。退出码 0 通过、1 冲突、3 待核实、2 输入无效 |
 | `plan EXP` | 预览。可用 `--out DIR` 保存计划文件 | `--archive ROOT --batch BATCH` 冻结设计 |
 | `run EXP` | `--out DIR` 新建计划并执行 | `--from-plan ROOT/designs/ID` 一次性消费该设计 |
 | `grade DIR` | 写入或替换 `DIR/grades.jsonl` | DIR 传 `ROOT/runs/ID`，用 `--archive ROOT` 追加评分 |

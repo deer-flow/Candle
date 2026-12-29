@@ -18,6 +18,39 @@
 
 只改配置或上下文时，传入一份 **YAML 文件**即可复用内置任务。需要新输入、判据或模型脚本时，直接传入带 `experiment.yaml`、`tasks/` 和 `scripted/` 的[**独立目录**](tasks.md)。专项回归随功能或 PR 维护。确能发现已有任务捕捉不到的故障，且其他改动也能复用时，再考虑加入公共目录。
 
+## 检查实验问题
+
+完成[环境准备](quick-start.md)后，可在 Plan 前运行以下命令。它读取合并后的设置、脚本与证据需求，不执行判据或补丁，也不启动容器、Gateway 或模型。Plan 和 Pipeline 的行为保持原样。如需留档，请将 JSON 与声明文件一起保存。
+
+```sh
+candle check-design compaction-observation --offline-observers --json
+```
+
+预期结果是 `PASS`，阴性对照有两条 `zero_only` 提示。内置[问题声明](../../experiments/designs/compaction-observation.yaml)在一题比较模板标记，在另一题观察确认零次。要在相同输入上换一个问题，可把以下内容另存为 `question.yaml`，在命令末尾追加 `--design question.yaml`。
+
+```yaml
+version: 1
+factor: summarization.summary_prompt
+tasks:
+  compaction-single: {intent: compare, metric: 'count:compactions'}
+  compaction-none: {intent: observe, metric: no-compaction.compactions}
+```
+
+预期返回 `FAIL` 和 `fixed_outcome`。第一题所有有效配对的两组都恰好压缩一次。若要比较次数，判据应接受所有已确认次数，包括零次，证据不完整时仍须保留为不可评分。
+
+- 目录实验读取 `design.yaml`，独立的 `demo.yaml` 读取同级 `demo.design.yaml`，内置实验使用 [designs](../../experiments/designs)。显式传入的 `--design` 优先。每道选中的任务须恰好出现一次。
+- `factor` 指定任务和组别合并后唯一改变的配置路径或 `context.key`。列表按一项计算。对组合干预、源码或技能整体比较时填 `whole`。环境变量解析、材料和装配差异仍由 Plan 另行核实。
+- `metric` 可以是检查 ID、`检查ID.报告字段` 或上面的确认次数。`compare` 要求有效配对能显示差异。`observe` 允许固定对照或校准。若研究自主选择、真实回答、摘要质量或供应商行为，可分别声明 `model:choice`、`model:answer`、`model:summary`、`model:provider`。脚本回复无法支持这些主张。
+- 可选的 `conditions: [scenario]` 表示未命中时应排除该样本。普通检查会把未命中计为失败。`events: [middleware:skill_activation]` 表示需要显式事件检查。还须单独审阅 Python 判据或外部验收策略，事件存在本身不能证明先后顺序。
+- 若任务使用校准过的请求预算，可在问题声明中加入 `match_calibration: {context_window: window, max_tokens: reserve}`。它会逐组核对合并后的模型设置与 `hidden/calibration.json` 中的整数字段。两组共用同一个错误窗口时也会报错。已有预算校准文件却未声明映射时会提示复核。执行时仍要检查实际 token 构成。
+- 需要压缩证据的任务要审阅判据，在 `task.yaml` 同级添加 [eligibility.yaml](../../tasks/compaction-single/eligibility.yaml)。把 `grader_sha256` 绑定到 JSON 中 `graders` 对应的摘要。`compactions` 填入选所需次数或 `any`，用 `count_field` 标明报告中的次数字段。摘要可识别判据变动，声明是否准确由作者复核。
+
+只有纯文本脚本符合以下假设时，才声明 `message_model: plain-chat-v1`。起始最多一条系统消息，每轮一条用户输入和一条回复，无附加消息、回放、强制压缩或其他触发方式。第 t 轮回复前最多有 2t 条消息。三轮最多六条，达不到七条。上界允许触发时，仍须通过运行确认。
+
+若要求恰好一次，而最后一轮之前的上界已经达到阈值，`early_trigger` 会提示复核。首次压缩可能提前，之后还可能再次触发。工具没有模拟压缩后的消息保留规则。要求零次的阴性对照也应确认确实无法触发，或在试跑中检查回执。
+
+`PASS` 仅表示静态检查通过。`FAIL` 表示在给定假设下发现冲突。`UNKNOWN` 表示需要复核，例如未声明问题、判据已变或无法采用消息上界。工具不会从自然语言描述推断研究目标。运行后仍需核对覆盖率和验收条件。
+
 ## 第一次改动
 
 完成[环境准备](quick-start.md)，留在 Candle 根目录。下例创建私有 YAML，保留原有实验定义。执行最后一行前先查看预览。

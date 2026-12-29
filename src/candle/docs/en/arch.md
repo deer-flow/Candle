@@ -48,7 +48,7 @@ One trial is identified by execution, task, arm and repetition. Each user turn c
 
 | Kind | Fixed conditions | Required contrast |
 | --- | --- | --- |
-| [Configuration or context](experiments.md) | Implementation, task, other settings and host | One declared leaf differs after resolution and each task's assemblies differ |
+| [Configuration or context](experiments.md) | Implementation, task, other settings and host | Patch differences stay under one declared path in one section. Each task's assemblies must differ. Use `check-design` for a single effective setting |
 | [Harness source](middleware.md) | One baseline, Gateway, dependencies, evaluator and settings | Resulting bytes differ in approved Python modules. Assembly descriptors may agree |
 | [Public Skill](skills.md) | Metadata, supporting files, implementation and inputs | One `SKILL.md` body changes. Only the Skill catalog hash may change in the descriptor |
 | Fixed Skill catalog | Pinned public Skill directories shared by both arms | Catalog names, revisions and installed bytes match. The declared non-Skill lever remains the only intended difference |

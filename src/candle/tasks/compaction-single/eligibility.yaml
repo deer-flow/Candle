@@ -1,0 +1,5 @@
+# _compaction raises unless the complete event count equals one.
+grader_sha256: 5ad7d43376f42a3111469c94a550b5bb673b86d54a1f536148856165c04ecb50
+compactions: 1
+count_field: sources.compactions
+message_model: plain-chat-v1

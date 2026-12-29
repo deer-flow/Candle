@@ -15,6 +15,7 @@ candle report --help
 | --- | --- | --- |
 | `validate-tasks [ID ...]` | Check the named built-in tasks, all five by default | `pipeline` validates its selection |
 | `validate-tasks --experiment EXP` | Validate exactly the selected tasks, including local fixtures. Omit positional IDs | Plan also checks scripts and assembles both arms |
+| `check-design EXP [--design FILE] [--json]` | [Check a question](experiments.md#check-a-question) using a prepared host, without starting a Gateway | Independent of the archive. Exit 0 PASS, 1 FAIL, 3 UNKNOWN, 2 invalid input |
 | `plan EXP` | Preview. Optional `--out DIR` saves plan files | `--archive ROOT --batch BATCH` freezes a design |
 | `run EXP` | `--out DIR` builds a new plan and executes it | `--from-plan ROOT/designs/ID` consumes that design once |
 | `grade DIR` | Write or replace `DIR/grades.jsonl` | Use `ROOT/runs/ID` as DIR and `--archive ROOT` to append a grade |

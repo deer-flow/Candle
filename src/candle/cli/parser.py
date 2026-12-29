@@ -64,6 +64,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="candle", description="Run paired agent experiments and review the results with Candle.")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    design = sub.add_parser("check-design", help="Check a declared question against the experiment before planning", description="Check scope, outcome, admission and evidence without running the Gateway or probes.")
+    design.add_argument("experiment", help=EXPERIMENT_HELP)
+    design.add_argument("--design", type=Path, help="Explicit question YAML, overriding the companion design")
+    design.add_argument("--json", action="store_true", help="Print one design review with PASS (0), FAIL (1) or UNKNOWN (3). Invalid input exits 2.")
+    design.set_defaults(handler=commands.check_design)
+
     plan = sub.add_parser("plan", help="Preview the experiment without calling a model", description="Compare the assembled agents and preview the trial count without calling a model. Progress goes to stderr.")
     plan.add_argument("experiment", help=EXPERIMENT_HELP)
     plan.add_argument("--json", action="store_true", help="Print the full plan as JSON without progress messages; with --archive, the archive events instead")
@@ -150,8 +156,8 @@ def build_parser() -> argparse.ArgumentParser:
     pipeline.add_argument("--live", action="store_true", help="Explicitly permit provider calls in this batch")
     pipeline.add_argument("--json", action="store_true", help='Print {"archive": ROOT, "events": [...]} without progress messages')
     pipeline.set_defaults(handler=commands.archived)
-    for command in (validate, plan, run, pipeline):
+    for command in (validate, design, plan, run, pipeline):
         command.add_argument("--deerflow-root", type=_output_directory, metavar="PATH", help="Trusted DeerFlow Git checkout with a synced backend/.venv (or CANDLE_DEERFLOW_ROOT)")
-    for command in (plan, run, pipeline):
+    for command in (design, plan, run, pipeline):
         command.add_argument("--offline-observers", action="store_true", help="Use the bundled scripted request, tool-result and compaction observers. Rejects live models.")
     return parser

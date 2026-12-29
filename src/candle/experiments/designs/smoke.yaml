@@ -1,0 +1,4 @@
+version: 1
+factor: tool_search.enabled
+tasks:
+  deliver-csv-summary: {intent: observe, metric: totals}

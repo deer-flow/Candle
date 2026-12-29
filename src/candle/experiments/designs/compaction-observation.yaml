@@ -1,0 +1,5 @@
+version: 1
+factor: summarization.summary_prompt
+tasks:
+  compaction-single: {intent: compare, metric: summary-request.template_markers.active_user_requirements}
+  compaction-none: {intent: observe, metric: no-compaction.compactions}

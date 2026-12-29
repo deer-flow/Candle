@@ -1,0 +1,5 @@
+version: 1
+factor: whole
+tasks:
+  system-stable-tool-result: {intent: compare, metric: system-stable}
+  system-stable-first-durable: {intent: compare, metric: system-stable}

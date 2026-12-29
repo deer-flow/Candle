@@ -1,0 +1,5 @@
+# _confirmed_zero raises for incomplete evidence or any event.
+grader_sha256: ae7bbc3ea423f85f2455fe0461cc9100fb5ed328c92292207fbc0b257d14e2eb
+compactions: 0
+count_field: no-compaction.compactions
+message_model: plain-chat-v1
