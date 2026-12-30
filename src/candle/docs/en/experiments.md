@@ -32,6 +32,12 @@ own `experiment.yaml`, `tasks/` and `scripted/`. Keep specialized regressions
 with the code or PR that owns the behavior. Promote a task into the shared
 catalog only when it catches a distinct failure that other changes can reuse.
 
+For a standalone example using a clean Harness and offline observers, see
+[compacted read evidence](../../experiments/compacted-read-evidence/README.md).
+Two reads can return identical text and require different next actions.
+The example checks the summary input and tracks a separate artifact cue.
+Expect 4 / 12 passing trials over 12 valid pairs.
+
 ## Run your first change
 
 Complete [setup](quick-start.md) and stay in the Candle root. This creates a

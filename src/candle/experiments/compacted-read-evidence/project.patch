@@ -1,0 +1,12 @@
+diff --git a/backend/packages/harness/deerflow/agents/middlewares/summarization_middleware.py b/backend/packages/harness/deerflow/agents/middlewares/summarization_middleware.py
+--- a/backend/packages/harness/deerflow/agents/middlewares/summarization_middleware.py
++++ b/backend/packages/harness/deerflow/agents/middlewares/summarization_middleware.py
+@@ -446,4 +446,8 @@
+     def _summary_source_text(self, messages: list[AnyMessage]) -> str:
++        from langchain_core.messages import ToolMessage
++        from deerflow.agents.middlewares.tool_result_meta import tool_result_for_model
++
++        messages = [tool_result_for_model(m) if isinstance(m, ToolMessage) else m for m in messages]
+         # Redact the complete source before splitting: an identifier spanning a
+         # chunk boundary must not bypass PII screening. Input remains plain text,
+         # so the chat-message human-anchor filter is neither needed nor safe.
