@@ -35,7 +35,8 @@ import yaml
 from .environment import DEFAULT_PROFILE, FrozenEnvironment
 from .evidence import EvidencePlan, ProviderDescriptor
 from .repository import HOST_ENV, backend_dir, host_imports
-from .spec import MAX_STEPS, ArmSpec, Budget, ExperimentSpec, TaskSpec
+from .spec import MAX_STEPS, ArmSpec, Budget, ExperimentSpec, TaskSpec, WebReplayControl
+from .web_replay import ENV_WEB_REPLAY_BINDING_KEY, FrozenWebReplay, resolve_web_replay_binding_keys
 
 # The parent kills a trial process this long after its wall budget, which
 # leaves the process time to cancel its run and collect the evidence.
@@ -241,6 +242,78 @@ def docker_pins(environment: FrozenEnvironment, container_prefix: str | None) ->
     }
 
 
+def web_replay_tool_entries(control: WebReplayControl) -> list[dict[str, Any]]:
+    """Runner-owned ``tools[]`` entries injected for ``controls.web_replay`` (never in ``ALLOWED_USE``)."""
+    return [
+        {
+            "name": item.name,
+            "group": "web",
+            "use": f"candle.adapters.deerflow.web_replay:{item.name}_tool",
+            **copy.deepcopy(item.config),
+        }
+        for item in control.tools
+    ]
+
+
+def apply_web_replay_pins(merged: Mapping[str, Any], control: WebReplayControl) -> dict[str, Any]:
+    """Attach runner-owned replay web tools and group to a validated trial config."""
+    result = copy.deepcopy(dict(merged))
+    existing_groups = list(result.get("tool_groups") or [])
+    if not any(isinstance(g, Mapping) and g.get("name") == "web" for g in existing_groups):
+        existing_groups.append({"name": "web"})
+    result["tool_groups"] = existing_groups
+
+    existing_tools = list(result.get("tools") or [])
+    existing_names = {item.get("name") for item in existing_tools if isinstance(item, Mapping)}
+    injected = web_replay_tool_entries(control)
+    collisions = [item["name"] for item in injected if item["name"] in existing_names]
+    if collisions:
+        raise ValueError(f"controls.web_replay tools collide with configured tools: {', '.join(sorted(collisions))}")
+    result["tools"] = [*existing_tools, *injected]
+    return result
+
+
+def web_replay_environment(
+    env: dict[str, str],
+    frozen: FrozenWebReplay,
+    *,
+    staged_db: Path,
+    receipt_path: Path | None = None,
+    host_environ: Mapping[str, str] | None = None,
+) -> None:
+    """Populate runner-owned env vars for the DeerFlow Web Replay tool adapter."""
+    env["CANDLE_WEB_REPLAY_DB"] = str(staged_db)
+    env["CANDLE_WEB_REPLAY_SCOPE"] = frozen.scope
+    env["CANDLE_WEB_REPLAY_SNAPSHOT_SHA256"] = frozen.snapshot_sha256
+    env["CANDLE_WEB_REPLAY_TOOLS"] = json.dumps(
+        {item.name: {"provider": item.provider, "config": item.config} for item in frozen.tools},
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    if receipt_path is not None:
+        env["CANDLE_WEB_REPLAY_RECEIPT_PATH"] = str(receipt_path)
+    source_env = os.environ if host_environ is None else host_environ
+    raw_binding = source_env.get(ENV_WEB_REPLAY_BINDING_KEY)
+    if raw_binding is not None and raw_binding.strip():
+        # Validate length before forwarding; never echo key material.
+        resolve_web_replay_binding_keys(source_env)
+        env[ENV_WEB_REPLAY_BINDING_KEY] = raw_binding
+
+
+def web_replay_binding_redactions(host_environ: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Return host ``CANDLE_WEB_REPLAY_BINDING_KEY`` entries for trial-tree redaction without writing them to disk."""
+    source_env = os.environ if host_environ is None else host_environ
+    raw_binding = source_env.get(ENV_WEB_REPLAY_BINDING_KEY)
+    if raw_binding is None or not raw_binding.strip():
+        return {}
+    keys = resolve_web_replay_binding_keys(source_env)
+    found: dict[str, str] = {ENV_WEB_REPLAY_BINDING_KEY: raw_binding.strip()}
+    for index, key_bytes in enumerate(keys, start=1):
+        found[f"{ENV_WEB_REPLAY_BINDING_KEY}_{index}"] = key_bytes.decode("utf-8")
+    return found
+
+
 def trial_config(
     spec: ExperimentSpec,
     task: TaskSpec,
@@ -257,7 +330,9 @@ def trial_config(
         raise ValueError("a patch changed runner-owned settings of the Docker environment")
     merged = merged_settings(spec, task, arm, home)
     if environment and environment.provider == "aio-docker":
-        return deep_merge(merged, docker_pins(environment, container_prefix))
+        merged = deep_merge(merged, docker_pins(environment, container_prefix))
+    if spec.controls.web_replay is not None:
+        merged = apply_web_replay_pins(merged, spec.controls.web_replay)
     return merged
 
 

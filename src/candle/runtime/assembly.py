@@ -18,12 +18,13 @@ from ..core.bundle import (
     read_json,
     write_json,
 )
-from ..core.config import PINS, docker_pins, env_references, isolated_env, observer_environment, prepare_home, redact, redact_text, redaction_values
+from ..core.config import PINS, apply_web_replay_pins, docker_pins, env_references, isolated_env, observer_environment, prepare_home, redact, redact_text, redaction_values, web_replay_binding_redactions, web_replay_environment
 from ..core.environment import FrozenEnvironment
 from ..core.evidence import EvidencePlan
 from ..core.materials import PreparedArm
 from ..core.materials.harness import Identity, Receipt, validate_receipt
-from ..core.spec import MAX_STEPS
+from ..core.spec import MAX_STEPS, WebReplayControl
+from ..core.web_replay import FrozenWebReplay
 from . import collector, worker
 from .gateway import Gateway, wait_terminal
 from .worker import HOME_DIR, INPUT_FILE
@@ -201,7 +202,7 @@ _LOADED_PINS: dict[str, Any] = {
 }
 
 
-def check_pins(environment: FrozenEnvironment | None = None, container_prefix: str | None = None) -> None:
+def check_pins(environment: FrozenEnvironment | None = None, container_prefix: str | None = None, *, web_replay_control: WebReplayControl | None = None) -> None:
     """Raise when the configuration the Gateway loaded differs from a pin in ``_LOADED_PINS``."""
     from deerflow.config.app_config import get_app_config
     from deerflow.config.sandbox_config import SandboxConfig
@@ -218,8 +219,9 @@ def check_pins(environment: FrozenEnvironment | None = None, container_prefix: s
     if config.sandbox != SandboxConfig.model_validate(pins["sandbox"]):
         wrong.append("sandbox")
     if environment and environment.provider == "aio-docker":
+        expected_pins = apply_web_replay_pins(pins, web_replay_control) if web_replay_control is not None else pins
         for name in ("tools", "tool_groups"):
-            if [entry.model_dump(exclude_unset=True) for entry in getattr(config, name)] != pins[name]:
+            if [entry.model_dump(exclude_unset=True) for entry in getattr(config, name)] != expected_pins[name]:
                 wrong.append(name)
         if config.skills.container_path != pins["skills"]["container_path"]:
             wrong.append("skills.container_path")
@@ -273,7 +275,8 @@ def assemble_main(directory: Path) -> int:
         worker.verify_imports(Path(inputs["source"]) if "source" in inputs else None)
         check_app_observers(client.app)
         environment = FrozenEnvironment.model_validate(inputs["environment"]) if "environment" in inputs else None
-        check_pins(environment, inputs.get("container_prefix"))
+        web_replay_control = WebReplayControl.model_validate(inputs["web_replay_control"]) if "web_replay_control" in inputs else None
+        check_pins(environment, inputs.get("container_prefix"), web_replay_control=web_replay_control)
         gateway = Gateway(client)
         gateway.login()
         thread_id = gateway.create_thread()
@@ -313,6 +316,8 @@ def assemble_in_subprocess(
     evidence: EvidencePlan | None = None,
     environment: FrozenEnvironment | None = None,
     container_prefix: str | None = None,
+    web_replay: FrozenWebReplay | None = None,
+    staged_web_replay: Path | None = None,
 ) -> dict[str, Any]:
     """Assemble one arm in a fresh process whose home is ``directory/home``.
 
@@ -342,6 +347,13 @@ def assemble_in_subprocess(
     if evidence:
         observer_environment(env, evidence)
         inputs["evidence_plan"] = evidence.model_dump(mode="json")
+    if web_replay is not None and staged_web_replay is not None:
+        web_replay_environment(env, web_replay, staged_db=staged_web_replay)
+        inputs["web_replay_control"] = {
+            "fixture": web_replay.fixture_file,
+            "scope": web_replay.scope,
+            "tools": [item.model_dump(mode="json") for item in web_replay.tools],
+        }
     write_json(directory / INPUT_FILE, inputs)
     try:
         result = subprocess.run(
@@ -356,7 +368,8 @@ def assemble_in_subprocess(
         raise RuntimeError(f"assembling the agent did not finish within {timeout + 60}s") from exc
     if result.returncode != 0 or not (directory / ASSEMBLY_FILE).is_file():
         tail = "\n".join((result.stdout + result.stderr).strip().splitlines()[-30:])
-        raise RuntimeError(redact_text(f"assembling the agent failed with exit code {result.returncode}:\n{tail}", redaction_values(names)))
+        redact_vals = {**redaction_values(names), **(web_replay_binding_redactions() if web_replay is not None else {})}
+        raise RuntimeError(redact_text(f"assembling the agent failed with exit code {result.returncode}:\n{tail}", redact_vals))
     data = read_json(directory / ASSEMBLY_FILE)
     if prepared:
         prepared.check_descriptor(data["descriptor"])

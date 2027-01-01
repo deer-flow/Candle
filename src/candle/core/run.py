@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from .bundle import TrialRecord, file_sha256, load_staged_task, read_experiment, staged_scripts_dir
+from .bundle import TrialRecord, file_sha256, load_staged_task, read_experiment, staged_scripts_dir, staged_web_replay_path
 from .comparison import pair_reason
 from .config import KILL_GRACE_SECONDS
 from .plan import prepare_plan, trial_references
@@ -77,6 +77,10 @@ def _execute_plan(spec: ExperimentSpec, tasks: list[TaskSpec], *, out: Path, kil
             script = script_path(staged, staged_scripts_dir(out))
             if script.is_symlink() or not script.is_file() or file_sha256(script) != experiment.scripts[task.id]:
                 raise ValueError(f"the plan's copy of the script of task {task.id} was changed or lost after planning; the arms would not play the planned script, so the run stops here")
+        if experiment.web_replay is not None:
+            staged_db = staged_web_replay_path(out, experiment.web_replay.fixture_file)
+            if staged_db.is_symlink() or not staged_db.is_file() or file_sha256(staged_db) != experiment.web_replay.snapshot_sha256:
+                raise ValueError("the plan's frozen web replay snapshot was changed or lost after planning; the arms would not see the planned fixture, so the run stops here")
         emit(progress, "trial_started", task_id=task.id, arm=arm, rep=rep, current=order + 1, total=len(trials), turns=len(staged.turns))
         records.append(
             process.run_trial(

@@ -1093,6 +1093,33 @@ def build_report(out: Path, *, progress: ProgressCallback | None = None, grade_d
     }
     if experiment_record:
         report["trial_checks"] = _trial_checks(grades, paired)
+    if experiment_record and experiment_record.web_replay is not None:
+        replay_rows = [
+            {
+                "task_id": grade.task_id,
+                "arm": grade.arm,
+                "rep": grade.rep,
+                "triage": grade.triage,
+                "hits": grade.metrics.web_replay_hits,
+                "misses": grade.metrics.web_replay_misses,
+                "elapsed_ms": grade.metrics.web_replay_elapsed_ms,
+                "reason": grade.triage_reason if "web_replay_incomplete" in grade.flags else "",
+            }
+            for grade in grades
+        ]
+        blocked_replay = sum(1 for grade in grades if "web_replay_incomplete" in grade.flags)
+        report["web_replay"] = {
+            "scope": experiment_record.web_replay.scope,
+            "payload_class": experiment_record.web_replay.payload_class,
+            "snapshot_sha256": experiment_record.web_replay.snapshot_sha256,
+            "total_hits": sum(row["hits"] or 0 for row in replay_rows),
+            "total_misses": sum(row["misses"] or 0 for row in replay_rows),
+            "total_elapsed_ms": round(sum(row["elapsed_ms"] or 0.0 for row in replay_rows), 3),
+            "blocked_trials": blocked_replay,
+            "trials": replay_rows,
+        }
+        if blocked_replay > 0:
+            caveats.append(f"{blocked_replay} trial(s) were blocked because frozen web replay inputs were incomplete (misses={report['web_replay']['total_misses']}).")
     if experiment_record and experiment_record.evidence_plan:
         plan = experiment_record.evidence_plan
         rows = []

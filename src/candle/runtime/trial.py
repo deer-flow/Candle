@@ -36,7 +36,7 @@ from ..core.environment import FrozenEnvironment
 from ..core.evidence import CompactionSources, TrialIdentity, canonical_sha256, compaction_sources, evidence_plan_from
 from ..core.materials.harness import SUBJECT_FILE, Identity
 from ..core.repository import backend_dir
-from ..core.spec import Budget
+from ..core.spec import Budget, WebReplayControl
 from ..core.turns import TurnPlan, verify_turns
 from . import collector, worker
 from .assembly import Captured, MountedObservers, assemble_main, assembly_fingerprint, assembly_verdict, capture_descriptors, check_app_observers, check_pins, descriptor_dict, write_assembly
@@ -118,7 +118,8 @@ def _trial_main(directory: Path) -> int:
             gateway = Gateway(client)
             try:
                 environment = FrozenEnvironment.model_validate(inputs["environment"]) if "environment" in inputs else None
-                check_pins(environment, inputs.get("container_prefix"))
+                web_replay_control = WebReplayControl.model_validate(inputs["web_replay_control"]) if "web_replay_control" in inputs else None
+                check_pins(environment, inputs.get("container_prefix"), web_replay_control=web_replay_control)
                 gateway.login()
                 progress.thread_id = gateway.create_thread()
                 progress.enter("seed")
