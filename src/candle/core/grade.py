@@ -48,6 +48,7 @@ from .metrics import extract_metrics_from_data, valid_cache_read
 from .progress import ProgressCallback, emit
 from .spec import TASKS_DIR, TaskSpec, is_task_id, load_task, stage_task, task_grader_digest, task_input_digest
 from .triage import check_blocked, triage_trial
+from .web_replay import WEB_REPLAY_RECEIPT_FILE, FrozenWebReplay, verify_web_replay_receipt
 
 
 def _merge_flags(flags: Sequence[str], extra_flags: Sequence[str]) -> list[str]:
@@ -252,6 +253,7 @@ def grade_trial(
     probe_module: types.ModuleType | None = None,
     _record: TrialRecord | None = None,
     _evidence: EvidencePlan | None = None,
+    _web_replay: FrozenWebReplay | None = None,
 ) -> GradeRecord:
     """Grade one trial bundle using ``task`` (or record ``eval_error``/``blocked``)."""
     try:
@@ -264,7 +266,7 @@ def grade_trial(
     if _redacted(record):
         return _error_grade(bundle, "Redaction changed files under user-data/ or turn evidence after collection", "redacted_user_data", *extra_flags, record=record)
     try:
-        return _score_trial(bundle, record, task, grader_digest, extra_flags, probe_module, _evidence)
+        return _score_trial(bundle, record, task, grader_digest, extra_flags, probe_module, _evidence, _web_replay)
     except (OSError, ValueError, TypeError, OverflowError, RecursionError) as exc:
         return _error_grade(bundle, f"unreadable evidence: {type(exc).__name__}: {exc}", "incomplete_evidence", "evidence_unreadable", *extra_flags, record=record)
 
@@ -300,6 +302,7 @@ def _score_trial(
     extra_flags: Sequence[str],
     probe_module: types.ModuleType | None,
     evidence_plan: EvidencePlan | None = None,
+    web_replay: FrozenWebReplay | None = None,
 ) -> GradeRecord:
     # A harness_error trial is blocked before any other evidence of it is read.
     if record.status == "harness_error":
@@ -327,6 +330,22 @@ def _score_trial(
 
     if metrics.cache_read_tokens is not None and not valid_cache_read(metrics):
         extra_flags = _merge_flags(extra_flags, ["invalid_cache_read"])
+
+    replay_summary = None
+    if web_replay is not None:
+        replay_summary = verify_web_replay_receipt(
+            bundle.directory / WEB_REPLAY_RECEIPT_FILE,
+            expected_snapshot_sha256=web_replay.snapshot_sha256,
+            require_replay_only_completeness=True,
+            require_exists=True,
+        )
+        metrics = metrics.model_copy(
+            update={
+                "web_replay_hits": replay_summary.hits,
+                "web_replay_misses": replay_summary.misses,
+                "web_replay_elapsed_ms": replay_summary.total_elapsed_ms,
+            }
+        )
 
     # A manifest that is there must describe the files that are there.
     if manifest is not None:
@@ -361,6 +380,32 @@ def _score_trial(
             checks=[],
             metrics=metrics,
             flags=_merge_flags(blocked.flags, extra_flags),
+            grader_digest=resolved_grader_digest,
+        )
+
+    # Experiment-level replay completeness: a replay miss, isolation bypass,
+    # missing receipt, or snapshot digest mismatch invalidates the trial as a
+    # valid A/B observation even if the agent recovered from the tool error.
+    if replay_summary is not None and not replay_summary.complete:
+        replay_flags = ["web_replay_incomplete"]
+        if replay_summary.misses > 0:
+            replay_flags.append("web_replay_miss")
+        if replay_summary.bypassed_isolation > 0:
+            replay_flags.append("web_replay_bypassed")
+        if replay_summary.schema_mismatches > 0:
+            replay_flags.append("web_replay_schema_mismatch")
+        reason = f"web replay incomplete (hits={replay_summary.hits}, misses={replay_summary.misses}, bypassed={replay_summary.bypassed_isolation}): {'; '.join(replay_summary.problems)}"
+        return GradeRecord(
+            experiment=record.experiment,
+            task_id=record.task_id,
+            arm=record.arm,
+            rep=record.rep,
+            triage="blocked",
+            triage_reason=reason,
+            passed=None,
+            checks=[],
+            metrics=metrics,
+            flags=_merge_flags(replay_flags, extra_flags),
             grader_digest=resolved_grader_digest,
         )
 
@@ -594,7 +639,14 @@ def _grade_verified(
         grade.grader_digest = loaded.grader_digest
         return grade
     return grade_trial(
-        bundle, loaded.spec, grader_digest=loaded.grader_digest, extra_flags=("grader_changed",) if loaded.grader_changed else (), probe_module=loaded.probe_module, _record=record, _evidence=experiment.evidence_plan if experiment else None
+        bundle,
+        loaded.spec,
+        grader_digest=loaded.grader_digest,
+        extra_flags=("grader_changed",) if loaded.grader_changed else (),
+        probe_module=loaded.probe_module,
+        _record=record,
+        _evidence=experiment.evidence_plan if experiment else None,
+        _web_replay=experiment.web_replay if experiment else None,
     )
 
 

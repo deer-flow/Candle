@@ -364,12 +364,60 @@ class SkillControl(_Model):
     revision: str = Field(pattern=r"^[a-f0-9]{40}$")
 
 
+WebReplayToolName = Literal["web_search", "web_fetch"]
+
+
+class WebReplayToolControl(_Model):
+    """One supported web tool bound to a frozen replay snapshot."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: WebReplayToolName
+    provider: str = Field(min_length=1, max_length=128)
+    config: dict[str, Any] = Field(default_factory=dict)
+
+
+class WebReplayControl(_Model):
+    """Frozen web tool replay fixture shared by both arms as a fixed control."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    fixture: str = Field(min_length=1)
+    scope: str = Field(min_length=1, max_length=128)
+    tools: list[WebReplayToolControl] = Field(min_length=1)
+
+    @field_validator("fixture")
+    @classmethod
+    def _relative_fixture(cls, value: str) -> str:
+        if not re.fullmatch(r"[A-Za-z0-9_./-]+", value) or any(part in ("", ".", "..") for part in value.split("/")):
+            raise ValueError("controls.web_replay.fixture must be a safe relative path")
+        return value
+
+    @field_validator("scope")
+    @classmethod
+    def _valid_scope(cls, value: str) -> str:
+        stripped = value.strip()
+        if not stripped or len(stripped) > 128 or any(ord(ch) < 32 for ch in stripped):
+            raise ValueError("controls.web_replay.scope must be a printable non-secret identifier of at most 128 characters")
+        return stripped
+
+    @field_validator("tools")
+    @classmethod
+    def _unique_tools(cls, value: list[WebReplayToolControl]) -> list[WebReplayToolControl]:
+        names = [item.name for item in value]
+        if len(names) != len(set(names)):
+            repeated = sorted({name for name in names if names.count(name) > 1})
+            raise ValueError(f"controls.web_replay.tools contains duplicate names: {', '.join(repeated)}")
+        return sorted(value, key=lambda item: item.name)
+
+
 class Controls(_Model):
     """Experiment-level controls shared by both arms."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     skills: list[SkillControl] = Field(default_factory=list)
+    web_replay: WebReplayControl | None = Field(default=None, exclude_if=lambda v: v is None)
 
     @field_validator("skills")
     @classmethod
@@ -436,7 +484,7 @@ class ExperimentSpec(_Model):
     declared_lever: str = Field(min_length=1)
     environment: EnvironmentSpec | None = Field(default=None, exclude_if=lambda v: v is None)
     evidence: EvidenceRequests | None = Field(default=None, exclude_if=lambda v: v is None)
-    controls: Controls = Field(default_factory=Controls, exclude_if=lambda v: not v.skills)
+    controls: Controls = Field(default_factory=Controls, exclude_if=lambda v: not v.skills and v.web_replay is None)
     subject: Subject | None = Field(default=None, exclude_if=lambda v: v is None)
     intervention: Annotated[SourcePatchSpec | SkillContentSpec, Field(discriminator="type")] | None = Field(default=None, exclude_if=lambda v: v is None)
     _materials: Path | None = PrivateAttr(default=None)
@@ -749,7 +797,7 @@ def load_experiment(path: Path) -> ExperimentSpec:
     spec = ExperimentSpec.model_validate(data)
     if path != definition:
         spec._directory = definition.absolute().parent
-    if spec.intervention is not None:
+    if spec.intervention is not None or spec.controls.web_replay is not None:
         spec._materials = definition.absolute().parent
     return spec
 

@@ -64,6 +64,7 @@ from .materials import FrozenMaterials, PreparedArm, SkillTree
 from .materials.harness import SUBJECT_FILE, Identity, Receipt
 from .spec import Budget, Comparison, ExperimentSpec, ReportField, TaskSpec, load_task, task_grader_digest, task_input_digest, trial_order
 from .turns import TURN_FILE, TurnPlan, verify_turns
+from .web_replay import WEB_REPLAY_RECEIPT_FILE, FrozenWebReplay
 
 SCHEMA_VERSION = 2
 
@@ -86,7 +87,7 @@ REPORT_MD_FILE = "report.md"
 # covers. ``user-data/`` is covered through its manifest.
 SCRIPT_PROGRESS_FILE = "script-progress.jsonl"
 ENVIRONMENT_FILE = "environment.json"
-SEALED_FILES = (ENVIRONMENT_FILE, TURN_FILE, MANIFEST_PATH, SCRIPT_PROGRESS_FILE, SUBJECT_FILE, TRIAL_FILE, RUNS_FILE, EVENTS_FILE, STATE_FILE, USER_DATA_MANIFEST_FILE, GATEWAY_LOG_FILE)
+SEALED_FILES = (ENVIRONMENT_FILE, TURN_FILE, MANIFEST_PATH, SCRIPT_PROGRESS_FILE, WEB_REPLAY_RECEIPT_FILE, SUBJECT_FILE, TRIAL_FILE, RUNS_FILE, EVENTS_FILE, STATE_FILE, USER_DATA_MANIFEST_FILE, GATEWAY_LOG_FILE)
 
 # The agent sees the thread's user data below this prefix.
 VIRTUAL_USER_DATA = "/mnt/user-data"
@@ -246,6 +247,7 @@ class ExperimentRecord(_Record):
     environment: FrozenEnvironment | None = Field(default=None, exclude_if=lambda v: v is None)
     evidence_plan: EvidencePlan | None = Field(default=None, exclude_if=lambda v: v is None)
     materials: dict[str, tuple[SkillTree, ...]] = Field(default_factory=dict, exclude_if=lambda v: not v)
+    web_replay: FrozenWebReplay | None = Field(default=None, exclude_if=lambda v: v is None)
     subjects: dict[str, Identity] = Field(default_factory=dict, exclude_if=lambda v: not v)
     previews: dict[str, dict[str, Receipt]] = Field(default_factory=dict, exclude_if=lambda v: not v)
     comparison: Comparison | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -270,6 +272,16 @@ class ExperimentRecord(_Record):
                 if any(not self.fingerprints.get(arm, {}).get(task) for task in self.tasks):
                     raise ValueError("missing planned assembly fingerprint")
         validate_design(self.comparison, self.spec, self.bindings, list(self.tasks), self.descriptor_diff, self.fingerprints)
+        declared_replay = (self.spec.get("controls") or {}).get("web_replay")
+        if bool(declared_replay) != (self.web_replay is not None):
+            raise ValueError("frozen web_replay disagrees with controls.web_replay")
+        if declared_replay and self.web_replay is not None:
+            if declared_replay.get("scope") != self.web_replay.scope:
+                raise ValueError("frozen web_replay scope disagrees with controls.web_replay")
+            declared_tools = [(t.get("name"), t.get("provider"), t.get("config") or {}) for t in declared_replay.get("tools") or []]
+            frozen_tools = [(t.name, t.provider, t.config) for t in self.web_replay.tools]
+            if declared_tools != frozen_tools:
+                raise ValueError("frozen web_replay tools disagree with controls.web_replay")
         return self
 
 
@@ -364,6 +376,9 @@ class TrialMetrics(BaseModel):
     subagent_tokens: int = 0
     middleware_tokens: int = 0
     usage_complete: bool = False
+    web_replay_hits: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    web_replay_misses: int | None = Field(default=None, exclude_if=lambda v: v is None)
+    web_replay_elapsed_ms: float | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class GradeRecord(_Record):
@@ -441,6 +456,11 @@ def staged_tasks_dir(out: Path) -> Path:
 def staged_scripts_dir(out: Path) -> Path:
     """Where ``plan`` stages the scripts of the scripted model."""
     return out / STAGED_DIR / "scripts"
+
+
+def staged_web_replay_path(out: Path, fixture_file: str = "web_replay.db") -> Path:
+    """Where ``plan`` stages the frozen SQLite web replay snapshot."""
+    return out / STAGED_DIR / fixture_file
 
 
 def new_execution_id() -> str:

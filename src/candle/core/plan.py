@@ -53,7 +53,7 @@ from typing import Any, Literal
 
 from .. import __version__
 from . import config
-from .bundle import ARM_FILE, EXPERIMENT_FILE, STAGED_DIR, ArmRecord, ExperimentRecord, RunnerIdentity, TaskDigests, arm_dir, file_sha256, new_execution_id, staged_scripts_dir, staged_tasks_dir, write_json
+from .bundle import ARM_FILE, EXPERIMENT_FILE, STAGED_DIR, ArmRecord, ExperimentRecord, RunnerIdentity, TaskDigests, arm_dir, file_sha256, new_execution_id, staged_scripts_dir, staged_tasks_dir, staged_web_replay_path, write_json
 from .comparison import PlanRefused, pair_reason, policy_for
 from .config import (
     check_redactable,
@@ -85,6 +85,7 @@ from .progress import ProgressCallback, emit
 from .repository import ROOT, backend_dir, git_env
 from .spec import ExperimentSpec, TaskSpec, require_unique_tasks, script_path, seed_name_problems, stage_task, task_grader_digest, task_input_digest
 from .turns import schedule
+from .web_replay import FrozenWebReplay, FrozenWebReplayTool, WebReplayCacheMissError, WebReplaySchemaMismatchError, inspect_frozen_web_replay_snapshot, snapshot_file_sha256
 
 # Words in a key name that mark a credential. A string under such a key, or
 # anywhere below it, must be a ``$NAME`` reference.
@@ -205,6 +206,9 @@ def check_credentials(spec: ExperimentSpec, tasks: list[TaskSpec]) -> None:
     for section in ("config", "context"):
         found += [f"arms.{arm}.{section}.{path}" for arm, arm_spec in spec.arms.items() for path in literal_secrets(getattr(arm_spec, section))]
         found += [f"tasks.{task.id}.{section}.{path}" for task in tasks for path in literal_secrets(getattr(task, section))]
+    if spec.controls.web_replay is not None:
+        for index, tool in enumerate(spec.controls.web_replay.tools):
+            found += [f"controls.web_replay.tools[{index}].config.{path}" for path in literal_secrets(tool.config)]
     found = list(dict.fromkeys(found))
     if found:
         raise PlanRefused(f"credentials must be environment references such as $OPENAI_API_KEY, not literal values: {', '.join(found)}; {_HOW}")
@@ -421,10 +425,54 @@ def git_provenance(root: Path | None = None) -> tuple[str | None, str | None]:
 def trial_references(spec: ExperimentSpec, tasks: list[TaskSpec]) -> set[str]:
     """Every ``$NAME`` a trial config of this experiment refers to."""
     references = set().union(*(env_references(merged_settings(spec, task, spec.arms[arm], Path("home"))) for task in tasks for arm in spec.arms))
+    if spec.controls.web_replay is not None:
+        for tool in spec.controls.web_replay.tools:
+            references |= env_references(tool.config)
     reserved = {"AGENT_TASKS_CONTAINER_PREFIX", "AGENT_TASKS_ENV_DIR", "AGENT_TASKS_PREVIEW"}
-    if references & reserved or any(name.startswith(("DOCKER_", "DEER_FLOW_SANDBOX_")) for name in references):
+    if references & reserved or any(name.startswith(("DOCKER_", "DEER_FLOW_SANDBOX_", "CANDLE_WEB_REPLAY_")) for name in references):
         raise PlanRefused("experiment references a runner environment variable")
     return references
+
+
+def _resolve_web_replay_fixture(spec: ExperimentSpec) -> Path:
+    control = spec.controls.web_replay
+    assert control is not None
+    base = (spec._materials or spec._directory or Path.cwd()).resolve()
+    candidate = base / control.fixture
+    if candidate.is_symlink() or any((base / part).is_symlink() for part in Path(control.fixture).parents if str(part) != "."):
+        raise PlanRefused("controls.web_replay.fixture must not follow a symbolic link")
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(base):
+        raise PlanRefused("controls.web_replay.fixture escapes the experiment directory")
+    if not resolved.is_file():
+        raise PlanRefused(f"controls.web_replay.fixture not found: {control.fixture}")
+    return resolved
+
+
+def stage_web_replay(spec: ExperimentSpec, root: Path) -> FrozenWebReplay | None:
+    """Validate and stage the frozen ``synthetic``/``sanitized`` web replay fixture into ``staged/``."""
+    control = spec.controls.web_replay
+    if control is None:
+        return None
+    source = _resolve_web_replay_fixture(spec)
+    try:
+        info = inspect_frozen_web_replay_snapshot(source, allow_recorded=False)
+    except (WebReplayCacheMissError, WebReplaySchemaMismatchError, OSError, ValueError) as exc:
+        raise PlanRefused(f"invalid controls.web_replay.fixture: {exc}") from exc
+    target = staged_web_replay_path(root)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+    staged_sha = snapshot_file_sha256(target)
+    if staged_sha != info["snapshot_sha256"]:
+        target.unlink(missing_ok=True)
+        raise PlanRefused("controls.web_replay.fixture changed while being staged")
+    return FrozenWebReplay(
+        fixture_file=target.name,
+        snapshot_sha256=staged_sha,
+        scope=control.scope,
+        payload_class=info["manifest"]["payload_class"],
+        tools=tuple(FrozenWebReplayTool(name=item.name, provider=item.provider, config=item.config) for item in control.tools),
+    )
 
 
 def check_experiment(spec: ExperimentSpec, tasks: list[TaskSpec], *, require_scripted: bool = False, selected: FrozenEnvironment | None = None) -> FrozenEnvironment:
@@ -571,6 +619,7 @@ def plan_claimed(spec: ExperimentSpec, tasks: list[TaskSpec], *, selected: Froze
         emit(progress, "staging")
         try:
             staged, scripts = stage_inputs(spec, tasks, root, scripts_dir)
+            frozen_web_replay = stage_web_replay(spec, root)
             intervention = resolve_intervention(spec)
             prepared = intervention.apply(root)
             comparison = intervention.describe(prepared, [task.id for task in staged])
@@ -600,6 +649,7 @@ def plan_claimed(spec: ExperimentSpec, tasks: list[TaskSpec], *, selected: Froze
                 recursion_limit=trial_budget(spec, task).max_steps,
                 salt=salt,
                 **({"evidence": evidence} if evidence.observers else {}),
+                **({"web_replay": frozen_web_replay, "staged_web_replay": staged_web_replay_path(root, frozen_web_replay.fixture_file)} if frozen_web_replay is not None else {}),
                 prepared=prepared[arm],
             )
         bindings = FrozenMaterials.capture(prepared, assemblies)
@@ -644,6 +694,7 @@ def plan_claimed(spec: ExperimentSpec, tasks: list[TaskSpec], *, selected: Froze
         comparison=comparison,
         subjects=bindings.subjects,
         materials=bindings.materials,
+        web_replay=frozen_web_replay,
         evidence_plan=evidence if evidence.entries else None,
         environment=environment,
         previews=bindings.previews,
@@ -759,6 +810,12 @@ def check_frozen_plan(out: Path, record: ExperimentRecord, spec: ExperimentSpec,
         if plan_evidence(spec, tasks) != (record.evidence_plan or EvidencePlan()):
             raise PlanRefused("observer drift")
     with _drift("source"):
+        if record.web_replay is not None or spec.controls.web_replay is not None:
+            if record.web_replay is None or spec.controls.web_replay is None:
+                raise PlanRefused("controls.web_replay drift")
+            source_fixture = _resolve_web_replay_fixture(spec)
+            if snapshot_file_sha256(source_fixture) != record.web_replay.snapshot_sha256:
+                raise PlanRefused("controls.web_replay fixture changed since planning")
         if record.runner is not None and (record.git_head, record.git_diff_sha256) != git_provenance():
             raise PlanRefused("DeerFlow checkout changed since planning")
         resolve_intervention(spec).verify(record, out)

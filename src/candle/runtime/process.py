@@ -39,19 +39,39 @@ from ..core.bundle import (
     TrialPhase,
     TrialRecord,
     TrialStatus,
+    file_sha256,
     read_experiment,
     read_json,
     seal_trial,
+    staged_web_replay_path,
     trial_dir,
     user_data_manifest,
     write_json,
 )
-from ..core.config import KILL_GRACE_SECONDS, env_references, isolated_env, observer_config, observer_environment, prepare_home, redact, redact_text, redact_tree, redaction_values, trial_budget, trial_config, trial_context, trial_model_name
+from ..core.config import (
+    KILL_GRACE_SECONDS,
+    env_references,
+    isolated_env,
+    observer_config,
+    observer_environment,
+    prepare_home,
+    redact,
+    redact_text,
+    redact_tree,
+    redaction_values,
+    trial_budget,
+    trial_config,
+    trial_context,
+    trial_model_name,
+    web_replay_binding_redactions,
+    web_replay_environment,
+)
 from ..core.evidence import MANIFEST_PATH, OBSERVATIONS_DIR, EvidencePlan, TrialIdentity, identity_kind, restamp_manifest, verify_manifest
 from ..core.materials.harness import SUBJECT_FILE, Receipt, validate_receipt
 from ..core.progress import Phase, ProgressCallback, emit
 from ..core.spec import ExperimentSpec, TaskSpec
 from ..core.turns import schedule, verify_turns
+from ..core.web_replay import WEB_REPLAY_RECEIPT_FILE
 from . import collector, worker
 from .environments.attempt import Attempt
 from .scripted_model import SCRIPT_ENV
@@ -159,6 +179,8 @@ def run_trial(
     references = env_references(config)
     names = sorted(references | set(redact_names or ()))
     values = redaction_values(names)
+    if experiment.web_replay is not None:
+        values = {**values, **web_replay_binding_redactions()}
     context = trial_context(task, prepared.settings)
     model_name = trial_model_name(config, context) or spec.model["name"]
     budget = trial_budget(spec, task)
@@ -169,6 +191,17 @@ def run_trial(
         {
             **({"source": str(source[0]), "identity": source[1].model_dump(mode="json")} if source else {}),
             **({"evidence_plan": evidence.model_dump(mode="json")} if evidence.observers else {}),
+            **(
+                {
+                    "web_replay_control": {
+                        "fixture": experiment.web_replay.fixture_file,
+                        "scope": experiment.web_replay.scope,
+                        "tools": [item.model_dump(mode="json") for item in experiment.web_replay.tools],
+                    }
+                }
+                if experiment.web_replay is not None
+                else {}
+            ),
             "experiment": spec.name,
             "execution_id": experiment.execution_id,
             "task_id": task.id,
@@ -198,6 +231,13 @@ def run_trial(
     observer_environment(env, evidence)
     if script:
         env["AGENT_TASKS_SCRIPT_LEDGER"] = str(directory / SCRIPT_PROGRESS_FILE)
+    if experiment.web_replay is not None:
+        staged_db = staged_web_replay_path(out, experiment.web_replay.fixture_file)
+        if staged_db.is_symlink() or not staged_db.is_file() or file_sha256(staged_db) != experiment.web_replay.snapshot_sha256:
+            raise ValueError("the plan's frozen web replay snapshot was changed or lost after planning")
+        receipt_path = directory / WEB_REPLAY_RECEIPT_FILE
+        receipt_path.write_text("", encoding="utf-8")
+        web_replay_environment(env, experiment.web_replay, staged_db=staged_db, receipt_path=receipt_path)
     killed = False
     interrupted = False
     returncode: int | None = None
